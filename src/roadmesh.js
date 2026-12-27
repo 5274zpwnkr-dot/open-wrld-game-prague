@@ -61,7 +61,7 @@ export function buildRoads(W) {
         }
         if (e.p > 0) for (const sd of [-1, 1]) {
           if (cur.pl || prev.pl) continue; const code = sd > 0 ? e.R : e.L, ex = outer(code), pa = sd > 0 ? P.R : P.L, pb = sd > 0 ? Q.R : Q.L;
-          kerbStrip(b, e, code, [pa, pb], [[-P.tz * sd, P.tx * sd], [-Q.tz * sd, Q.tx * sd]], e.p + ex, [P.s, Q.s], sd);
+          kerbStrip(b, W.mid((x + prev.x) / 2, (z + prev.z) / 2), e, code, [pa, pb], [[-P.tz * sd, P.tx * sd], [-Q.tz * sd, Q.tx * sd]], e.p + ex, [P.s, Q.s], sd);
         }
       }
       prev = cur;
@@ -96,11 +96,11 @@ export function buildRoads(W) {
         if (a.corner) { const HA = a.h + pa, HB = b.h + pb, pc = cornerPt(n, a, b, HA, HB); if (pc) for (let j = 0; j < op.length; j++) {
           const qx = op[j][0] - n.x, qz = op[j][1] - n.z, da = qx * a.ux + qz * a.uz, db = qx * b.ux + qz * b.uz, la = -qx * a.uz + qz * a.ux, lb = qx * b.uz - qz * b.ux;
           if ((la < HA - 0.35 && da < pc[2] + a.fR + 1) || (lb < HB - 0.35 && db < pc[3] + b.fL + 1)) op[j] = [pc[0], pc[1]]; } }
-        const bb = W.shell(n.x, n.z); let u = 0;
+        const bb = W.shell(n.x, n.z), bm = W.mid(n.x, n.z); let u = 0;
         for (let j = 1; j < ln.length; j++) {
           if (inPlaza(ln[j][0], ln[j][1], 1) || inPlaza(ln[j - 1][0], ln[j - 1][1], 1)) continue;
           const y0 = surf(ln[j - 1][0], ln[j - 1][1]), y1 = surf(ln[j][0], ln[j][1]), l = Math.hypot(ln[j][0] - ln[j - 1][0], ln[j][1] - ln[j - 1][1]);
-          corner(bb, a.e, ca === 'g' && cb !== 'g' ? cb : ca, ln[j - 1], ln[j], op[j - 1], op[j], y0, y1, u, l); u += l;
+          corner(bb, bm, a.e, ca === 'g' && cb !== 'g' ? cb : ca, ln[j - 1], ln[j], op[j - 1], op[j], y0, y1, u, l); u += l;
         }
       }
     }
@@ -113,15 +113,15 @@ export function buildRoads(W) {
   for (const p of PLAZAS) { const b = W.shell(p.x, p.z), g = 8; b.mat(T.cobble, 0xefe3d2); b.cap2([...p.poly].map(v => [v[0] + (v[0] - p.x) * 0.03, v[1] + (v[1] - p.z) * 0.03]), p.y); }
 }
 function cornerPt(n, a, b, ha, hb) { const s = Math.sin(a.phi), c = Math.cos(a.phi); if (Math.abs(s) < 0.1) return null; const sa = (hb + ha * c) / s, sb = (ha + hb * c) / s; return [n.x + a.ux * sa - a.uz * ha, n.z + a.uz * sa + a.ux * ha, sa, sb]; }
-function kerbStrip(b, e, code, pts, nr, w, ss, sd) {
+function kerbStrip(b, m, e, code, pts, nr, w, ss, sd) {
   const [p, q2] = pts, K = code === 'g' ? 0.02 : KERB, k = 0.28, A = (P, N, d, y) => [P[0] + N[0] * d, P[1] + y, P[2] + N[1] * d];
   const a0 = p, a1 = q2, b0 = A(p, nr[0], 0.02, K), b1 = A(q2, nr[1], 0.02, K), c0 = A(p, nr[0], k, K), c1 = A(q2, nr[1], k, K), d0 = A(p, nr[0], w, K), d1 = A(q2, nr[1], w, K);
-  const Q = (x, y, z, w2, u0, v0, u1, v1) => sd < 0 ? b.quad(...x, ...y, ...z, ...w2, u0, v0, u1, v1) : b.quad(...y, ...x, ...w2, ...z, u0, v0, u1, v1);
-  if (code !== 'g') { b.mat(T.sand, 0xc9c2b8, 0.8, 1); Q(a0, a1, b1, b0, ss[0], 0, ss[1], K); b.mat(T.sand, 0xd8d0c4); Q(b0, b1, c1, c0, ss[0], 0, ss[1], k); }
-  paveLayer(b, e, code); Q(code === 'g' ? a0 : c0, code === 'g' ? a1 : c1, d1, d0, ss[0], 0, ss[1], w);
+  const Q = (x, y, z, w2, u0, v0, u1, v1, b = m) => sd < 0 ? b.quad(...x, ...y, ...z, ...w2, u0, v0, u1, v1) : b.quad(...y, ...x, ...w2, ...z, u0, v0, u1, v1);
+  if (code !== 'g') { m.mat(T.sand, 0xc9c2b8, 0.8, 1); Q(a0, a1, b1, b0, ss[0], 0, ss[1], K); m.mat(T.sand, 0xd8d0c4); for (const q3 of [b0, b1, c0, c1]) q3[1] += 0.012; Q(b0, b1, c1, c0, ss[0], 0, ss[1], k); }
+  paveLayer(b, e, code); Q(code === 'g' ? a0 : a0.map((v, i) => i === 1 ? c0[1] : v), code === 'g' ? a1 : a1.map((v, i) => i === 1 ? c1[1] : v), d1, d0, ss[0], 0, ss[1], w, b);
 }
-function corner(b, e, code, p, q2, op, oq, y0, y1, u, l) {
-  const K = code === 'g' ? 0.02 : KERB; b.mat(T.sand, 0xc9c2b8, 0.8, 1); b.quad(p[0], y0, p[1], q2[0], y1, q2[1], q2[0], y1 + K, q2[1], p[0], y0 + K, p[1], u, 0, u + l, K);
+function corner(b, m, e, code, p, q2, op, oq, y0, y1, u, l) {
+  const K = code === 'g' ? 0.02 : KERB; m.mat(T.sand, 0xc9c2b8, 0.8, 1); m.quad(p[0], y0, p[1], q2[0], y1, q2[1], q2[0], y1 + K, q2[1], p[0], y0 + K, p[1], u, 0, u + l, K);
   paveLayer(b, e, code); const i = b.v(p[0], y0 + K, p[1], 0, 1, 0, p[0], -p[1]); b.v(q2[0], y1 + K, q2[1], 0, 1, 0, q2[0], -q2[1]); b.v(oq[0], y1 + K, oq[1], 0, 1, 0, oq[0], -oq[1]); b.v(op[0], y0 + K, op[1], 0, 1, 0, op[0], -op[1]); b.tri(i, i + 1, i + 2); b.tri(i, i + 2, i + 3);
 }
 /** thin strip painted on the road between distances s0..s1 at lateral offset d */
@@ -133,7 +133,7 @@ export function stripe(b, e, s0, s1, d, w, y = 0.022, step = 6) {
   }
 }
 function markings(W, e, s0, s1) {
-  const B = s => { edgeAt(e, s, o1); return W.shell(o1.x, o1.z); };
+  const B = s => { edgeAt(e, s, o1); return W.mid(o1.x, o1.z); };
   const dash = (d, len, gap, w, col) => { for (let s = s0 + 1; s + len < s1; s += len + gap) { const b = B(s); b.mat(T.paint, col); stripe(b, e, s, s + len, d, w); } };
   const line = (d, w, col, a = s0, z = s1) => { for (let s = a; s < z - 0.5; s += 36) { const t = Math.min(z, s + 36), b = B((s + t) / 2); b.mat(T.paint, col); stripe(b, e, s, t, d, w, 0.022, e.ring ? 9 : 7); } };
   const W0 = 0xf6f0e4;
@@ -148,11 +148,11 @@ function markings(W, e, s0, s1) {
 export function rails(W, e, s0, s1) {
   const a = e.t0 ? 0 : 0;
   for (let s = 0; s < e.len; s += 40) {
-    const t = Math.min(e.len, s + 40); edgeAt(e, (s + t) / 2, o1); const b = W.shell(o1.x, o1.z);
+    const t = Math.min(e.len, s + 40); edgeAt(e, (s + t) / 2, o1); const b = W.mid(o1.x, o1.z);
     for (const c of [-1.75, 1.75]) { b.mat(T.setts, 0xb9b2ab); stripe(b, e, s, t, c, 2.35, 0.016); b.mat(T.metal, 0xb8b2ac); for (const r of [-0.72, 0.72]) stripe(b, e, s, t, c + r, 0.11, 0.034); }
   }
 }
 function ringNodeLines(W, n) {
   // keep the outer ring lines running through the junctions
-  for (const a of n.arms) if (a.e.ring) { const e = a.e, s0 = a.end ? e.len - a.T : 0, s1 = a.end ? e.len : a.T, b = W.shell(n.x, n.z); b.mat(T.paint, 0xf6f0e4); stripe(b, e, s0, s1, -12.45, 0.18, 0.022, 9); for (let s = s0; s + 3 <= s1; s += 8) for (const d of [-8.65, -4.85, 4.85]) stripe(b, e, s, s + 3, d, 0.15, 0.022, 9); }
+  for (const a of n.arms) if (a.e.ring) { const e = a.e, s0 = a.end ? e.len - a.T : 0, s1 = a.end ? e.len : a.T, b = W.mid(n.x, n.z); b.mat(T.paint, 0xf6f0e4); stripe(b, e, s0, s1, -12.45, 0.18, 0.022, 9); for (let s = s0; s + 3 <= s1; s += 8) for (const d of [-8.65, -4.85, 4.85]) stripe(b, e, s, s + 3, d, 0.15, 0.022, 9); }
 }

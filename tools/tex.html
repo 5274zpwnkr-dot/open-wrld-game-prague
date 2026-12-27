@@ -1,0 +1,4 @@
+<!DOCTYPE html><body style="margin:0;background:#444"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script><script type="module">
+import { painters } from '../src/paint.js'; import { LAYERS } from '../src/layers.js';
+for (const n of LAYERS) { const c = document.createElement('canvas'), k = document.createElement('canvas'); c.width = c.height = k.width = k.height = 512; const g = c.getContext('2d'), m = k.getContext('2d'); g.fillStyle = m.fillStyle = '#fff'; g.fillRect(0, 0, 512, 512); m.fillRect(0, 0, 512, 512); (painters[n] || painters.plain)(g, m, 512); c.style = 'width:228px;height:228px;margin:1px'; document.body.append(c); } window.game = { ready: true };
+</script></body>

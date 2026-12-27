@@ -1,5 +1,6 @@
 // Light, haze and sky shared by every material, so the whole city sits in the same golden hour.
 import * as THREE from 'three';
+import { T } from './layers.js';
 
 const AZ = 247 * Math.PI / 180, EL = 22 * Math.PI / 180;
 export const SUN = new THREE.Vector3(Math.sin(AZ) * Math.cos(EL), Math.sin(EL), -Math.cos(AZ) * Math.cos(EL));
@@ -44,9 +45,11 @@ float fieldAO( vec3 wp, vec3 n ) {
 }
 vec3 ambientLight( vec3 n, vec3 wp, float ao ) {
   float up = n.y * 0.5 + 0.5, w = max( dot( n.xz, normalize( uSun.xz ) ), 0.0 );
-  vec3 sky = vec3( 0.50, 0.60, 0.86 ), gr = vec3( 0.50, 0.37, 0.27 ), warm = vec3( 0.62, 0.40, 0.22 );
+  vec3 sky = vec3( 0.54, 0.60, 0.79 ), gr = vec3( 0.50, 0.37, 0.27 ), warm = vec3( 0.62, 0.40, 0.22 );
   vec3 a = mix( gr, sky, up ) + warm * w * 0.55 + vec3( 0.16, 0.10, 0.09 ) * ( 1.0 - w );
-  float f = fieldAO( wp, n ) * ao; return a * f * mix( 2.35, 0.55, uTunnel ) * ( vec3( 1.0 ) + ( 1.0 - f ) * vec3( 0.10, 0.0, - 0.06 ) );
+  // the tunnel has its own warm lamps
+  float tun = step( abs( wp.x ), 455.0 ) * step( abs( wp.z + 1130.0 ), 15.0 ) * step( wp.y, 23.0 ); if ( tun > 0.5 ) { float k = 0.72 + 0.28 * cos( ( wp.x + 450.0 ) * 0.5236 ); return vec3( 2.5, 1.85, 1.2 ) * ao * ( 0.62 + 0.38 * n.y * n.y ) * mix( 1.0, k, 0.55 ) + vec3( 2.2, 1.7, 1.2 ) * exp( - ( 456.0 - abs( wp.x ) ) * 0.05 ); }
+  float f = fieldAO( wp, n ) * ao; return a * f * 2.35 * ( vec3( 1.0 ) + ( 1.0 - f ) * vec3( 0.10, 0.0, - 0.06 ) );
 }
 `;
 
@@ -78,7 +81,9 @@ export function patch(mat, { ao = '1.0', bias = '0.0', vert = '', vertMain = '',
 const LV = `attribute vec4 aC; attribute vec4 aL; varying vec4 vC; varying vec2 vT; flat varying vec3 vL; uniform float uTime;`;
 const LVM = `vC = aC; vT = uv; vL = vec3( aL.x, aL.z / 255.0, aL.w / 255.0 );
 if ( aL.y > 0.0 ) { float w = aL.y / 255.0; float ph = position.x * 0.13 + position.z * 0.17; transformed.x += w * 0.16 * sin( uTime * 1.3 + ph ); transformed.z += w * 0.12 * sin( uTime * 1.7 + ph * 1.7 ); transformed.y += w * 0.05 * sin( uTime * 3.1 + ph * 9.0 ); }`;
-const LF = `uniform highp sampler2DArray uLayers; varying vec4 vC; varying vec2 vT; flat varying vec3 vL;`;
+const LF = `
+#define RAIL ${T.rail}
+uniform highp sampler2DArray uLayers; varying vec4 vC; varying vec2 vT; flat varying vec3 vL;`;
 
 export function worldMaterial() {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
@@ -108,7 +113,7 @@ export function foliageMaterial() {
   };
   return patch(m, {
     key: 'leaf', ao: 'vC.a', bias: '0.45', vert: LV, vertMain: LVM, frag: LF,
-    post: `{ vec3 vd = normalize( vWP - uCam ); float back = pow( max( dot( vd, uSun ), 0.0 ), 3.0 ); outgoingLight += diffuseColor.rgb * vec3( 1.5, 1.0, 0.25 ) * back * vC.a * fieldSun( vWP, vec3( 0.0 ), 2.0 ) * 0.9; }`,
+    post: `{ vec3 vd = normalize( vWP - uCam ); float back = pow( max( dot( vd, uSun ), 0.0 ), 3.0 ); outgoingLight += diffuseColor.rgb * vec3( 1.1, 0.85, 0.25 ) * back * vC.a * fieldSun( vWP, vec3( 0.0 ), 2.0 ) * ( vL.x > float( RAIL ) - 0.5 && vL.x < float( RAIL ) + 0.5 ? 0.0 : 0.45 ); }`,
   });
 }
 export function leafDepthMaterial() {

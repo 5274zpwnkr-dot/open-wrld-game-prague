@@ -12,7 +12,8 @@ export function* buildLayers(renderer, U) {
     g.fillStyle = '#fff'; g.fillRect(0, 0, TEX, TEX); m.fillStyle = '#fff'; m.fillRect(0, 0, TEX, TEX);
     (painters[LAYERS[i]] || painters.plain)(g, m, TEX);
     const a = g.getImageData(0, 0, TEX, TEX).data, b = m.getImageData(0, 0, TEX, TEX).data; for (let k = 3; k < b.length; k += 4) a[k] = b[k - 3];
-    data.set(a, i * TEX * TEX * 4); yield (i + 1) / N;
+    // canvas rows run downwards, texture rows upwards
+    for (let r = 0; r < TEX; r++) data.set(a.subarray(r * TEX * 4, (r + 1) * TEX * 4), (i * TEX + TEX - 1 - r) * TEX * 4); yield (i + 1) / N;
   }
   const t = new THREE.DataArrayTexture(data, TEX, TEX, N); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace; t.flipY = false;
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());

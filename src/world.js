@@ -1,7 +1,7 @@
 // Builds the whole city step by step and keeps what the running game needs from it.
 import * as THREE from 'three';
 import { Builder } from './geo.js';
-import { T } from './layers.js';
+import { T, LAYERS } from './layers.js';
 import * as R from './roads.js';
 import { buildField, findBlocks, sdAt } from './blocks.js';
 import { makeLots } from './lots.js';
@@ -14,17 +14,19 @@ import { buildFrontage, buildProps } from './props.js';
 import { buildLandmarks, RESERVED } from './landmarks.js';
 import { buildBridges } from './bridges.js';
 
-const BIG = 264, SMALL = 132;
+const BIG = 264, SMALL = 132, HUGE = 440;
 export class World {
   constructor() {
-    this.tiles = { shell: new Map(), detail: new Map(), props: new Map(), leaf: new Map() };
-    this.obs = new ObstacleGrid(); this.group = new THREE.Group(); this.near = []; this.q = {};
+    this.tiles = { shell: new Map(), mid: new Map(), detail: new Map(), props: new Map(), leaf: new Map() };
+    this.obs = new ObstacleGrid(); this.group = new THREE.Group(); this.near = []; this.q = {}; this.count = null;
   }
   tile(kind, x, z, size) { const a = Math.floor((x + 1320) / size), b = Math.floor((z + 1320) / size), k = a * 100 + b, m = this.tiles[kind]; let t = m.get(k); if (!t) m.set(k, t = new Builder(1024)); return t.frame(0, 0, 0, 0, 1); }
   shell(x, z) { return this.tile('shell', x, z, BIG); }
   detail(x, z) { return this.tile('detail', x, z, SMALL); }
   props(x, z) { return this.tile('props', x, z, SMALL); }
-  leaf(x, z) { return this.tile('leaf', x, z, BIG); }
+  leaf(x, z) { return this.tile('leaf', x, z, HUGE); }
+  /** small things that may vanish beyond a few hundred metres: chimneys, dormers, kerbs, road paint, tree trunks */
+  mid(x, z) { return this.tile('mid', x, z, BIG); }
 
   // ---- what the physics needs
   query(x, z, q) { R.query(x, z, q); const e = q.edge >= 0 ? R.edges[q.edge] : null; q.cobble = q.plaza || (e && (e.k === 'cobble' || e.k === 'bridge')); return q; }
@@ -49,7 +51,7 @@ export class World {
     for (const p of buildProps(this)) yield [0.74 + p * 0.06, 'Planting trees'];
     for (const p of this.bakeSun()) yield [0.80 + p * 0.07, 'Waiting for golden hour'];
     let clouds; { const it = cloudTexture(); let r = it.next(); while (!r.done) { yield [0.87 + r.value * 0.05, 'Painting the sky']; r = it.next(); } clouds = r.value; }
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 24), skyMaterial(clouds)); this.sky.frustumCulled = false; this.sky.renderOrder = 10; this.sky.layers.enable(1);
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 24), skyMaterial(clouds)); this.sky.frustumCulled = false; this.sky.renderOrder = 10; this.sky.layers.enable(1); this.sky.layers.enable(2);
     this.water(); yield [0.93, 'Filling the river'];
     for (const p of this.finish()) yield [0.93 + p * 0.06, 'Opening the city'];
   }
@@ -58,16 +60,17 @@ export class World {
     const C = 12, n = Math.round(2640 / C), H = new Float32Array((n + 1) * (n + 1)), o = -1320, noise = R.noise;
     for (let j = 0; j <= n; j++) { for (let i = 0; i <= n; i++) H[j * (n + 1) + i] = R.terrain(o + i * C, o + j * C); if (j % 16 === 0) yield j / n * 0.8; }
     this.H = H; this.Hn = n; this.Hc = C;
+    // where the ground is smooth and far from any road, four cells become one
+    const big = new Uint8Array(n * n), at = (i, j) => H[j * (n + 1) + i]; for (let j = 0; j < n; j += 2) for (let i = 0; i < n; i += 2) { const x = o + (i + 1) * C, z = o + (j + 1) * C; if (sdAt(x, z) < 30 || Math.abs(z + 1130) < 60) continue; const a = at(i, j), b = at(i + 2, j), c = at(i + 2, j + 2), d = at(i, j + 2); if (Math.min(a, b, c, d) < 1.5) continue; if (Math.max(Math.abs(at(i + 1, j) - (a + b) / 2), Math.abs(at(i + 2, j + 1) - (b + c) / 2), Math.abs(at(i + 1, j + 2) - (c + d) / 2), Math.abs(at(i, j + 1) - (a + d) / 2), Math.abs(at(i + 1, j + 1) - (a + b + c + d) / 4)) < 1.1) big[j * n + i] = 1; }
+    for (let j = 0; j < n; j += 2) for (let i = 0; i < n; i += 2) if (big[j * n + i]) { const k = j * (n + 1) + i, w = n + 1; H[k + 1] = (H[k] + H[k + 2]) / 2; H[k + 2 * w + 1] = (H[k + 2 * w] + H[k + 2 * w + 2]) / 2; H[k + w] = (H[k] + H[k + 2 * w]) / 2; H[k + w + 2] = (H[k + 2] + H[k + 2 * w + 2]) / 2; }
     const nrm = (i, j) => { const a = H[j * (n + 1) + Math.max(0, i - 1)], b = H[j * (n + 1) + Math.min(n, i + 1)], c = H[Math.max(0, j - 1) * (n + 1) + i], d = H[Math.min(n, j + 1) * (n + 1) + i]; const x = (a - b) / (2 * C), z = (c - d) / (2 * C), l = Math.hypot(x, 1, z); return [x / l, 1 / l, z / l]; };
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const x = o + i * C, z = o + j * C, mx = x + C / 2, mz = z + C / 2; if (sdAt(mx, mz) < -9 && sdAt(mx, mz) > -40) continue;
-      const h = [H[j * (n + 1) + i], H[j * (n + 1) + i + 1], H[(j + 1) * (n + 1) + i + 1], H[(j + 1) * (n + 1) + i]]; if (Math.max(...h) < -2.5) continue;
-      if (Math.abs(mz + 1130) < 26 && Math.abs(mx) < 455 + 6 && Math.abs(mx) > 440) continue; // tunnel mouths
+      if (big[(j & ~1) * n + (i & ~1)]) { if (i & 1 || j & 1) continue; } const m2 = big[(j & ~1) * n + (i & ~1)] ? 2 : 1, x = o + i * C, z = o + j * C, mx = x + C / 2, mz = z + C / 2; if (sdAt(mx, mz) < -9 && !(Math.abs(mz + 1130) < 30 && Math.abs(mx) < 444)) continue;
+      const h = [H[j * (n + 1) + i], H[j * (n + 1) + i + m2], H[(j + m2) * (n + 1) + i + m2], H[(j + m2) * (n + 1) + i]]; if (Math.max(...h) < -2.5) continue;
+      if (Math.abs(mz + 1130) < 26 && Math.abs(mx) < 456 && Math.abs(mx) > 444) continue; // tunnel mouths
       const city = Math.abs(mx - 180) < 640 && Math.abs(mz - 130) < 560 && mx > -160 || (mx < -160 && mx > -470 && mz > -300 && mz < 420), b = this.shell(mx, mz);
-      const steep = (Math.max(...h) - Math.min(...h)) / C;
-      const nn = noise(mx / 90, mz / 90), g = city && Math.max(...h) < 26 ? [150, 140, 126] : [118 + nn * 30, 132 + nn * 18, 62 + nn * 14]; b.mat(steep > 1.2 && !city ? T.dark : T.grass); b.cr = g[0]; b.cg = g[1]; b.cb = g[2];
-      if (steep > 1.2 && !city) b.color(0xc8b89c);
-      const P = [[i, j, x, z], [i + 1, j, x + C, z], [i + 1, j + 1, x + C, z + C], [i, j + 1, x, z + C]], k = b.n; P.forEach((p, q) => { const N = nrm(p[0], p[1]); b.v(p[2], h[q], p[3], N[0], N[1], N[2], p[2], p[3]); });
+      b.mat(T.grass); const paved = city && Math.max(...h) < 26, tone = (x, y, z, up) => { if (paved) { b.cr = 158; b.cg = 146; b.cb = 128; return; } const nn = noise(x / 90, z / 90), n2 = noise(x / 23 + 5, z / 23), k = Math.min(1, Math.max(0, (0.86 - up) * 4)); b.cr = 98 + nn * 26 + n2 * 12 + k * 22; b.cg = 114 + nn * 14 + n2 * 8 + k * 6; b.cb = 76 + nn * 10 + k * 20; };
+      const c2 = C * m2, P = [[i, j, x, z], [i + m2, j, x + c2, z], [i + m2, j + m2, x + c2, z + c2], [i, j + m2, x, z + c2]], k = b.n; P.forEach((p, q) => { const N = nrm(p[0], p[1]); tone(p[2], h[q], p[3], N[1]); b.v(p[2], h[q], p[3], N[0], N[1], N[2], p[2], p[3]); });
       if (Math.abs(h[0] - h[2]) < Math.abs(h[1] - h[3])) { b.tri(k, k + 3, k + 2); b.tri(k, k + 2, k + 1); } else { b.tri(k, k + 3, k + 1); b.tri(k + 1, k + 3, k + 2); }
     }
     yield 0.9;
@@ -75,7 +78,7 @@ export class World {
     const b = new Builder(4096), C2 = 90, m = 40; b.mat(T.grass); const h2 = (x, z) => R.terrain(x, z) - (Math.max(Math.abs(x), Math.abs(z)) < 1330 ? 1.5 : 0);
     for (let j = -m; j < m; j++) for (let i = -m; i < m; i++) {
       const S = v => Math.sign(v) * (Math.abs(v) <= 14 ? Math.abs(v) * 1320 / 14 : 1320 + (Math.abs(v) - 14) * C2 * (1 + (Math.abs(v) - 14) * 0.05)); if (i >= -14 && i < 14 && j >= -14 && j < 14) continue;
-      const x0 = S(i), x1 = S(i + 1), z0 = S(j), z1 = S(j + 1), ns = noise(i / 3, j / 3); b.cr = 96 + ns * 44; b.cg = 116 + ns * 26; b.cb = 58 + ns * 16; const k = b.n;
+      const x0 = S(i), x1 = S(i + 1), z0 = S(j), z1 = S(j + 1), ns = noise(i / 3, j / 3); b.cr = 96 + ns * 34; b.cg = 112 + ns * 20; b.cb = 76 + ns * 14; const k = b.n;
       for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) { const e = 25, hx = h2(x - e, z) - h2(x + e, z), hz = h2(x, z - e) - h2(x, z + e), l = Math.hypot(hx, 50, hz); b.v(x, h2(x, z), z, hx / l, 50 / l, hz / l, x, z); } b.tri(k, k + 3, k + 2); b.tri(k, k + 2, k + 1);
     }
     this.outer = b;
@@ -116,14 +119,14 @@ export class World {
     this.waterMesh = new THREE.Mesh(g, waterMaterial(waterNoise(), this.rt.texture, this.rm)); this.waterMesh.frustumCulled = false; this.group.add(this.waterMesh);
   }
   * finish() {
-    const mats = { shell: worldMaterial(), leaf: foliageMaterial() }; mats.detail = mats.props = mats.shell; this.mats = mats; let i = 0; const total = this.tiles.shell.size + this.tiles.detail.size + this.tiles.props.size + this.tiles.leaf.size;
-    const add = (b, kind) => { if (!b.m) return; const g = b.geometry(), m = new THREE.Mesh(g, mats[kind]); m.matrixAutoUpdate = false; const s = g.boundingSphere; m.userData = { x: s.center.x, z: s.center.z, r: s.radius };
-      if (kind === 'shell' || kind === 'leaf') m.layers.enable(1); m.receiveShadow = true; if (kind === 'props' || kind === 'leaf') { m.castShadow = true; if (kind === 'leaf') m.customDepthMaterial = this.leafDepth ||= leafDepthMaterial(); }
-      if (kind === 'detail' || kind === 'props') { m.userData.far = kind === 'detail' ? 215 : 190; this.near.push(m); } this.group.add(m); };
+    const mats = { shell: worldMaterial(), leaf: foliageMaterial() }; mats.mid = mats.detail = mats.props = mats.shell; this.mats = mats; let i = 0; const total = this.tiles.shell.size + this.tiles.mid.size + this.tiles.detail.size + this.tiles.props.size + this.tiles.leaf.size;
+    const add = (b, kind) => { if (!b.m) return; if (this.count) for (let q = 0; q < b.m; q += 3) { const k = kind + ':' + LAYERS[b.L[b.idx[q] * 4]]; this.count[k] = (this.count[k] || 0) + 1; } const g = b.geometry(), m = new THREE.Mesh(g, mats[kind]); m.matrixAutoUpdate = false; const s = g.boundingSphere; m.userData = { x: s.center.x, z: s.center.z, r: s.radius };
+      if ((kind === 'shell' || kind === 'leaf') && nearRiver(s.center.x, s.center.z, kind === 'shell' ? BIG / 2 : HUGE / 2)) m.layers.enable(1); m.receiveShadow = true; if (kind === 'props' || kind === 'leaf') { m.castShadow = true; if (kind === 'leaf') m.customDepthMaterial = this.leafDepth ||= leafDepthMaterial(); }
+      if (kind === 'detail' || kind === 'props' || kind === 'mid') { m.userData.far = kind === 'mid' ? 270 : kind === 'detail' ? 150 : 165; this.near.push(m); } this.group.add(m); };
     add(this.outer, 'shell');
-    for (const kind of ['shell', 'detail', 'props', 'leaf']) for (const b of this.tiles[kind].values()) { add(b, kind); if (++i % 10 === 0) yield i / total; }
+    for (const kind of ['shell', 'mid', 'detail', 'props', 'leaf']) for (const b of this.tiles[kind].values()) { add(b, kind); if (++i % 10 === 0) yield i / total; }
     this.tiles = null; this.group.add(this.sky);
-    const sun = new THREE.DirectionalLight(0xffb469, 7.4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const c = sun.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 10; c.far = 220; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.2; sun.layers.enable(1); this.sun = sun; this.group.add(sun, sun.target);
+    const sun = new THREE.DirectionalLight(0xffbd7a, 7.0); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const c = sun.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 10; c.far = 220; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.2; sun.layers.enable(1); this.sun = sun; this.group.add(sun, sun.target);
   }
   /** Per frame: hide fine detail far away, move the shadow box with the car. */
   update(cam, fx, fy, fz) {
@@ -133,7 +136,7 @@ export class World {
   }
   riverNear(x, z) { return R.riverSd(x, z); }
   renderReflection(renderer, scene, cam) {
-    const v = this.rcam, M = this.rm; v.fov = cam.fov; v.aspect = cam.aspect; v.near = cam.near; v.far = cam.far;
+    const v = this.rcam, M = this.rm; if (cam.position.y > 38) { v.layers.set(2); } else v.layers.set(1); // from the hills the river only mirrors the sky v.fov = cam.fov; v.aspect = cam.aspect; v.near = cam.near; v.far = cam.far;
     // mirror the camera in the water plane y = 0
     cam.updateMatrixWorld(); const e = cam.matrixWorld.elements; v.position.set(cam.position.x, -cam.position.y, cam.position.z); D1.set(-e[8], e[9], -e[10]); U1.set(e[4], -e[5], e[6]); v.up.copy(U1).negate(); v.lookAt(D1.add(v.position)); v.projectionMatrix.copy(cam.projectionMatrix); v.updateMatrixWorld(); v.matrixWorldInverse.copy(v.matrixWorld).invert();
     M.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1); M.multiply(v.projectionMatrix); M.multiply(v.matrixWorldInverse);
@@ -143,4 +146,6 @@ export class World {
     const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; U.uCam.value.copy(v.position); this.sky.position.copy(v.position); this.waterMesh.visible = false; renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(scene, v); renderer.setRenderTarget(null); this.waterMesh.visible = true; renderer.shadowMap.autoUpdate = au; this.sky.position.copy(cam.position);
   }
 }
+// tiles worth drawing in the river: the banks, and the castle on its hill
+const nearRiver = (x, z, h) => { if (Math.abs(x + 590) < 160 && Math.abs(z + 290) < 130 && h < 200) return true; for (let a = -1; a <= 1; a += 0.5) for (let b = -1; b <= 1; b += 0.5) if (R.riverSd(x + a * h, z + b * h) < 32) return true; return false; };
 const D1 = new THREE.Vector3(), U1 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), ZERO = new THREE.Vector3(), PL = new THREE.Plane(), CP = new THREE.Vector4(), QV = new THREE.Vector4();

@@ -161,7 +161,7 @@ export class Car {
     const dir = u > 0.05 ? 1 : u < -0.05 ? -1 : 0, bf = this.brake * s.brake * mu * W;
     fxf -= dir * Math.min(bf * 0.64, 0.97 * s.brake * Fzf); fxr -= dir * Math.min(bf * 0.36, 0.86 * s.brake * Fzr);
     let latR = 1;
-    if (this.hand > 0.02) { const hb = this.hand * 0.62 * s.muR * Fzr; fxr = fxr * (1 - 0.8 * this.hand) - dir * hb * clamp(au / 2, 0, 1); latR = 1 - 0.56 * this.hand; }
+    if (this.hand > 0.02) { const hb = this.hand * 0.62 * s.muR * Fzr; fxr = fxr * (1 - 0.8 * this.hand) - dir * hb; latR = 1 - 0.56 * this.hand; }
 
     // ---- lateral forces
     const uu = Math.max(au, 2.5), af = Math.atan2(v + this.a * r, uu) - delta * (u < 0 ? -1 : 1), ar = Math.atan2(v - this.b * r, uu);

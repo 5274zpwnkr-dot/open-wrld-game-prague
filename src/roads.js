@@ -384,7 +384,15 @@ function hills(x, z) {
   { const u = (x - 640) / 330, v = (z - 500) / 330, q = Math.sqrt(u * u + v * v); h = Math.max(h, 5 + 15 * (1 - sm(0.15, 1.1, q))); }
   return h;
 }
-function tunnelMask(x, z) { return Math.abs(z + 1130) < 60 && Math.abs(x) < 470; }
+function tunnelMask(x, z) { return Math.abs(z + 1130) < 60 && Math.abs(x) < 455.9; }
+// height of the ring road along its northern stretch, by x
+const ringYs = []; for (const e of edges) if (e.ring) for (let i = 0; i < e.n; i++) if (e.z[i] < -560) ringYs.push([e.x[i], e.y[i]]); ringYs.sort((a, b) => a[0] - b[0]);
+function ringY(x) { let a = 0, b = ringYs.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (ringYs[m][0] < x) a = m; else b = m; } const [x0, y0] = ringYs[a], [x1, y1] = ringYs[b], t = Math.min(1, Math.max(0, (x - x0) / Math.max(0.01, x1 - x0))); return y0 + (y1 - y0) * t; }
+/** The ring road's cutting through the northern hills: slopes rise gently away from the road and the tunnel mouths. */
+function cutting(x, z) {
+  const ax = Math.abs(x) - RING_HALF + RING_R, az = Math.abs(z) - RING_HALF + RING_R, lat = Math.abs(Math.hypot(Math.max(ax, 0), Math.max(az, 0)) + Math.min(Math.max(ax, az), 0) - RING_R);
+  const inside = Math.abs(x) < 455.9 && Math.abs(z + 1130) < 200 ? 8.6 + Math.max(0, 443 - Math.abs(x)) * 0.55 : 0; return ringY(x) + Math.max(Math.max(0, lat - 19) * 0.55, inside);
+}
 export function isTunnel(x, z) { return z < -1090 && Math.abs(x) < TUNNEL.x1; }
 export const TUNNEL = { x0: -455, x1: 455, z: -1130 };
 const cq = {};
@@ -393,16 +401,18 @@ export function terrain(x, z) {
   const rs = riverSd(x, z), far = Math.max(Math.abs(x), Math.abs(z));
   let h = hills(x, z);
   h += (noise(x / 60, z / 60) - 0.5) * 3 * sm(8, 20, h);
+  if (z < -560 && far < WORLD_HALF + 200) h = Math.min(h, cutting(x, z));
   // distant backdrop hills
   h += sm(1180, 1700, far) * (22 + 62 * noise(x / 420 + 7, z / 420 + 3)) * sm(60, 420, rs);
   const inTun = tunnelMask(x, z);
   if (far < WORLD_HALF + 50 && !inTun) {
     const m = gather(coarse, x, z);
-    let wy = 0, ws = 0, mw = 0, inside = 0, minS = 1e3, quay = 0;
+    let wy = 0, ws = 0, mw = 0, minS = 1e3, quay = 0, cap = 1e3;
     for (let q = 0; q < m; q++) {
       const ei = act[q], e = edges[ei]; if (e.bridge) continue;
       const i = bk[ei], t = bt[ei], dist = Math.sqrt(bd[ei]), s = dist - e.H;
       if (e.ring && rs < 14) continue;
+      if (s < 40) cap = Math.min(cap, e.y[i] + 1 + Math.max(0, s - 2) * 0.95);
       const reach = e.climb || e.road.climb ? 20 : e.ring ? 38 : 30;
       const w = 1 - sm(7, reach, s); if (w <= 0) continue;
       let y = e.y[i] + (e.y[i + 1] - e.y[i]) * t;
@@ -416,6 +426,7 @@ export function terrain(x, z) {
       const w = 1 - sm(7, 26, ps.sd); if (w > 0) { const ww = w / (1 + Math.max(0, ps.sd) * 0.5) ** 2; wy += p.y * ww; ws += ww; mw = Math.max(mw, w); minS = Math.min(minS, ps.sd); }
     }
     if (ws > 0) { h += (wy / ws - h) * mw; if (minS < 1.5) h -= 0.55; }
+    h = Math.min(h, cap);
     if (quay && rs < 30) h = Math.min(h, -3);
   }
   // river bed and natural banks

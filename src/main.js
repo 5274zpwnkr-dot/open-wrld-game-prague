@@ -48,7 +48,7 @@ function updateCamera(dt, x, y, z, h, pitch) {
 function setFov(f, k) { cam.fov += (f - cam.fov) * k; if (Math.abs(camera.fov - cam.fov) > 0.02) { camera.fov = cam.fov; camera.updateProjectionMatrix(); } }
 
 // ---------------------------------------------------------------- main loop
-let last = 0, acc = 0, frame = 0, fps = 60; const view = VIEWS[P.get('view')], lerp = (a, b, t) => a + (b - a) * t;
+let last = 0, acc = 0, frame = 0, fps = 60; const cv = P.get('cam'), view = cv ? cv.split(',').map(Number) : VIEWS[P.get('view')], lerp = (a, b, t) => a + (b - a) * t;
 function tick(now) {
   requestAnimationFrame(tick); if (!running) return; const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; if (paused || innerHeight > innerWidth) { return; } fps += ((dt > 0 ? 1 / dt : 60) - fps) * 0.06; draw(dt);
 }
@@ -61,7 +61,7 @@ function draw(dt) {
   U.uTime.value += dt; U.uTunnel.value += ((R.isTunnel(camera.position.x, camera.position.z) ? 1 : 0) - U.uTunnel.value) * Math.min(1, dt * 4 + (view ? 1 : 0));
   world.update(camera, view ? view[0] + (view[3] - view[0]) * 0.15 : x, y, view ? view[2] + (view[5] - view[2]) * 0.15 : z);
   renderer.info.reset();
-  if (R.riverSd(camera.position.x, camera.position.z) < 260 && (frame & 1) === 0 || view) world.renderReflection(renderer, scene, camera);
+  if (R.riverSd(camera.position.x, camera.position.z) < 260 && ((frame & 1) === 0 || view)) world.renderReflection(renderer, scene, camera);
   U.uCam.value.copy(camera.position); renderer.render(scene, camera); frame++; hud();
 }
 let lastK = -1, lastG = ''; const kmhEl = $('kmh'), gearEl = $('gear'), dbg = $('dbg');
@@ -71,6 +71,7 @@ function hud() {
 }
 
 async function boot() {
+  if (P.has('debug')) world.count = {};
   const fill = $('fill'), step = $('step'); let t = performance.now(); const next = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; requestAnimationFrame(() => c.port2.postMessage(0)); setTimeout(r, 120); });
   for (const [p, label] of world.build(renderer)) if (performance.now() - t > 28) { fill.style.transform = `scaleX(${p})`; step.textContent = label; await next(); t = performance.now(); }
   scene.add(world.group); model = buildCar(SPECS.golf); scene.add(model.group);

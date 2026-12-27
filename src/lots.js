@@ -33,12 +33,12 @@ export function makeLots(blocks, reserved) {
         if (k === 0) { const v = vtx[i]; return [a[0] + v.mx * v.k * v.D, a[1] + v.mz * v.k * v.D]; } if (k === cnt) { const j = (i + 1) % n, v = vtx[j], b = bl.pts[j]; return [b[0] + v.mx * v.k * v.D, b[1] + v.mz * v.k * v.D]; }
         const x = a[0] + dx * L * t, z = a[1] + dz * L * t, d = Math.max(3.5, depthAt(x, z, nx, nz, 13)); return [x + nx * d, z + nz * d];
       };
-      for (let k = 0; k < cnt; k++) {
+      let prev = null, wasGap = false; for (let k = 0; k < cnt; k++) {
         const A = [a[0] + dx * L * ts[k], a[1] + dz * L * ts[k]], B = [a[0] + dx * L * ts[k + 1], a[1] + dz * L * ts[k + 1]], Bi = back(ts[k + 1], k + 1), Ai = back(ts[k], k), w = L * (ts[k + 1] - ts[k]);
         const cx = (A[0] + B[0] + Ai[0] + Bi[0]) / 4, cz = (A[1] + B[1] + Ai[1] + Bi[1]) / 4, lot = { p: [A, B, Bi, Ai], w, nx, nz, dx, dz, code: seg.code, edge: seg.edge, plaza: seg.plaza, r: R(), r2: R(), r3: R(), id: lots.length, block: bi, y: surf((A[0] + B[0]) / 2 - nx * 0.5, (A[1] + B[1]) / 2 - nz * 0.5), cornerA: k === 0 && vtx[i].cr > 0.5 && isB(i - 1), cornerB: k === cnt - 1 && vtx[(i + 1) % n].cr > 0.5 && isB(i + 1) };
         lot.yA = surf(A[0] - nx * 0.5, A[1] - nz * 0.5); lot.yB = surf(B[0] - nx * 0.5, B[1] - nz * 0.5);
         const bad = reserved.some(o => inBox(o, cx, cz, 1) || inBox(o, Ai[0], Ai[1], 0.5) || inBox(o, Bi[0], Bi[1], 0.5) || inBox(o, (A[0] + B[0]) / 2 + nx * 2, (A[1] + B[1]) / 2 + nz * 2, 0) || inBox(o, A[0] + dx + nx, A[1] + dz + nz) || inBox(o, B[0] - dx + nx, B[1] - dz + nz)) || riverSd(cx, cz) < 6 || riverSd(Ai[0], Ai[1]) < 3 || riverSd(Bi[0], Bi[1]) < 3;
-        if (bad || (sub && R() < 0.16)) gaps.push(lot); else lots.push(lot);
+        if (bad || (sub && R() < 0.16)) { gaps.push(lot); if (prev) prev.openB = true; prev = null; wasGap = true; } else { lots.push(lot); lot.openA = wasGap || sub && k === 0; if (sub && k === cnt - 1) lot.openB = true; prev = lot; wasGap = false; }
       }
     }
   });

@@ -1,0 +1,83 @@
+import * as THREE from 'three';
+import { World } from './world.js';
+import { Car, SPECS, STEP } from './physics.js';
+import { U } from './shaders.js';
+import { buildCar } from './cars.js';
+import { initControls, input, on, releaseAll } from './controls.js';
+import { VIEWS } from './views.js';
+import * as R from './roads.js';
+
+const $ = id => document.getElementById(id), P = new URLSearchParams(location.search), canvas = $('c');
+const fatal = t => { $('errt').textContent = t; $('err').hidden = false; }; $('b-reload').onclick = () => location.reload();
+let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false }); } catch { fatal('This browser could not start 3D graphics.'); throw new Error('no webgl'); }
+renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false;
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); running = false; fatal('The graphics were interrupted.'); });
+
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 2, 0.35, 6000), world = new World(); let running = false, paused = false;
+const DPR = Math.min(2, window.devicePixelRatio || 1); let ratio = P.has('view') ? DPR : DPR, vw = 0, vh = 0;
+function resize() { const w = innerWidth, h = innerHeight; if (w === vw && h === vh) return; vw = w; vh = h; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); window.visualViewport?.addEventListener('resize', resize); resize();
+
+const car = new Car(SPECS.golf); let model = null, camMode = 0;
+const START = { edge: 'Smetanovo nábřeží', x: -86, z: 190, dir: 1 };
+const q = {}, e1 = {};
+/** Put the car on the right-hand lane of the nearest road. dir: 1 along the road, -1 against it */
+function putOnRoad(x, z, h) {
+  let best = 1e9, bi = null; for (const e of R.edges) for (let i = 0; i < e.n; i++) { const d = (e.x[i] - x) ** 2 + (e.z[i] - z) ** 2; if (d < best) { best = d; bi = [e, i]; } }
+  const [e, i] = bi, eh = Math.atan2(e.tx[i], -e.tz[i]), dir = Math.cos(eh - h) >= 0 ? 1 : -1; let s = Math.min(e.len - 8, Math.max(8, i * e.step)); R.edgeAt(e, s, e1);
+  const off = (e.ring ? 6.7 : e.road.wide ? 6.4 : e.w / 4) * dir; car.place(e1.x - e1.tz * off, e1.z + e1.tx * off, eh + (dir < 0 ? Math.PI : 0), world);
+  for (let k = 0; k < 6 && world.obstacles(car.x, car.z, 2.6, car.obs); k++) { s = Math.min(e.len - 4, s + 7); R.edgeAt(e, s, e1); car.place(e1.x - e1.tz * off, e1.z + e1.tx * off, car.h, world); }
+  cam.snap = true;
+}
+const reset = () => putOnRoad(car.x, car.z, car.h);
+
+// ---------------------------------------------------------------- camera
+const cam = { x: 0, y: 0, z: 0, yaw: 0, snap: true, d: 6.4, fov: 58, sh: 0 }, look = new THREE.Vector3();
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+function updateCamera(dt, x, y, z, h, pitch) {
+  const sp = car.speed, k = (r) => 1 - Math.exp(-r * dt);
+  if (camMode === 1) { const fx = Math.sin(h), fz = -Math.cos(h); camera.position.set(x + fx * 0.35, y + 1.16, z + fz * 0.35); look.set(x + fx * 20, y + 1.02 + Math.sin(pitch) * 20, z + fz * 20); camera.lookAt(look); setFov(66 + Math.min(12, sp * 0.16), k(3)); cam.snap = true; return; }
+  // follow the direction of travel a little, so the view swings gently in a drift
+  const drift = sp > 4 && car.u > 0 ? Math.atan2(car.v, car.u) : 0, want = h + Math.max(-0.5, Math.min(0.5, drift * 0.55)) + (car.reverse && car.u < -1.5 ? 0 : 0);
+  if (cam.snap) { cam.yaw = want; cam.y = y; cam.d = 6.2; } cam.yaw += wrap(want - cam.yaw) * k(4.6); cam.y += (y - cam.y) * k(9);
+  const D = 5.9 + Math.min(1.7, sp * 0.028), H = 1.95 + Math.min(0.35, sp * 0.004), fx = Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
+  let d = D; for (let s = 1.5; s <= D + 0.5; s += 0.5) { world.query(x - fx * s, z - fz * s, q); if (q.sd > -0.45 || world.obstacles(x - fx * s, z - fz * s, 0.35, car.obs)) { d = Math.max(1.6, s - 0.7); break; } }
+  cam.d += (d - cam.d) * (d < cam.d ? k(16) : k(2.5)); if (cam.snap) cam.d = d; cam.snap = false;
+  camera.position.set(x - fx * cam.d, cam.y + H + (D - cam.d) * 0.22, z - fz * cam.d); look.set(x + fx * 5, cam.y + 1.18 + Math.sin(pitch) * 4, z + fz * 5); camera.lookAt(look); setFov(56 + Math.min(16, sp * 0.2), k(3));
+}
+function setFov(f, k) { cam.fov += (f - cam.fov) * k; if (Math.abs(camera.fov - cam.fov) > 0.02) { camera.fov = cam.fov; camera.updateProjectionMatrix(); } }
+
+// ---------------------------------------------------------------- main loop
+let last = 0, acc = 0, frame = 0, fps = 60; const view = VIEWS[P.get('view')], lerp = (a, b, t) => a + (b - a) * t;
+function tick(now) {
+  requestAnimationFrame(tick); if (!running) return; const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; if (paused || innerHeight > innerWidth) { return; } fps += ((dt > 0 ? 1 / dt : 60) - fps) * 0.06; draw(dt);
+}
+function draw(dt) {
+  if (!view) { acc += dt; while (acc >= STEP) { car.step(input, world); acc -= STEP; } }
+  const t = acc / STEP, x = lerp(car.px, car.x, t), y = lerp(car.py, car.y, t), z = lerp(car.pz, car.z, t), h = car.ph + (car.h - car.ph) * t, pit = lerp(car.pPitch, car.gPitch + car.pitch, t), rol = lerp(car.pRoll, car.gRoll + car.roll, t);
+  const g = model.group; g.position.set(x, y, z); g.rotation.set(0, -h, 0, 'YXZ'); model.body.rotation.set(car.gPitch + car.pitch, 0, -(rol), 'YXZ'); // body leans, wheels stay on the ground
+  for (let i = 0; i < 4; i++) { const w = model.wheels[i]; w.pivot.rotation.y = i < 2 ? -lerp(car.pSteer, car.steer, t) : 0; w.spin.rotation.x = -(i < 2 ? lerp(car.pWheelA, car.wheelA, t) : lerp(car.pWheelRA, car.wheelRA, t)); w.pivot.position.y = w.y + car.wh[i] - car.y; }
+  if (view) { camera.position.set(view[0], view[1], view[2]); look.set(view[3], view[4], view[5]); camera.lookAt(look); if (camera.fov !== view[6]) { camera.fov = view[6]; camera.updateProjectionMatrix(); } } else updateCamera(dt, x, y, z, h, car.gPitch);
+  U.uTime.value += dt; U.uTunnel.value += ((R.isTunnel(camera.position.x, camera.position.z) ? 1 : 0) - U.uTunnel.value) * Math.min(1, dt * 4 + (view ? 1 : 0));
+  world.update(camera, view ? view[0] + (view[3] - view[0]) * 0.15 : x, y, view ? view[2] + (view[5] - view[2]) * 0.15 : z);
+  renderer.info.reset();
+  if (R.riverSd(camera.position.x, camera.position.z) < 260 && (frame & 1) === 0 || view) world.renderReflection(renderer, scene, camera);
+  U.uCam.value.copy(camera.position); renderer.render(scene, camera); frame++; hud();
+}
+let lastK = -1, lastG = ''; const kmhEl = $('kmh'), gearEl = $('gear'), dbg = $('dbg');
+function hud() {
+  const k = Math.round(car.kmh); if (k !== lastK) kmhEl.textContent = lastK = k; const g = car.reverse ? 'R' : k < 1 ? 'N' : String(car.gear); if (g !== lastG) gearEl.textContent = lastG = g;
+  if (!dbg.hidden && frame % 20 === 0) { const i = renderer.info; dbg.textContent = `${fps.toFixed(0)} fps  ${i.render.calls} calls  ${(i.render.triangles / 1000).toFixed(0)}k tris  ${i.memory.textures} tex  x${ratio.toFixed(2)}  ${car.x.toFixed(0)},${car.z.toFixed(0)}`; }
+}
+
+async function boot() {
+  const fill = $('fill'), step = $('step'); let t = performance.now(); const next = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; requestAnimationFrame(() => c.port2.postMessage(0)); setTimeout(r, 120); });
+  for (const [p, label] of world.build(renderer)) if (performance.now() - t > 28) { fill.style.transform = `scaleX(${p})`; step.textContent = label; await next(); t = performance.now(); }
+  scene.add(world.group); model = buildCar(SPECS.golf); scene.add(model.group);
+  let sx = START.x, sz = START.z, sh = 0; const at = P.get('at'); if (at) { const a = at.split(',').map(Number); sx = a[0]; sz = a[1]; sh = (a[2] || 0) * Math.PI / 180; } putOnRoad(sx, sz, sh);
+  fill.style.transform = 'scaleX(1)'; await next(); initControls(); on('reset', reset); on('camera', () => { camMode ^= 1; }); $('b-reset').onclick = reset; $('b-cam').onclick = () => { camMode ^= 1; };
+  if (P.has('debug')) dbg.hidden = false; if (!view) $('hud').hidden = false; camera.position.set(car.x, car.y + 3, car.z); renderer.compile(scene, camera); running = true; last = performance.now(); draw(0.016); draw(0.016); $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 650); requestAnimationFrame(tick);
+  window.game = { car, world, renderer, scene, camera, input, draw, putOnRoad, R, cam, ready: true, pause: v => { paused = v; } };
+}
+document.addEventListener('visibilitychange', () => { paused = document.hidden; last = performance.now(); });
+boot().catch(e => { console.error(e); fatal('Something went wrong while building the city.'); });

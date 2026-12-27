@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Prague Drive</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="Free driving through golden-hour Prague.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Prague Drive">
+<meta name="theme-color" content="#1c1420">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e0803a'/%3E%3Cpath d='M14 52V30l4-14 4 14v22zM42 52V30l4-14 4 14v22zM22 52V38h20v14z' fill='%232a1a24'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./styles.css">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }
+</script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" hidden>
+  <div id="pads">
+    <div class="pad" id="p-left" data-k="left" role="button" aria-label="Steer left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div>
+    <div class="pad" id="p-right" data-k="right" role="button" aria-label="Steer right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></div>
+    <div class="pad" id="p-hand" data-k="hand" role="button" aria-label="Handbrake"><span>P</span></div>
+    <div class="pad" id="p-brake" data-k="brake" role="button" aria-label="Brake and reverse"><svg viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="8" rx="2"/></svg></div>
+    <div class="pad" id="p-gas" data-k="gas" role="button" aria-label="Accelerator"><svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2.5"/></svg></div>
+  </div>
+  <div id="speed"><b id="kmh">0</b><span>km/h</span><i id="gear">N</i></div>
+  <div id="bar">
+    <button id="b-reset" aria-label="Reset car"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 1 2.2 5.1M5 18v-5h5"/></svg></button>
+    <button id="b-cam" aria-label="Change camera"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/></svg></button>
+  </div>
+</div>
+<div id="load"><h1>Prague Drive</h1><div class="track"><div id="fill"></div></div><p id="step">Loading</p></div>
+<div id="turn"><svg viewBox="0 0 64 64"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M52 22a22 22 0 0 1-2 26l-4-1M50 48l1-5"/></svg><p>Turn your phone sideways to drive</p></div>
+<div id="err" hidden><p id="errt">The graphics were interrupted.</p><button id="b-reload">Tap to reload</button></div>
+<pre id="dbg" hidden></pre>
+<noscript>This game needs JavaScript.</noscript>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

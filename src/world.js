@@ -1,0 +1,146 @@
+// Builds the whole city step by step and keeps what the running game needs from it.
+import * as THREE from 'three';
+import { Builder } from './geo.js';
+import { T } from './layers.js';
+import * as R from './roads.js';
+import { buildField, findBlocks, sdAt } from './blocks.js';
+import { makeLots } from './lots.js';
+import { buildRoads, KERB } from './roadmesh.js';
+import { ObstacleGrid } from './physics.js';
+import { U, SUN, SUN_TAN, SUN_H, FIELD_SIZE, worldMaterial, foliageMaterial, leafDepthMaterial, skyMaterial, waterMaterial } from './shaders.js';
+import { buildLayers, waterNoise, cloudTexture } from './textures.js';
+import { buildHouses } from './buildings.js';
+import { buildFrontage, buildProps } from './props.js';
+import { buildLandmarks, RESERVED } from './landmarks.js';
+import { buildBridges } from './bridges.js';
+
+const BIG = 264, SMALL = 132;
+export class World {
+  constructor() {
+    this.tiles = { shell: new Map(), detail: new Map(), props: new Map(), leaf: new Map() };
+    this.obs = new ObstacleGrid(); this.group = new THREE.Group(); this.near = []; this.q = {};
+  }
+  tile(kind, x, z, size) { const a = Math.floor((x + 1320) / size), b = Math.floor((z + 1320) / size), k = a * 100 + b, m = this.tiles[kind]; let t = m.get(k); if (!t) m.set(k, t = new Builder(1024)); return t.frame(0, 0, 0, 0, 1); }
+  shell(x, z) { return this.tile('shell', x, z, BIG); }
+  detail(x, z) { return this.tile('detail', x, z, SMALL); }
+  props(x, z) { return this.tile('props', x, z, SMALL); }
+  leaf(x, z) { return this.tile('leaf', x, z, BIG); }
+
+  // ---- what the physics needs
+  query(x, z, q) { R.query(x, z, q); const e = q.edge >= 0 ? R.edges[q.edge] : null; q.cobble = q.plaza || (e && (e.k === 'cobble' || e.k === 'bridge')); return q; }
+  height(x, z, q) {
+    R.query(x, z, q); if (q.sd > 900) return 0; let s = q.rsd; if (s <= 0 || q.plaza || (q.edge >= 0 && (R.edges[q.edge].ring || R.edges[q.edge].flush))) return q.y;
+    const f = 3.5, b = q.rsd2; if (s < f && b < f && b > 0) s = Math.min(s, f - Math.hypot(f - s, f - b)); return s <= 0 ? q.y : q.y + KERB * Math.min(1, s * 4);
+  }
+  obstacles(x, z, r, out) { return this.obs.find(x, z, r, out); }
+
+  /** The build, in small steps. Yields [progress 0..1, label]. */
+  * build(renderer) {
+    for (const p of buildLayers(renderer, U)) yield [p * 0.16, 'Mixing the paint'];
+    for (const p of buildField()) yield [0.16 + p * 0.12, 'Laying out the streets'];
+    this.blocks = findBlocks(); yield [0.29, 'Laying out the streets'];
+    buildRoads(this); yield [0.33, 'Paving the lanes'];
+    for (const p of this.terrain()) yield [0.33 + p * 0.10, 'Raising the hills'];
+    const { lots, gaps } = makeLots(this.blocks, RESERVED); this.lots = lots; this.gaps = gaps; yield [0.45, 'Building houses'];
+    for (const p of buildHouses(this, lots)) yield [0.45 + p * 0.16, 'Building houses'];
+    for (const p of buildLandmarks(this)) yield [0.61 + p * 0.08, 'Raising the towers'];
+    buildBridges(this); yield [0.70, 'Spanning the river'];
+    for (const p of buildFrontage(this)) yield [0.70 + p * 0.04, 'Lighting the lamps'];
+    for (const p of buildProps(this)) yield [0.74 + p * 0.06, 'Planting trees'];
+    for (const p of this.bakeSun()) yield [0.80 + p * 0.07, 'Waiting for golden hour'];
+    let clouds; { const it = cloudTexture(); let r = it.next(); while (!r.done) { yield [0.87 + r.value * 0.05, 'Painting the sky']; r = it.next(); } clouds = r.value; }
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 24), skyMaterial(clouds)); this.sky.frustumCulled = false; this.sky.renderOrder = 10; this.sky.layers.enable(1);
+    this.water(); yield [0.93, 'Filling the river'];
+    for (const p of this.finish()) yield [0.93 + p * 0.06, 'Opening the city'];
+  }
+
+  * terrain() {
+    const C = 12, n = Math.round(2640 / C), H = new Float32Array((n + 1) * (n + 1)), o = -1320, noise = R.noise;
+    for (let j = 0; j <= n; j++) { for (let i = 0; i <= n; i++) H[j * (n + 1) + i] = R.terrain(o + i * C, o + j * C); if (j % 16 === 0) yield j / n * 0.8; }
+    this.H = H; this.Hn = n; this.Hc = C;
+    const nrm = (i, j) => { const a = H[j * (n + 1) + Math.max(0, i - 1)], b = H[j * (n + 1) + Math.min(n, i + 1)], c = H[Math.max(0, j - 1) * (n + 1) + i], d = H[Math.min(n, j + 1) * (n + 1) + i]; const x = (a - b) / (2 * C), z = (c - d) / (2 * C), l = Math.hypot(x, 1, z); return [x / l, 1 / l, z / l]; };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const x = o + i * C, z = o + j * C, mx = x + C / 2, mz = z + C / 2; if (sdAt(mx, mz) < -9 && sdAt(mx, mz) > -40) continue;
+      const h = [H[j * (n + 1) + i], H[j * (n + 1) + i + 1], H[(j + 1) * (n + 1) + i + 1], H[(j + 1) * (n + 1) + i]]; if (Math.max(...h) < -2.5) continue;
+      if (Math.abs(mz + 1130) < 26 && Math.abs(mx) < 455 + 6 && Math.abs(mx) > 440) continue; // tunnel mouths
+      const city = Math.abs(mx - 180) < 640 && Math.abs(mz - 130) < 560 && mx > -160 || (mx < -160 && mx > -470 && mz > -300 && mz < 420), b = this.shell(mx, mz);
+      const steep = (Math.max(...h) - Math.min(...h)) / C;
+      const nn = noise(mx / 90, mz / 90), g = city && Math.max(...h) < 26 ? [150, 140, 126] : [118 + nn * 30, 132 + nn * 18, 62 + nn * 14]; b.mat(steep > 1.2 && !city ? T.dark : T.grass); b.cr = g[0]; b.cg = g[1]; b.cb = g[2];
+      if (steep > 1.2 && !city) b.color(0xc8b89c);
+      const P = [[i, j, x, z], [i + 1, j, x + C, z], [i + 1, j + 1, x + C, z + C], [i, j + 1, x, z + C]], k = b.n; P.forEach((p, q) => { const N = nrm(p[0], p[1]); b.v(p[2], h[q], p[3], N[0], N[1], N[2], p[2], p[3]); });
+      if (Math.abs(h[0] - h[2]) < Math.abs(h[1] - h[3])) { b.tri(k, k + 3, k + 2); b.tri(k, k + 2, k + 1); } else { b.tri(k, k + 3, k + 1); b.tri(k + 1, k + 3, k + 2); }
+    }
+    yield 0.9;
+    // the land beyond the ring road: coarse hills that fade into the haze
+    const b = new Builder(4096), C2 = 90, m = 40; b.mat(T.grass); const h2 = (x, z) => R.terrain(x, z) - (Math.max(Math.abs(x), Math.abs(z)) < 1330 ? 1.5 : 0);
+    for (let j = -m; j < m; j++) for (let i = -m; i < m; i++) {
+      const S = v => Math.sign(v) * (Math.abs(v) <= 14 ? Math.abs(v) * 1320 / 14 : 1320 + (Math.abs(v) - 14) * C2 * (1 + (Math.abs(v) - 14) * 0.05)); if (i >= -14 && i < 14 && j >= -14 && j < 14) continue;
+      const x0 = S(i), x1 = S(i + 1), z0 = S(j), z1 = S(j + 1), ns = noise(i / 3, j / 3); b.cr = 96 + ns * 44; b.cg = 116 + ns * 26; b.cb = 58 + ns * 16; const k = b.n;
+      for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) { const e = 25, hx = h2(x - e, z) - h2(x + e, z), hz = h2(x, z - e) - h2(x, z + e), l = Math.hypot(hx, 50, hz); b.v(x, h2(x, z), z, hx / l, 50 / l, hz / l, x, z); } b.tri(k, k + 3, k + 2); b.tri(k, k + 2, k + 1);
+    }
+    this.outer = b;
+  }
+
+  /** City-wide sun shadows: for every spot, the height below which it lies in shade. */
+  * bakeSun() {
+    const n = 2048, tx = FIELD_SIZE / n, H = new Float32Array(n * n).fill(-50); let c = 0; const all = [...this.tiles.shell.values(), this.outer];
+    for (const b of all) {
+      const P = b.P, I = b.idx;
+      for (let i = 0; i < b.m; i += 3) {
+        const a = I[i] * 3, d = I[i + 1] * 3, e = I[i + 2] * 3, ax = P[a] / tx + n / 2 - 0.5, az = P[a + 2] / tx + n / 2 - 0.5, bx = P[d] / tx + n / 2 - 0.5, bz = P[d + 2] / tx + n / 2 - 0.5, cx = P[e] / tx + n / 2 - 0.5, cz = P[e + 2] / tx + n / 2 - 0.5;
+        const D = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (Math.abs(D) < 1e-3) continue;
+        const x0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - 0.25)), x1 = Math.min(n - 1, Math.floor(Math.max(ax, bx, cx) + 0.25)), z0 = Math.max(0, Math.ceil(Math.min(az, bz, cz) - 0.25)), z1 = Math.min(n - 1, Math.floor(Math.max(az, bz, cz) + 0.25));
+        for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) { const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / D, v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / D, w = 1 - u - v; if (u < -0.12 || v < -0.12 || w < -0.12) continue; const y = u * P[a + 1] + v * P[d + 1] + w * P[e + 1], k = z * n + x; if (y > H[k]) H[k] = y; }
+      }
+      if (++c % 12 === 0) yield c / all.length * 0.5;
+    }
+    // sweep away from the sun, column by column (the sun stands in the west-south-west)
+    const Sh = new Float32Array(n * n).fill(-50), dz = SUN_H[1] / Math.abs(SUN_H[0]), drop = tx / Math.abs(SUN_H[0]) * SUN_TAN;
+    for (let x = 1; x < n; x++) for (let z = 0; z < n; z++) {
+      const f = z + dz, i = Math.min(n - 2, Math.max(0, Math.floor(f))), t = Math.min(1, Math.max(0, f - i)), a = Math.max(H[i * n + x - 1], Sh[i * n + x - 1]), b = Math.max(H[(i + 1) * n + x - 1], Sh[(i + 1) * n + x - 1]); Sh[z * n + x] = a * (1 - t) + b * t - drop;
+    }
+    yield 0.75; const half = THREE.DataUtils.toHalfFloat, out = new Uint16Array(n * n); for (let i = 0; i < out.length; i++) out[i] = half(Math.max(-60, Sh[i])); this.shade = Sh;
+    const mk = (d, s) => { const t = new THREE.DataTexture(d, s, s, THREE.RedFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; }; U.uField.value = mk(out, n); yield 0.85;
+    // blurred roof heights: how closed-in a place is
+    const s = 512, r = n / s; let A = new Float32Array(s * s); for (let z = 0; z < s; z++) for (let x = 0; x < s; x++) { let v = 0; for (let j = 0; j < r; j++) for (let i = 0; i < r; i++) v += Math.max(0, H[(z * r + j) * n + x * r + i]); A[z * s + x] = v / (r * r); }
+    for (let k = 0; k < 2; k++) for (const [ix, iz] of [[1, 0], [0, 1]]) { const B = new Float32Array(s * s); for (let z = 0; z < s; z++) for (let x = 0; x < s; x++) { let v = 0; for (let j = -2; j <= 2; j++) v += A[Math.min(s - 1, Math.max(0, z + iz * j)) * s + Math.min(s - 1, Math.max(0, x + ix * j))]; B[z * s + x] = v / 5; } A = B; }
+    const o2 = new Uint16Array(s * s); for (let i = 0; i < o2.length; i++) o2[i] = half(A[i]); U.uBlur.value = mk(o2, s); this.H1 = null; yield 1;
+  }
+  /** Is this point in the sun? Used for the cars and the sun glare. */
+  sunAt(x, y, z) { const n = 2048, i = Math.floor((x / FIELD_SIZE + 0.5) * n), j = Math.floor((z / FIELD_SIZE + 0.5) * n); if (i < 0 || j < 0 || i >= n || j >= n) return 1; const s = this.shade[j * n + i]; return Math.min(1, Math.max(0, (y - s + 0.6) / 1.2)); }
+
+  water() {
+    const pos = [], idx = [], C = 44; for (let j = -46; j < 46; j++) for (let i = -46; i < 46; i++) { const x = i * C, z = j * C; if (R.riverSd(x + C / 2, z + C / 2) > 46) continue; const k = pos.length / 3; pos.push(x, 0, z, x + C, 0, z, x + C, 0, z + C, x, 0, z + C); idx.push(k, k + 3, k + 2, k, k + 2, k + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeBoundingSphere();
+    this.rt = new THREE.WebGLRenderTarget(768, 352, { type: THREE.HalfFloatType, depthBuffer: true, generateMipmaps: false }); this.rm = new THREE.Matrix4(); this.rcam = new THREE.PerspectiveCamera(); this.rcam.layers.set(1);
+    this.waterMesh = new THREE.Mesh(g, waterMaterial(waterNoise(), this.rt.texture, this.rm)); this.waterMesh.frustumCulled = false; this.group.add(this.waterMesh);
+  }
+  * finish() {
+    const mats = { shell: worldMaterial(), leaf: foliageMaterial() }; mats.detail = mats.props = mats.shell; this.mats = mats; let i = 0; const total = this.tiles.shell.size + this.tiles.detail.size + this.tiles.props.size + this.tiles.leaf.size;
+    const add = (b, kind) => { if (!b.m) return; const g = b.geometry(), m = new THREE.Mesh(g, mats[kind]); m.matrixAutoUpdate = false; const s = g.boundingSphere; m.userData = { x: s.center.x, z: s.center.z, r: s.radius };
+      if (kind === 'shell' || kind === 'leaf') m.layers.enable(1); m.receiveShadow = true; if (kind === 'props' || kind === 'leaf') { m.castShadow = true; if (kind === 'leaf') m.customDepthMaterial = this.leafDepth ||= leafDepthMaterial(); }
+      if (kind === 'detail' || kind === 'props') { m.userData.far = kind === 'detail' ? 215 : 190; this.near.push(m); } this.group.add(m); };
+    add(this.outer, 'shell');
+    for (const kind of ['shell', 'detail', 'props', 'leaf']) for (const b of this.tiles[kind].values()) { add(b, kind); if (++i % 10 === 0) yield i / total; }
+    this.tiles = null; this.group.add(this.sky);
+    const sun = new THREE.DirectionalLight(0xffb469, 7.4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const c = sun.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 10; c.far = 220; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.2; sun.layers.enable(1); this.sun = sun; this.group.add(sun, sun.target);
+  }
+  /** Per frame: hide fine detail far away, move the shadow box with the car. */
+  update(cam, fx, fy, fz) {
+    const x = cam.position.x, z = cam.position.z; for (let i = 0; i < this.near.length; i++) { const m = this.near[i], u = m.userData; m.visible = Math.hypot(u.x - x, u.z - z) - u.r * 0.72 < u.far * (this.farScale || 1); }
+    // snap to whole shadow texels so that edges do not shimmer
+    const s = this.sun, k = 68 / s.shadow.mapSize.x; fx = Math.round(fx / k) * k; fz = Math.round(fz / k) * k; s.target.position.set(fx, fy, fz); s.position.set(fx + SUN.x * 110, fy + SUN.y * 110, fz + SUN.z * 110); this.sky.position.copy(cam.position);
+  }
+  riverNear(x, z) { return R.riverSd(x, z); }
+  renderReflection(renderer, scene, cam) {
+    const v = this.rcam, M = this.rm; v.fov = cam.fov; v.aspect = cam.aspect; v.near = cam.near; v.far = cam.far;
+    // mirror the camera in the water plane y = 0
+    cam.updateMatrixWorld(); const e = cam.matrixWorld.elements; v.position.set(cam.position.x, -cam.position.y, cam.position.z); D1.set(-e[8], e[9], -e[10]); U1.set(e[4], -e[5], e[6]); v.up.copy(U1).negate(); v.lookAt(D1.add(v.position)); v.projectionMatrix.copy(cam.projectionMatrix); v.updateMatrixWorld(); v.matrixWorldInverse.copy(v.matrixWorld).invert();
+    M.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1); M.multiply(v.projectionMatrix); M.multiply(v.matrixWorldInverse);
+    // clip everything below the water
+    PL.setFromNormalAndCoplanarPoint(UP, ZERO); PL.applyMatrix4(v.matrixWorldInverse); CP.set(PL.normal.x, PL.normal.y, PL.normal.z, PL.constant); const p = v.projectionMatrix.elements; QV.set((Math.sign(CP.x) + p[8]) / p[0], (Math.sign(CP.y) + p[9]) / p[5], -1, (1 + p[10]) / p[14]); CP.multiplyScalar(2 / CP.dot(QV)); p[2] = CP.x; p[6] = CP.y; p[10] = CP.z + 1; p[14] = CP.w;
+    v.projectionMatrixInverse.copy(v.projectionMatrix).invert();
+    const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; U.uCam.value.copy(v.position); this.sky.position.copy(v.position); this.waterMesh.visible = false; renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(scene, v); renderer.setRenderTarget(null); this.waterMesh.visible = true; renderer.shadowMap.autoUpdate = au; this.sky.position.copy(cam.position);
+  }
+}
+const D1 = new THREE.Vector3(), U1 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), ZERO = new THREE.Vector3(), PL = new THREE.Plane(), CP = new THREE.Vector4(), QV = new THREE.Vector4();

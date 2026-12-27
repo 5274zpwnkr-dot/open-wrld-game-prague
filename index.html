@@ -32,7 +32,20 @@
   <div id="bar">
     <button id="b-reset" aria-label="Reset car"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 1 2.2 5.1M5 18v-5h5"/></svg></button>
     <button id="b-cam" aria-label="Change camera"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/></svg></button>
+    <button id="b-sound" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path class="on" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button>
+    <button id="b-garage" aria-label="Garage"><svg viewBox="0 0 24 24"><path d="M3 16v-3.5l2-1 2-4.5h9l2.5 4.5 2.5 1V16zM3 16h18"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></svg></button>
   </div>
+  <div id="note" role="status"></div>
+</div>
+<div id="garage" hidden>
+  <div id="g-info">
+    <h1>Prague Drive</h1>
+    <p id="g-maker"></p>
+    <h2><span id="g-name"></span> <small id="g-mark"></small></h2>
+    <dl id="g-fig"></dl>
+    <div id="g-paints" role="group" aria-label="Paint"></div>
+  </div>
+  <div id="g-bar"><div id="g-tabs" role="group" aria-label="Car"></div><button id="g-drive">Drive</button></div>
 </div>
 <div id="load"><h1>Prague Drive</h1><div class="track"><div id="fill"></div></div><p id="step">Loading</p></div>
 <div id="turn"><svg viewBox="0 0 64 64"><rect x="20" y="8" width="24" height="44" rx="4"/><path d="M52 22a22 22 0 0 1-2 26l-4-1M50 48l1-5"/></svg><p>Turn your phone sideways to drive</p></div>

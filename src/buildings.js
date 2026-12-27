@@ -7,7 +7,7 @@ import { RESERVED } from './landmarks.js';
 import { inBox } from './lots.js';
 
 export const GROUND = 4.3, FLOOR = 3.35;
-const PASTEL = [0xf7dc98, 0xf9ecd2, 0xf3c4b0, 0xd6dfba, 0xecc07e, 0xf6d5a6, 0xfbf3e4, 0xe9d3c0, 0xf0b69a, 0xdfe3d2, 0xf5e2b0, 0xe6c9a2, 0xd9dde0, 0xf2cfc4, 0xf8e6bc];
+const PASTEL = [0xf4dfb0, 0xf6ecd8, 0xf0c6b6, 0xd2dcc2, 0xe8c698, 0xf2d6b2, 0xf8f2e6, 0xe6d2c4, 0xecb8a2, 0xdce3da, 0xf0e2c0, 0xe2caae, 0xd4dbe4, 0xf0cfc8, 0xc8d6d4];
 const TILE = [0xf2c4ac, 0xe8b098, 0xffd2b4, 0xd8a088, 0xf6bc9a, 0xe0a890], SLATE = [0x9a9ca8, 0x8a8c94, 0xb0a8a4];
 const OLD = ['f0', 'f5', 'f4', 'f10', 'f1', 'f0', 'f2', 'f5', 'f6', 'f9'], NEW = ['f2', 'f3', 'f6', 'f11', 'f7', 'f0', 'f8', 'f11', 'f3', 'f9'], SUB = ['f4', 'f11', 'f8', 'f4', 'f5', 'f7'];
 export const district = (x, z) => (x < -170 && x > -640 && z < 290 && z > -400) || (x > -110 && x < 485 && z < 160 && z > -300 && !(x > 150 && z < -165)) ? 'old' : 'new';

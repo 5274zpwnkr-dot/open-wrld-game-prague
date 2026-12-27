@@ -20,7 +20,7 @@ renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); running = false; fatal('The graphics were interrupted.'); });
 
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 2, 0.35, 6000), world = new World(); let running = false, paused = false;
-const DPR = Math.min(2, window.devicePixelRatio || 1); let ratio = P.has('view') ? DPR : DPR, vw = 0, vh = 0;
+const DPR = Math.min(2, window.devicePixelRatio || 1); let ratio = DPR, vw = 0, vh = 0;
 function resize() { const w = innerWidth, h = innerHeight; if (w === vw && h === vh) return; vw = w; vh = h; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); window.visualViewport?.addEventListener('resize', resize); resize();
 
@@ -65,8 +65,21 @@ function setFov(f, k) { cam.fov += (f - cam.fov) * k; if (Math.abs(camera.fov - 
 // ---------------------------------------------------------------- main loop
 let last = 0, acc = 0, frame = 0, fps = 60, slept = false, lastHit = 0; const cv = P.get('cam'), view = cv ? cv.split(',').map(Number) : VIEWS[P.get('view')], lerp = (a, b, t) => a + (b - a) * t;
 function tick(now) {
-  requestAnimationFrame(tick); if (!running) return; const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; const off = paused || innerHeight > innerWidth; if (off !== slept) { slept = off; sound.sleep(off); if (off) releaseAll(); } if (off) return; fps += ((dt > 0 ? 1 / dt : 60) - fps) * 0.06; draw(dt);
+  requestAnimationFrame(tick); if (!running) return; const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; const off = paused || innerHeight > innerWidth; if (off !== slept) { slept = off; sound.sleep(off); if (off) releaseAll(); } if (off) return; fps += ((dt > 0 ? 1 / dt : 60) - fps) * 0.06; draw(dt); adapt(dt);
 }
+/** Keeps the game smooth: sharpness goes down when frames take too long and comes back when there is time to spare. */
+const ease = { t: 0, n: 0, good: 0, need: 3, last: 0, flat: 0, raised: false, step: 0 };
+function setRatio(r) { ratio = r; renderer.setPixelRatio(r); renderer.setSize(vw, vh, false); }
+function adapt(dt) {
+  if (view || P.has('still') || dt > 0.09 || dt <= 0) return; ease.t += dt; ease.n++; if (ease.t < 1.4) return; const f = ease.n / ease.t; ease.t = ease.n = 0;
+  if (f < 53) { ease.good = 0; if (ease.raised) { ease.need = Math.min(40, ease.need * 2); ease.raised = false; }
+    if (ease.flat > 2) return; ease.flat = ease.last && Math.abs(f - ease.last) < 1.5 ? ease.flat + 1 : 0; ease.last = f; // a phone in low-power mode stays at 30 whatever we do: stop trying
+    if (ratio > 1.01) setRatio(Math.max(1, ratio - 0.25)); else if (ease.step < 3) ease.step++; }
+  else if (f > 57) { ease.last = 0; ease.flat = 0; if (++ease.good >= ease.need) { ease.good = 0; if (ease.step > 0) ease.step--; else if (ratio < DPR) setRatio(Math.min(DPR, ratio + 0.125)); ease.raised = true; } } else ease.last = 0;
+  traffic.cap = ease.step > 2 ? 9 : 16;
+}
+/** Shortens the range of small details when a view would need too much drawing. */
+function budget() { const i = renderer.info.render, load = Math.max(i.triangles / 345000, i.calls / 118), max = ease.step > 1 ? 0.7 : 1; if (load > 0.98 || world.farScale > max) world.farScale = Math.max(0.42, world.farScale - 0.015 - Math.max(0, load - 1) * 0.6); else if (load < 0.84) world.farScale = Math.min(max, world.farScale + 0.004); }
 function draw(dt) {
   if (garage) { drawGarage(dt); return; }
   advance(dt);
@@ -78,8 +91,8 @@ function draw(dt) {
   cars.update(camera); U.uTime.value += dt; U.uTunnel.value += ((R.isTunnel(camera.position.x, camera.position.z) ? 1 : 0) - U.uTunnel.value) * Math.min(1, dt * 4 + (view ? 1 : 0));
   world.update(camera, view ? view[0] + (view[3] - view[0]) * 0.15 : x, y, view ? view[2] + (view[5] - view[2]) * 0.15 : z);
   renderer.info.reset();
-  if (R.riverSd(camera.position.x, camera.position.z) < 260 && ((frame & 1) === 0 || view)) world.renderReflection(renderer, scene, camera);
-  U.uCam.value.copy(camera.position); renderer.render(scene, camera); frame++; if (!view) dash.update(dt, car, h, traffic.cars); stats(); listen(dt);
+  if (R.riverSd(camera.position.x, camera.position.z) < 260 && (frame % (ease.step ? 4 : 2) === 0 || view)) world.renderReflection(renderer, scene, camera);
+  U.uCam.value.copy(camera.position); renderer.render(scene, camera); budget(); frame++; if (!view) dash.update(dt, car, h, traffic.cars); stats(); listen(dt);
 }
 /** move the world on without drawing it */
 function advance(dt) { if (!view) { acc += dt; while (acc >= STEP) { car.step(input, world); acc -= STEP; } } runTraffic(dt); }

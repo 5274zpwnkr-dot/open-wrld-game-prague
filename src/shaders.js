@@ -107,13 +107,13 @@ export function worldMaterial() {
 export function foliageMaterial() {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide, alphaTest: 0.5 });
   m.userData.tweak = sh => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `vec4 tx = texture( uLayers, vec3( vT, vL.x ) ); diffuseColor.rgb = tx.rgb * vC.rgb * vC.rgb; diffuseColor.a = clamp( ( tx.a - 0.5 ) * 2.2 + 0.5, 0.0, 1.0 );`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `vec4 tx = texture( uLayers, vec3( vT, vL.x ) ); diffuseColor.rgb = tx.rgb * vC.rgb * vC.rgb * vec3( 0.80, 0.90, 1.05 ); diffuseColor.a = clamp( ( tx.a - 0.5 ) * 2.2 + 0.5, 0.0, 1.0 );`)
       // leaves are lit by their rounded normals from both sides
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;');
   };
   return patch(m, {
     key: 'leaf', ao: 'vC.a', bias: '0.45', vert: LV, vertMain: LVM, frag: LF,
-    post: `{ vec3 vd = normalize( vWP - uCam ); float back = pow( max( dot( vd, uSun ), 0.0 ), 3.0 ); outgoingLight += diffuseColor.rgb * vec3( 1.1, 0.85, 0.25 ) * back * vC.a * fieldSun( vWP, vec3( 0.0 ), 2.0 ) * ( vL.x > float( RAIL ) - 0.5 && vL.x < float( RAIL ) + 0.5 ? 0.0 : 0.45 ); }`,
+    post: `{ vec3 vd = normalize( vWP - uCam ); float back = pow( max( dot( vd, uSun ), 0.0 ), 3.0 ); outgoingLight += diffuseColor.rgb * vec3( 0.95, 0.72, 0.28 ) * back * vC.a * fieldSun( vWP, vec3( 0.0 ), 2.0 ) * ( vL.x > float( RAIL ) - 0.5 && vL.x < float( RAIL ) + 0.5 ? 0.0 : 0.45 ); }`,
   });
 }
 export function leafDepthMaterial() {
@@ -129,7 +129,8 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 vec3 CustomToneMapping( vec3 color ) {
   color *= toneMappingExposure; float l = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ); color = max( vec3( 0.0 ), mix( vec3( l ), color, 1.13 ) );
   vec3 x = color * 0.82; x = ( x * ( 2.51 * x + 0.03 ) ) / ( x * ( 2.43 * x + 0.59 ) + 0.14 );
-  x = clamp( x, 0.0, 1.0 ); return mix( x, x * x * ( 3.0 - 2.0 * x ), 0.12 ) * vec3( 1.015, 1.0, 0.975 );
+  x = clamp( x, 0.0, 1.0 ); float hi = max( x.r, max( x.g, x.b ) ); x = mix( x, vec3( hi ), 0.26 * smoothstep( 0.70, 1.0, hi ) ); // very bright colours fade towards white, as on film
+  return mix( x, x * x * ( 3.0 - 2.0 * x ), 0.12 ) * vec3( 1.015, 1.0, 0.975 );
 }`);
 
 export function skyMaterial(clouds) {

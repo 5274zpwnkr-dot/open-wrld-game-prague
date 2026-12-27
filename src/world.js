@@ -18,10 +18,10 @@ const BIG = 264, SMALL = 132, HUGE = 440;
 export class World {
   constructor() {
     this.tiles = { shell: new Map(), mid: new Map(), detail: new Map(), props: new Map(), leaf: new Map() };
-    this.obs = new ObstacleGrid(); this.group = new THREE.Group(); this.near = []; this.q = {}; this.count = null;
+    this.obs = new ObstacleGrid(); this.group = new THREE.Group(); this.near = []; this.mirror = []; this.shells = []; this.farScale = 1; this.q = {}; this.count = null;
   }
   tile(kind, x, z, size) { const a = Math.floor((x + 1320) / size), b = Math.floor((z + 1320) / size), k = a * 100 + b, m = this.tiles[kind]; let t = m.get(k); if (!t) m.set(k, t = new Builder(1024)); return t.frame(0, 0, 0, 0, 1); }
-  shell(x, z) { return this.tile('shell', x, z, BIG); }
+  shell(x, z) { const t = this.tile('shell', x, z, BIG); if (!t.keep !== !this.keep) { (t.marks ||= []).push(t.m); t.keep = this.keep; } return t; }
   detail(x, z) { return this.tile('detail', x, z, SMALL); }
   props(x, z) { return this.tile('props', x, z, SMALL); }
   leaf(x, z) { return this.tile('leaf', x, z, HUGE); }
@@ -50,8 +50,8 @@ export class World {
     for (const p of this.terrain()) yield [0.33 + p * 0.10, 'Raising the hills'];
     const { lots, gaps } = makeLots(this.blocks, RESERVED); this.lots = lots; this.gaps = gaps; yield [0.45, 'Building houses'];
     for (const p of buildHouses(this, lots)) yield [0.45 + p * 0.16, 'Building houses'];
-    for (const p of buildLandmarks(this)) yield [0.61 + p * 0.08, 'Raising the towers'];
-    buildBridges(this); yield [0.70, 'Spanning the river'];
+    this.keep = true; for (const p of buildLandmarks(this)) yield [0.61 + p * 0.08, 'Raising the towers'];
+    buildBridges(this); this.keep = false; yield [0.70, 'Spanning the river'];
     for (const p of buildFrontage(this)) yield [0.70 + p * 0.04, 'Lighting the lamps'];
     for (const p of buildProps(this)) yield [0.74 + p * 0.06, 'Planting trees'];
     for (const p of this.bakeSun()) yield [0.80 + p * 0.07, 'Waiting for golden hour'];
@@ -66,7 +66,7 @@ export class World {
     for (let j = 0; j <= n; j++) { for (let i = 0; i <= n; i++) H[j * (n + 1) + i] = R.terrain(o + i * C, o + j * C); if (j % 16 === 0) yield j / n * 0.8; }
     this.H = H; this.Hn = n; this.Hc = C;
     // where the ground is smooth and far from any road, four cells become one
-    const big = new Uint8Array(n * n), at = (i, j) => H[j * (n + 1) + i]; for (let j = 0; j < n; j += 2) for (let i = 0; i < n; i += 2) { const x = o + (i + 1) * C, z = o + (j + 1) * C; if (sdAt(x, z) < 30 || Math.abs(z + 1130) < 60) continue; const a = at(i, j), b = at(i + 2, j), c = at(i + 2, j + 2), d = at(i, j + 2); if (Math.min(a, b, c, d) < 1.5) continue; if (Math.max(Math.abs(at(i + 1, j) - (a + b) / 2), Math.abs(at(i + 2, j + 1) - (b + c) / 2), Math.abs(at(i + 1, j + 2) - (c + d) / 2), Math.abs(at(i, j + 1) - (a + d) / 2), Math.abs(at(i + 1, j + 1) - (a + b + c + d) / 4)) < 1.1) big[j * n + i] = 1; }
+    const big = new Uint8Array(n * n), at = (i, j) => H[j * (n + 1) + i]; for (let j = 0; j < n; j += 2) for (let i = 0; i < n; i += 2) { const x = o + (i + 1) * C, z = o + (j + 1) * C; const sd = sdAt(x, z); if (sd < 19 || Math.abs(z + 1130) < 60) continue; const tol = sd < 30 ? 0.2 : 1.1; const a = at(i, j), b = at(i + 2, j), c = at(i + 2, j + 2), d = at(i, j + 2); if (Math.min(a, b, c, d) < 1.5) continue; if (Math.max(Math.abs(at(i + 1, j) - (a + b) / 2), Math.abs(at(i + 2, j + 1) - (b + c) / 2), Math.abs(at(i + 1, j + 2) - (c + d) / 2), Math.abs(at(i, j + 1) - (a + d) / 2), Math.abs(at(i + 1, j + 1) - (a + b + c + d) / 4)) < tol) big[j * n + i] = 1; }
     for (let j = 0; j < n; j += 2) for (let i = 0; i < n; i += 2) if (big[j * n + i]) { const k = j * (n + 1) + i, w = n + 1; H[k + 1] = (H[k] + H[k + 2]) / 2; H[k + 2 * w + 1] = (H[k + 2 * w] + H[k + 2 * w + 2]) / 2; H[k + w] = (H[k] + H[k + 2 * w]) / 2; H[k + w + 2] = (H[k + 2] + H[k + 2 * w + 2]) / 2; }
     const nrm = (i, j) => { const a = H[j * (n + 1) + Math.max(0, i - 1)], b = H[j * (n + 1) + Math.min(n, i + 1)], c = H[Math.max(0, j - 1) * (n + 1) + i], d = H[Math.min(n, j + 1) * (n + 1) + i]; const x = (a - b) / (2 * C), z = (c - d) / (2 * C), l = Math.hypot(x, 1, z); return [x / l, 1 / l, z / l]; };
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -74,7 +74,7 @@ export class World {
       const h = [H[j * (n + 1) + i], H[j * (n + 1) + i + m2], H[(j + m2) * (n + 1) + i + m2], H[(j + m2) * (n + 1) + i]]; if (Math.max(...h) < -2.5) continue;
       if (Math.abs(mz + 1130) < 26 && Math.abs(mx) < 456 && Math.abs(mx) > 444) continue; // tunnel mouths
       const city = Math.abs(mx - 180) < 640 && Math.abs(mz - 130) < 560 && mx > -160 || (mx < -160 && mx > -470 && mz > -300 && mz < 420), b = this.shell(mx, mz);
-      b.mat(T.grass); const paved = city && Math.max(...h) < 26, tone = (x, y, z, up) => { if (paved) { b.cr = 158; b.cg = 146; b.cb = 128; return; } const nn = noise(x / 90, z / 90), n2 = noise(x / 23 + 5, z / 23), k = Math.min(1, Math.max(0, (0.86 - up) * 4)); b.cr = 98 + nn * 26 + n2 * 12 + k * 22; b.cg = 114 + nn * 14 + n2 * 8 + k * 6; b.cb = 76 + nn * 10 + k * 20; };
+      b.mat(T.grass); const paved = city && Math.max(...h) < 26, tone = (x, y, z, up) => { if (paved) { b.cr = 158; b.cg = 146; b.cb = 128; return; } const nn = noise(x / 90, z / 90), n2 = noise(x / 23 + 5, z / 23), k = Math.min(1, Math.max(0, (0.86 - up) * 4)); b.cr = 84 + nn * 22 + n2 * 11 + k * 20; b.cg = 110 + nn * 14 + n2 * 8 + k * 2; b.cb = 78 + nn * 12 + k * 16; };
       const c2 = C * m2, P = [[i, j, x, z], [i + m2, j, x + c2, z], [i + m2, j + m2, x + c2, z + c2], [i, j + m2, x, z + c2]], k = b.n; P.forEach((p, q) => { const N = nrm(p[0], p[1]); tone(p[2], h[q], p[3], N[1]); b.v(p[2], h[q], p[3], N[0], N[1], N[2], p[2], p[3]); });
       if (Math.abs(h[0] - h[2]) < Math.abs(h[1] - h[3])) { b.tri(k, k + 3, k + 2); b.tri(k, k + 2, k + 1); } else { b.tri(k, k + 3, k + 1); b.tri(k + 1, k + 3, k + 2); }
     }
@@ -126,9 +126,9 @@ export class World {
   }
   * finish() {
     const mats = { shell: worldMaterial(), leaf: foliageMaterial() }; mats.mid = mats.detail = mats.props = mats.shell; this.mats = mats; let i = 0; const total = this.tiles.shell.size + this.tiles.mid.size + this.tiles.detail.size + this.tiles.props.size + this.tiles.leaf.size;
-    const add = (b, kind) => { if (!b.m) return; if (this.count) for (let q = 0; q < b.m; q += 3) { const k = kind + ':' + LAYERS[b.L[b.idx[q] * 4]]; this.count[k] = (this.count[k] || 0) + 1; } const g = b.geometry(), m = new THREE.Mesh(g, mats[kind]); m.matrixAutoUpdate = false; const s = g.boundingSphere; m.userData = { x: s.center.x, z: s.center.z, r: s.radius };
-      if ((kind === 'shell' || kind === 'leaf') && nearRiver(s.center.x, s.center.z, kind === 'shell' ? BIG / 2 : HUGE / 2)) m.layers.enable(1); m.receiveShadow = true; if (kind === 'props' || kind === 'leaf') { m.castShadow = true; if (kind === 'leaf') m.customDepthMaterial = this.leafDepth ||= leafDepthMaterial(); }
-      if (kind === 'detail' || kind === 'props' || kind === 'mid') { m.userData.far = kind === 'mid' ? 270 : kind === 'detail' ? 150 : 165; this.near.push(m); } this.group.add(m); };
+    const add = (b, kind) => { if (!b.m) return; if (this.count) for (let q = 0; q < b.m; q += 3) { const k = kind + ':' + LAYERS[b.L[b.idx[q] * 4]]; this.count[k] = (this.count[k] || 0) + 1; if (kind === 'shell') { const T = this.byTile ||= new Map(), o = T.get(b) || {}; o[k] = (o[k] || 0) + 1; T.set(b, o); } } const coarse = kind === 'shell' && b !== this.outer ? b.sortFine() : 0, g = b.geometry(), m = new THREE.Mesh(g, mats[kind]); if (coarse) { m.userData.coarse = coarse; this.shells.push(m); } m.matrixAutoUpdate = false; const s = g.boundingSphere; Object.assign(m.userData, { x: s.center.x, z: s.center.z, r: s.radius }); if (this.byTile) m.userData.lay = this.byTile.get(b);
+      if ((kind === 'shell' || kind === 'leaf') && nearRiver(s.center.x, s.center.z, kind === 'shell' ? BIG / 2 : HUGE / 2)) { m.layers.enable(1); const c = s.center; m.userData.mir = { x: c.x, z: c.z, r: s.radius, leaf: kind === 'leaf', far: kind === 'shell' && Math.abs(c.x + 590) < 160 && Math.abs(c.z + 290) < 130 }; this.mirror.push(m); } m.receiveShadow = true; if (kind === 'props' || kind === 'leaf') { m.castShadow = true; if (kind === 'leaf') m.customDepthMaterial = this.leafDepth ||= leafDepthMaterial(); }
+      if (kind === 'detail' || kind === 'props' || kind === 'mid') { m.userData.far = kind === 'mid' ? 270 : kind === 'detail' ? 150 : 165; this.near.push(m); } else if (kind === 'leaf') { m.userData.leaf = true; this.near.push(m); } this.group.add(m); };
     add(this.outer, 'shell');
     for (const kind of ['shell', 'mid', 'detail', 'props', 'leaf']) for (const b of this.tiles[kind].values()) { add(b, kind); if (++i % 10 === 0) yield i / total; }
     this.tiles = null; this.group.add(this.sky);
@@ -136,7 +136,9 @@ export class World {
   }
   /** Per frame: hide fine detail far away, move the shadow box with the car. */
   update(cam, fx, fy, fz) {
-    const x = cam.position.x, z = cam.position.z; for (let i = 0; i < this.near.length; i++) { const m = this.near[i], u = m.userData; m.visible = Math.hypot(u.x - x, u.z - z) - u.r * 0.72 < u.far * (this.farScale || 1); }
+    this.fx = fx; this.fy = fy; this.fz = fz;
+    const x = cam.position.x, z = cam.position.z; for (let i = 0; i < this.near.length; i++) { const m = this.near[i], u = m.userData; m.visible = Math.hypot(u.x - x, u.z - z) - u.r * 0.72 < (u.leaf ? 330 + 950 * this.farScale : u.far * this.farScale); }
+    const near = 300 * Math.max(0.6, this.farScale); for (let i = 0; i < this.shells.length; i++) { const m = this.shells[i], u = m.userData; m.geometry.setDrawRange(0, Math.hypot(u.x - x, u.z - z) - u.r * 0.7 > near ? u.coarse : Infinity); }
     // snap to whole shadow texels so that edges do not shimmer
     const s = this.sun, k = 68 / s.shadow.mapSize.x; fx = Math.round(fx / k) * k; fz = Math.round(fz / k) * k; s.target.position.set(fx, fy, fz); s.position.set(fx + SUN.x * 110, fy + SUN.y * 110, fz + SUN.z * 110); this.sky.position.copy(cam.position);
   }
@@ -149,7 +151,8 @@ export class World {
     // clip everything below the water
     PL.setFromNormalAndCoplanarPoint(UP, ZERO); PL.applyMatrix4(v.matrixWorldInverse); CP.set(PL.normal.x, PL.normal.y, PL.normal.z, PL.constant); const p = v.projectionMatrix.elements; QV.set((Math.sign(CP.x) + p[8]) / p[0], (Math.sign(CP.y) + p[9]) / p[5], -1, (1 + p[10]) / p[14]); CP.multiplyScalar(2 / CP.dot(QV)); p[2] = CP.x; p[6] = CP.y; p[10] = CP.z + 1; p[14] = CP.w;
     v.projectionMatrixInverse.copy(v.projectionMatrix).invert();
-    const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; U.uCam.value.copy(v.position); this.sky.position.copy(v.position); this.waterMesh.visible = false; renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(scene, v); renderer.setRenderTarget(null); this.waterMesh.visible = true; renderer.shadowMap.autoUpdate = au; this.sky.position.copy(cam.position);
+    for (const m of this.mirror) { const u = m.userData.mir; m.visible = u.far || Math.hypot(u.x - cam.position.x, u.z - cam.position.z) - u.r * 0.6 < (u.leaf ? 260 : 520) * this.farScale; if (m.userData.coarse) m.geometry.setDrawRange(0, m.userData.coarse); }
+    const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; U.uCam.value.copy(v.position); this.sky.position.copy(v.position); this.waterMesh.visible = false; renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(scene, v); renderer.setRenderTarget(null); for (const m of this.mirror) m.visible = true; this.update(cam, this.fx, this.fy, this.fz); this.waterMesh.visible = true; renderer.shadowMap.autoUpdate = au; this.sky.position.copy(cam.position);
   }
 }
 // tiles worth drawing in the river: the banks, and the castle on its hill

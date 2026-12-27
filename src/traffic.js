@@ -47,7 +47,7 @@ class Auto {
   bump(ix, iz, px, pz) { if (this.state !== 1) { this.state = 1; this.w = 0; } this.vx += ix / this.mass; this.vz += iz / this.mass; const kx = px - this.x, kz = pz - this.z; this.w = clamp(this.w + (kx * iz - kz * ix) / (this.mass * 2.1), -3.2, 3.2); this.still = 0; this.wait = 0; this.hitBy = 6; }
 }
 export class Traffic {
-  constructor(world) { this.world = world; this.cars = Array.from({ length: MAX }, (_, i) => new Auto(i)); this.n = 0; this.clock = 0; this.near = []; this.on = true; if (world.obs) world.obs.dyn = this.cars; }
+  constructor(world) { this.world = world; this.cars = Array.from({ length: MAX }, (_, i) => new Auto(i)); this.n = 0; this.clock = 0; this.near = []; this.on = true; this.cap = MAX; if (world.obs) world.obs.dyn = this.cars; }
   target(player) { const r = Math.max(Math.abs(player.x), Math.abs(player.z)); if (r > 1000) return 16; return player.x > -60 && player.x < 480 && player.z > -240 && player.z < 170 ? 12 : 15; }
   clear() { for (const c of this.cars) c.active = false; }
   /** can the player see this spot? view: x,y,z, looking direction fx,fz, cos of half the picture's width, and hidden(x,y,z) for hills and houses */
@@ -111,7 +111,7 @@ export class Traffic {
     if (!this.on) return; dt = Math.min(dt, 0.05); let n = 0;
     for (const c of this.cars) { if (!c.active) continue; c.life += dt; if (c.state === 0) this.drive(c, dt, player); else this.slide(c, dt);
       const d = Math.hypot(c.x - player.x, c.z - player.z); if (((c.doomed && d > 25) || d > (c.seg[0].e && c.seg[0].e.ring ? 420 : 330)) && !this.seen(c.x, c.y + 1, c.z, view)) { c.active = false; continue; } if (c.x !== c.x || Math.abs(c.x) > 1400 || Math.abs(c.z) > 1400) { c.active = false; continue; } n++; }
-    this.n = n; this.clock -= dt; if (this.clock <= 0 && n < this.target(player)) { this.clock = 0.12; this.spawn(player, view, false); }
+    this.n = n; this.clock -= dt; if (this.clock <= 0 && n < Math.min(this.cap, this.target(player))) { this.clock = 0.12; this.spawn(player, view, false); }
   }
   /** fill the streets at once (behind the loading or garage screen) */
   fill(player, view) { this.clear(); const t = this.target(player); for (let i = 0; i < t * 6 && this.cars.filter(c => c.active).length < t; i++) this.spawn(player, view, true); }

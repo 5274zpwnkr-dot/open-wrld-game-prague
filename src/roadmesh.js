@@ -105,12 +105,12 @@ export function buildRoads(W) {
       }
     }
     const b = W.shell(n.x, n.z); b.mat(surfLayer(main), surfTint(main)); const lift = A.every(a => a.e.flush) ? 0.03 : A.some(a => a.e.flush) ? 0.02 : 0, c = b.v(n.x, surf(n.x, n.z) + lift, n.z, 0, 1, 0, n.x, -n.z), f = b.n;
-    for (const p of out) b.v(p[0], surf(p[0], p[1]) + lift, p[1], 0, 1, 0, p[0], -p[1]);
-    for (let i = 0; i < out.length; i++) b.tri(c, f + (i + 1) % out.length, f + i);
-    if (main.ring) ringNodeLines(W, n);
+    const no = out.length; for (const t of [0.34, 0.67, 1]) for (const p of out) { const x = n.x + (p[0] - n.x) * t, z = n.z + (p[1] - n.z) * t; b.v(x, surf(x, z) + lift, z, 0, 1, 0, x, -z); } // rings keep the surface true to the driving height
+    for (let i = 0; i < no; i++) { const j = (i + 1) % no; b.tri(c, f + j, f + i); for (const r of [0, no]) { b.tri(f + r + i, f + r + j, f + r + no + j); b.tri(f + r + i, f + r + no + j, f + r + no + i); } }
+    if (main.ring) ringNodeLines(W, n); railCurves(W, n);
   }
   // ---- squares
-  for (const p of PLAZAS) { const b = W.shell(p.x, p.z), g = 8; b.mat(T.cobble, 0xefe3d2); b.cap2([...p.poly].map(v => [v[0] + (v[0] - p.x) * 0.03, v[1] + (v[1] - p.z) * 0.03]), p.y); }
+  for (const p of PLAZAS) { const b = W.shell(p.x, p.z), g = 8; b.mat(T.cobble, 0xfff4e4); b.cap2([...p.poly].map(v => [v[0] + (v[0] - p.x) * 0.03, v[1] + (v[1] - p.z) * 0.03]), p.y); }
 }
 function cornerPt(n, a, b, ha, hb) { const s = Math.sin(a.phi), c = Math.cos(a.phi); if (Math.abs(s) < 0.1) return null; const sa = (hb + ha * c) / s, sb = (ha + hb * c) / s; return [n.x + a.ux * sa - a.uz * ha, n.z + a.uz * sa + a.ux * ha, sa, sb]; }
 function kerbStrip(b, m, e, code, pts, nr, w, ss, sd) {
@@ -138,7 +138,7 @@ function markings(W, e, s0, s1) {
   const line = (d, w, col, a = s0, z = s1) => { for (let s = a; s < z - 0.5; s += 36) { const t = Math.min(z, s + 36), b = B((s + t) / 2); b.mat(T.paint, col); stripe(b, e, s, t, d, w, 0.022, e.ring ? 9 : 7); } };
   const W0 = 0xf6f0e4;
   if (e.ring) { for (const k of [-1, 1]) { line(k * 1.05, 0.16, W0); line(k * 12.45, 0.18, W0); dash(k * 4.85, 4, 8, 0.15, W0); dash(k * 8.65, 4, 8, 0.15, W0); } return; }
-  if (e.road.wide) { for (const k of [-1, 1]) { line(k * 3.1, 0.14, W0, s0 + 2, s1 - 2); } return; }
+  if (e.road.wide) { for (const k of [-1, 1]) { line(k * 3.1, 0.14, W0, s0 + 2, s1 - 2); line(k * (e.w / 2 - 0.35), 0.1, W0); } for (let s = s0 + 2; s < s1 - 2; s += 36) { const t = Math.min(s1 - 2, s + 36), b = B((s + t) / 2); b.mat(T.setts, 0xd2c6b8); stripe(b, e, s, t, 0, 6.0, 0.014, 7); } return; }
   if (e.k !== 'asphalt') { if (e.road.tr) rails(W, e, s0, s1); return; }
   if (e.road.tr) { rails(W, e, s0, s1); } else if (e.w >= 11) dash(0, 3, 4.5, 0.13, W0);
   if (e.main && !e.road.climb) for (const k of [-1, 1]) line(k * (e.w / 2 - 0.35), 0.1, W0);
@@ -149,8 +149,16 @@ export function rails(W, e, s0, s1) {
   const a = e.t0 ? 0 : 0;
   for (let s = 0; s < e.len; s += 40) {
     const t = Math.min(e.len, s + 40); edgeAt(e, (s + t) / 2, o1); const b = W.mid(o1.x, o1.z);
-    for (const c of [-1.75, 1.75]) { b.mat(T.setts, 0xb9b2ab); stripe(b, e, s, t, c, 2.35, 0.016); b.mat(T.metal, 0xb8b2ac); for (const r of [-0.72, 0.72]) stripe(b, e, s, t, c + r, 0.11, 0.034); }
+    for (const c of [-1.75, 1.75]) { b.mat(T.setts, 0xb9b2ab); stripe(b, e, s, t, c, 2.35, 0.018, 4); b.mat(T.metal, 0xb8b2ac); for (const r of [-0.72, 0.72]) stripe(b, e, s, t, c + r, 0.11, 0.036, 4); }
   }
+}
+/** tram curves where lines branch at a junction */
+function railCurves(W, n) {
+  const A = n.arms.filter(a => a.e.road.tr); if (A.length < 3) return; const b = W.mid(n.x, n.z), D = 15;
+  for (let i = 0; i < A.length; i++) for (let j = i + 1; j < A.length; j++) { const p = A[i], q = A[j]; if (p.ux * q.ux + p.uz * q.uz < -0.75 || p.e.len < D * 2 || q.e.len < D * 2) continue;
+    for (const c of [-1.75, 1.75]) { const a = armPt(p, D, c), z = armPt(q, D, -c), pt = t => { const u = 1 - t; return [u * u * a[0] + 2 * u * t * m[0] + t * t * z[0], u * u * a[1] + 2 * u * t * m[1] + t * t * z[1]]; }; // corner point: where both track centre lines meet
+      const cr = p.ux * q.uz - p.uz * q.ux, k = ((z[0] - a[0]) * q.uz - (z[1] - a[1]) * q.ux) / cr, m = [a[0] + p.ux * k, a[1] + p.uz * k]; if (Math.abs(cr) < 0.2) continue;
+      for (const [d, w, y, mat, tint] of [[0, 2.35, 0.026, T.setts, 0xb9b2ab], [-0.72, 0.11, 0.042, T.metal, 0xb8b2ac], [0.72, 0.11, 0.042, T.metal, 0xb8b2ac]]) { b.mat(mat, tint); let l = -1; for (let i = 0; i <= 12; i++) { const t = i / 12, o = pt(t), g = pt(Math.min(1, t + 0.01)), h = pt(Math.max(0, t - 0.01)), dx = g[0] - h[0], dz = g[1] - h[1], L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L, P = s => { const x = o[0] + nx * s, z = o[1] + nz * s; return b.v(x, surf(x, z) + y, z, 0, 1, 0, s, t * 20); }, v = P(d - w / 2); P(d + w / 2); if (l >= 0) { b.tri(l, l + 1, v + 1); b.tri(l, v + 1, v); } l = v; } } } }
 }
 function ringNodeLines(W, n) {
   // keep the outer ring lines running through the junctions

@@ -407,12 +407,13 @@ export function terrain(x, z) {
   const inTun = tunnelMask(x, z);
   if (far < WORLD_HALF + 50 && !inTun) {
     const m = gather(coarse, x, z);
-    let wy = 0, ws = 0, mw = 0, minS = 1e3, quay = 0, cap = 1e3;
+    let wy = 0, ws = 0, mw = 0, minS = 1e3, quay = 0, cap = 1e3, bed = -1e3;
     for (let q = 0; q < m; q++) {
       const ei = act[q], e = edges[ei]; if (e.bridge) continue;
       const i = bk[ei], t = bt[ei], dist = Math.sqrt(bd[ei]), s = dist - e.H;
       if (e.ring && rs < 14) continue;
       if (s < 40) cap = Math.min(cap, e.y[i] + 1 + Math.max(0, s - 2) * 0.95);
+      if (e.road.climb && s < 90) bed = Math.max(bed, e.y[i] - 1 - Math.max(0, s - 2) * 0.42); // hillside roads lie on a gentle slope, not on a dam
       const reach = e.climb || e.road.climb ? 20 : e.ring ? 38 : 30;
       const w = 1 - sm(7, reach, s); if (w <= 0) continue;
       let y = e.y[i] + (e.y[i + 1] - e.y[i]) * t;
@@ -426,7 +427,7 @@ export function terrain(x, z) {
       const w = 1 - sm(7, 26, ps.sd); if (w > 0) { const ww = w / (1 + Math.max(0, ps.sd) * 0.5) ** 2; wy += p.y * ww; ws += ww; mw = Math.max(mw, w); minS = Math.min(minS, ps.sd); }
     }
     if (ws > 0) { h += (wy / ws - h) * mw; if (minS < 1.5) h -= 0.55; }
-    h = Math.min(h, cap);
+    h = Math.min(Math.max(h, bed), cap);
     if (quay && rs < 30) h = Math.min(h, -3);
   }
   // river bed and natural banks

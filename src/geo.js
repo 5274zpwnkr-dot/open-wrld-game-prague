@@ -110,6 +110,16 @@ export class Builder {
   /** flat cap on a convex-ish polygon */
   cap2(poly, y, up = 1) { const b = this.n; for (const p of poly) this.v(p[0], y, p[1], 0, up, 0, p[0], -p[1], this.ao1); for (let i = 1; i < poly.length - 1; i++) up > 0 ? this.tri(b, b + i + 1, b + i) : this.tri(b, b + i, b + i + 1); return this; }
 
+  /** Puts pieces that cannot be seen from far away at the end of the list and returns how many indices stay for the distant version. */
+  sortFine() {
+    const P = this.P, I = this.idx, out = new Uint32Array(this.m), marks = this.marks || []; let a = 0, z = this.m, k = 0, keep = false;
+    for (let q = 0; q < this.m; q += 3) {
+      while (k < marks.length && marks[k] <= q) { keep = !keep; k++; }
+      const i = I[q] * 3, j = I[q + 1] * 3, l = I[q + 2] * 3, ax = P[j] - P[i], ay = P[j + 1] - P[i + 1], az = P[j + 2] - P[i + 2], bx = P[l] - P[i], by = P[l + 1] - P[i + 1], bz = P[l + 2] - P[i + 2], long = Math.sqrt(Math.max(ax * ax + ay * ay + az * az, bx * bx + by * by + bz * bz, (ax - bx) ** 2 + (ay - by) ** 2 + (az - bz) ** 2)), thin = Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) / (long || 1);
+      if (keep ? thin < 0.16 || long < 0.8 : thin < 0.5 || long < 1.8) { z -= 3; out[z] = I[q]; out[z + 1] = I[q + 1]; out[z + 2] = I[q + 2]; } else { out[a++] = I[q]; out[a++] = I[q + 1]; out[a++] = I[q + 2]; }
+    }
+    this.idx = out; return a;
+  }
   geometry() {
     const g = new THREE.BufferGeometry(), n = this.n, free = function () { this.array = null; };
     const add = (name, a, k, norm) => { const at = new THREE.BufferAttribute(a.slice(0, n * k), k, norm); g.setAttribute(name, at); };

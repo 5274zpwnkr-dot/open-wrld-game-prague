@@ -12,6 +12,7 @@ function depthAt(x, z, nx, nz, max) {
 export function makeLots(blocks, reserved) {
   const lots = [], gaps = [];
   blocks.forEach((bl, bi) => {
+    let area = 0; bl.pts.forEach((p, i) => { const r = bl.pts[(i + 1) % bl.pts.length]; area += (p[0] * r[1] - r[0] * p[1]) / 2; }); if (Math.abs(area) < 190) return; // islands between lanes stay open
     const n = bl.pts.length, R = rng(bi * 7919 + 13), isB = i => { const c = bl.seg[(i + n) % n].code; return c === 'b' || c === 's'; };
     const dir = i => { const a = bl.pts[(i + n) % n], b = bl.pts[(i + 1 + n) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l, l]; };
     // mitre vectors at the corners
@@ -42,5 +43,7 @@ export function makeLots(blocks, reserved) {
       }
     }
   });
-  return { lots, gaps };
+  // slivers at a street corner are only built as part of a row, never on their own
+  const ok = new Set(lots.filter(l => l.w >= 6)), same = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 0.3; for (let k = 0; k < 4; k++) for (const l of lots) if (!ok.has(l)) for (const o of ok) if (o.block === l.block && (same(l.p[0], o.p[1]) || same(l.p[1], o.p[0]))) { ok.add(l); break; }
+  for (const l of lots) if (!ok.has(l)) gaps.push(l); return { lots: lots.filter(l => ok.has(l)), gaps };
 }

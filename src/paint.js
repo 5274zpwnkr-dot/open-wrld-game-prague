@@ -42,7 +42,7 @@ function blocks(g, S, rows, cols, base, vary, seed, mortar = 'rgba(60,46,36,0.45
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const x = (i + (j & 1) * 0.5) * w, l = base[2] + (R() - 0.5) * vary, hh = base[0] + (R() - 0.5) * 10, s = base[1] + (R() - 0.5) * 6; for (const o of [0, -S]) { g.fillStyle = hsl(hh, s, l); g.fillRect(x + o, j * h, w, h); g.fillStyle = 'rgba(255,240,215,0.16)'; g.fillRect(x + o + 2, j * h + 2, w - 4, 3); g.fillStyle = 'rgba(40,26,18,0.16)'; g.fillRect(x + o + 2, (j + 1) * h - 5, w - 4, 3); g.strokeStyle = mortar; g.strokeRect(x + o, j * h, w, h); } }
 }
 painters.sand = (g, m, S) => { blocks(g, S, 9, 6, [36, 22, 82], 12, 41, 'rgba(96,74,54,0.40)'); blotch(g, S, 30, 80, 'rgba(70,50,34,0.16)', 'rgba(255,236,200,0.16)', 42); speckle(g, S, 1800, 0.6, 2, ['rgba(70,52,38,0.2)', 'rgba(255,240,214,0.2)'], 43); };
-painters.dark = (g, m, S) => { blocks(g, S, 9, 6, [34, 11, 66], 24, 51, 'rgba(40,32,28,0.45)'); blotch(g, S, 36, 90, 'rgba(30,24,22,0.24)', 'rgba(240,220,190,0.16)', 52); };
+painters.dark = (g, m, S) => { blocks(g, S, 9, 6, [34, 11, 66], 24, 51, 'rgba(40,32,28,0.45)'); blotch(g, S, 36, 60, 'rgba(30,24,22,0.12)', 'rgba(240,220,190,0.10)', 52); };
 painters.quay = (g, m, S) => { blocks(g, S, 8, 5, [33, 14, 70], 16, 61, 'rgba(40,30,24,0.55)', 3); shade(g, 0, S * 0.62, S, S * 0.38, 0, 0.34, true, '24,34,22'); };
 painters.brick = (g, m, S) => { blocks(g, S, 24, 9, [14, 34, 62], 14, 71, 'rgba(225,205,180,0.55)', 2); };
 painters.plaster = (g, m, S) => plaster(g, S, '#f0e9dd', 81, 1.5);

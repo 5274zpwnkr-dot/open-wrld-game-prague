@@ -3,7 +3,10 @@ import { World } from './world.js';
 import { Car, SPECS, STEP } from './physics.js';
 import { U } from './shaders.js';
 import { buildCar } from './cars.js';
-import { initControls, input, on, releaseAll } from './controls.js';
+import { initControls, input, on, releaseAll, startTilt, stopTilt, centreTilt } from './controls.js';
+import { Traffic } from './traffic.js';
+import { TrafficView } from './trafficview.js';
+import { Hud } from './hud.js';
 import { VIEWS } from './views.js';
 import { Sound } from './audio.js';
 import { Stage, STAGE } from './garage.js';
@@ -21,7 +24,7 @@ const DPR = Math.min(2, window.devicePixelRatio || 1); let ratio = P.has('view')
 function resize() { const w = innerWidth, h = innerHeight; if (w === vw && h === vh) return; vw = w; vh = h; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); window.visualViewport?.addEventListener('resize', resize); resize();
 
-const car = new Car(SPECS[saved.car]), sound = new Sound(); let model = null, camMode = saved.cam ? 1 : 0, stage = null, garage = false, garageUI = null, blip = 0;
+const car = new Car(SPECS[saved.car]), sound = new Sound(); let traffic = null, cars = null, dash = null, tilting = false, model = null, camMode = saved.cam ? 1 : 0, stage = null, garage = false, garageUI = null, blip = 0;
 const START = { edge: 'Smetanovo nábřeží', x: -86, z: 190, dir: 1 };
 const q = {}, e1 = {};
 /** Put the car on the right-hand lane of the nearest road. dir: 1 along the road, -1 against it */
@@ -38,8 +41,8 @@ function setCar(id, paint) {
   if (!model || model.id !== id) { const old = model; car.setSpec(SPECS[id]); model = buildCar(SPECS[id], paint); scene.add(model.group); if (old) { scene.remove(old.group); old.dispose(); } sound.engine(id); } else model.setPaint(paint);
   if (garage) model.group.traverse(o => o.layers.enable(1));
 }
-function openGarage() { garage = true; releaseAll(); car.u = car.v = car.r = 0; stage.group.visible = true; model.group.traverse(o => o.layers.enable(1)); $('hud').hidden = true; garageUI.show(true); }
-function closeGarage() { garage = false; stage.group.visible = false; model.group.traverse(o => o.layers.disable(1)); camera.clearViewOffset(); camera.aspect = vw / vh; camera.updateProjectionMatrix(); garageUI.show(false); $('hud').hidden = false; cam.snap = true; car.sync(); acc = 0; car.rpm = car.s.idle; }
+function openGarage() { garage = true; releaseAll(); car.u = car.v = car.r = 0; stage.group.visible = true; cars.group.visible = false; model.group.traverse(o => o.layers.enable(1)); $('hud').hidden = true; garageUI.show(true); }
+function closeGarage() { garage = false; stage.group.visible = false; model.group.traverse(o => o.layers.disable(1)); camera.clearViewOffset(); camera.aspect = vw / vh; camera.updateProjectionMatrix(); garageUI.show(false); $('hud').hidden = false; cam.snap = true; car.sync(); acc = 0; car.rpm = car.s.idle; cars.group.visible = true; dash.again(); if (traffic.n === 0) traffic.fill(you, eye); if (saved.tilt && !tilting) setTilt(true); }
 const swapCamera = () => { camMode ^= 1; saved.cam = camMode; save(); cam.snap = true; };
 
 // ---------------------------------------------------------------- camera
@@ -53,7 +56,7 @@ function updateCamera(dt, x, y, z, h, pitch) {
   const drift = sp > 4 && car.u > 0 ? Math.atan2(car.v, car.u) : 0, want = h + Math.max(-0.5, Math.min(0.5, drift * 0.55)) + (car.reverse && car.u < -1.5 ? 0 : 0);
   if (cam.snap) { cam.yaw = want; cam.y = y; cam.d = 6.2; } cam.yaw += wrap(want - cam.yaw) * k(4.6); cam.y += (y - cam.y) * k(9);
   const D = 5.9 + Math.min(1.7, sp * 0.028), H = 1.95 + Math.min(0.35, sp * 0.004), fx = Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
-  let d = D; for (let s = 1.5; s <= D + 0.5; s += 0.5) { world.query(x - fx * s, z - fz * s, q); if (q.sd > -0.45 || world.obstacles(x - fx * s, z - fz * s, 0.35, car.obs)) { d = Math.max(1.6, s - 0.7); break; } }
+  let d = D; for (let s = 1.5; s <= D + 0.5; s += 0.5) { world.query(x - fx * s, z - fz * s, q); if (q.sd > -0.45 || world.obs.find(x - fx * s, z - fz * s, 0.35, car.obs, true)) { d = Math.max(1.6, s - 0.7); break; } }
   cam.d += (d - cam.d) * (d < cam.d ? k(16) : k(2.5)); if (cam.snap) cam.d = d; cam.snap = false;
   camera.position.set(x - fx * cam.d, cam.y + H + (D - cam.d) * 0.22, z - fz * cam.d); look.set(x + fx * 5, cam.y + 1.18 + Math.sin(pitch) * 4, z + fz * 5); camera.lookAt(look); setFov(56 + Math.min(16, sp * 0.2), k(3));
 }
@@ -66,47 +69,62 @@ function tick(now) {
 }
 function draw(dt) {
   if (garage) { drawGarage(dt); return; }
-  if (!view) { acc += dt; while (acc >= STEP) { car.step(input, world); acc -= STEP; } }
+  advance(dt);
   const t = acc / STEP, x = lerp(car.px, car.x, t), y = lerp(car.py, car.y, t), z = lerp(car.pz, car.z, t), h = car.ph + (car.h - car.ph) * t, pit = lerp(car.pPitch, car.gPitch + car.pitch, t), rol = lerp(car.pRoll, car.gRoll + car.roll, t);
   const g = model.group; g.position.set(x, y, z); g.rotation.set(0, -h, 0, 'YXZ'); model.body.rotation.set(car.gPitch + car.pitch, 0, -(rol), 'YXZ'); // body leans, wheels stay on the ground
   for (let i = 0; i < 4; i++) { const w = model.wheels[i]; w.pivot.rotation.y = i < 2 ? -lerp(car.pSteer, car.steer, t) : 0; w.spin.rotation.x = -(i < 2 ? lerp(car.pWheelA, car.wheelA, t) : lerp(car.pWheelRA, car.wheelRA, t)); w.pivot.position.y = w.y + car.wh[i] - car.y; }
   model.setBrake(car.brake > 0.04 || car.hand > 0.3); g.visible = true;
   if (view) { camera.position.set(view[0], view[1], view[2]); look.set(view[3], view[4], view[5]); camera.lookAt(look); if (camera.fov !== view[6]) { camera.fov = view[6]; camera.updateProjectionMatrix(); } } else updateCamera(dt, x, y, z, h, car.gPitch);
-  U.uTime.value += dt; U.uTunnel.value += ((R.isTunnel(camera.position.x, camera.position.z) ? 1 : 0) - U.uTunnel.value) * Math.min(1, dt * 4 + (view ? 1 : 0));
+  cars.update(camera); U.uTime.value += dt; U.uTunnel.value += ((R.isTunnel(camera.position.x, camera.position.z) ? 1 : 0) - U.uTunnel.value) * Math.min(1, dt * 4 + (view ? 1 : 0));
   world.update(camera, view ? view[0] + (view[3] - view[0]) * 0.15 : x, y, view ? view[2] + (view[5] - view[2]) * 0.15 : z);
   renderer.info.reset();
   if (R.riverSd(camera.position.x, camera.position.z) < 260 && ((frame & 1) === 0 || view)) world.renderReflection(renderer, scene, camera);
-  U.uCam.value.copy(camera.position); renderer.render(scene, camera); frame++; hud(); listen(dt);
+  U.uCam.value.copy(camera.position); renderer.render(scene, camera); frame++; if (!view) dash.update(dt, car, h, traffic.cars); stats(); listen(dt);
 }
+/** move the world on without drawing it */
+function advance(dt) { if (!view) { acc += dt; while (acc >= STEP) { car.step(input, world); acc -= STEP; } } runTraffic(dt); }
 function drawGarage(dt) {
   const h = stage.frame(dt, camera, vw, vh), g = model.group; g.visible = true; g.position.set(STAGE.x, STAGE.y, STAGE.z); g.rotation.set(0, -h, 0, 'YXZ'); model.body.rotation.set(0, 0, 0); model.setBrake(false);
   for (let i = 0; i < 4; i++) { const w = model.wheels[i]; w.pivot.rotation.y = i < 2 ? 0.42 : 0; w.pivot.position.y = w.y; w.spin.rotation.x = 0; }
   U.uTime.value += dt; U.uTunnel.value = 0; world.update(camera, STAGE.x, STAGE.y, STAGE.z); renderer.info.reset(); if ((frame & 1) === 0 || P.has('view')) world.renderReflection(renderer, scene, camera); U.uCam.value.copy(camera.position); renderer.render(scene, camera); frame++;
   // a short rev when another car is chosen
-  blip = Math.max(0, blip - dt); const b = blip > 0 ? Math.sin(Math.min(1, (1.1 - blip) / 0.45) * Math.PI / 2) * Math.min(1, blip / 0.5) : 0; car.rpm += (car.s.idle + (car.s.redline * 0.72 - car.s.idle) * b - car.rpm) * Math.min(1, dt * 9); sound.update(dt, car.rpm, b * 0.8, 0, 0, 0, 0, 0, 1, car.s.redline); if (!dbg.hidden) hud();
+  blip = Math.max(0, blip - dt); const b = blip > 0 ? Math.sin(Math.min(1, (1.1 - blip) / 0.45) * Math.PI / 2) * Math.min(1, blip / 0.5) : 0; car.rpm += (car.s.idle + (car.s.redline * 0.72 - car.s.idle) * b - car.rpm) * Math.min(1, dt * 9); sound.update(dt, car.rpm, b * 0.8, 0, 0, 0, 0, 0, 1, car.s.redline); stats();
 }
 /** tell the sound engine what the car is doing */
 function listen(dt) {
   if (view) return; const s = car.s, sp = car.speed, sl = Math.max(Math.abs(car.slipF) / s.peakF, Math.abs(car.slipR) / s.peakR), slide = sp > 2.5 ? Math.min(1, Math.max(0, (sl - 1.05) / 1.5) + Math.min(0.5, car.spin * 0.12) + (car.hand > 0.5 ? 0.4 : 0)) * Math.min(1, (sp - 2.5) / 4) : car.spin > 0.6 ? Math.min(0.5, car.spin * 0.15) : 0;
   const hit = car.hit > lastHit + 0.4 ? car.hit : 0; lastHit = car.hit; sound.update(dt, car.rpm, car.throttle, sp, slide, car.surface, R.isTunnel(car.x, car.z) ? 1 : 0, hit, car.gear, s.redline);
 }
-let lastK = -1, lastG = ''; const kmhEl = $('kmh'), gearEl = $('gear'), dbg = $('dbg');
-function hud() {
-  const k = Math.round(car.kmh); if (k !== lastK) kmhEl.textContent = lastK = k; const g = car.reverse ? 'R' : k < 1 ? 'N' : String(car.gear); if (g !== lastG) gearEl.textContent = lastG = g;
-  if (!dbg.hidden && frame % 20 === 0) { const i = renderer.info; dbg.textContent = `${fps.toFixed(0)} fps  ${i.render.calls} calls  ${(i.render.triangles / 1000).toFixed(0)}k tris  ${i.memory.textures} tex  x${ratio.toFixed(2)}  ${car.x.toFixed(0)},${car.z.toFixed(0)}`; }
+const dbg = $('dbg');
+function stats() { if (!dbg.hidden && frame % 20 === 0) { const i = renderer.info; dbg.textContent = `${fps.toFixed(0)} fps  ${i.render.calls} calls  ${(i.render.triangles / 1000).toFixed(0)}k tris  ${i.memory.textures} tex  x${ratio.toFixed(2)}  ${traffic.n} cars  ${car.x.toFixed(0)},${car.z.toFixed(0)}`; } }
+
+// ---------------------------------------------------------------- traffic
+const you = { x: 0, z: 0, h: 0, vx: 0, vz: 0, hx: 0.95, hz: 2.4, state: 0 }, dirv = new THREE.Vector3();
+const eye = { x: 0, y: 0, z: 0, fx: 0, fz: 1, cos: 0, hidden: (x, y, z) => world.blocked(eye.x, eye.y, eye.z, x, y, z) };
+function runTraffic(dt) {
+  const fx = Math.sin(car.h), fz = -Math.cos(car.h); you.x = car.x; you.z = car.z; you.h = car.h; you.vx = fx * car.u - fz * car.v; you.vz = fz * car.u + fx * car.v; you.hx = car.s.wid / 2; you.hz = car.s.len / 2;
+  if (view && !P.has('live')) { if (!traffic.n) { you.x = view[0]; you.z = view[2]; seeFrom(view[0], view[1], view[2], view[3] - view[0], view[5] - view[2]); traffic.fill(you, eye); for (let i = 0; i < 90; i++) traffic.update(0.05, you, eye); } return; }
+  camera.getWorldDirection(dirv); seeFrom(camera.position.x, camera.position.y, camera.position.z, dirv.x, dirv.z); traffic.update(dt, you, eye);
+}
+function seeFrom(x, y, z, fx, fz) { const l = Math.hypot(fx, fz) || 1; eye.x = x; eye.y = y; eye.z = z; eye.fx = fx / l; eye.fz = fz / l; eye.cos = Math.cos(Math.min(1.5, Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + 0.14)); }
+
+async function setTilt(v) {
+  if (!v) { tilting = false; stopTilt(); } else { const why = await startTilt(); tilting = !why; note(why || 'Turn the phone like a steering wheel. Tap Centre to set straight ahead.', why ? 5 : 3.5); }
+  saved.tilt = tilting; save(); toggle('b-tilt', tilting); $('hud').classList.toggle('tilt', tilting); $('b-centre').hidden = !tilting;
 }
 
 async function boot() {
   if (P.has('debug')) world.count = {};
   const fill = $('fill'), step = $('step'); let t = performance.now(); const next = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; requestAnimationFrame(() => c.port2.postMessage(0)); setTimeout(r, 120); });
   for (const [p, label] of world.build(renderer)) if (performance.now() - t > 28) { fill.style.transform = `scaleX(${p})`; step.textContent = label; await next(); t = performance.now(); }
-  scene.add(world.group); setCar(saved.car, saved.paint[saved.car]); stage = new Stage(); scene.add(stage.group);
+  scene.add(world.group); setCar(saved.car, saved.paint[saved.car]); stage = new Stage(); scene.add(stage.group); traffic = new Traffic(world); traffic.on = !P.has('quiet'); cars = new TrafficView(traffic); scene.add(cars.group); dash = new Hud();
   let sx = START.x, sz = START.z, sh = 0; const at = P.get('at'); if (at) { const a = at.split(',').map(Number); sx = a[0]; sz = a[1]; sh = (a[2] || 0) * Math.PI / 180; } putOnRoad(sx, sz, sh);
   fill.style.transform = 'scaleX(1)'; await next(); initControls(); on('reset', reset); on('camera', swapCamera); $('b-reset').onclick = reset; $('b-cam').onclick = swapCamera;
   sound.on = saved.sound; toggle('b-sound', saved.sound); $('b-sound').onclick = () => { saved.sound = !saved.sound; save(); toggle('b-sound', saved.sound); sound.setOn(saved.sound); }; $('b-garage').onclick = openGarage; for (const t of ['touchend', 'click', 'keydown']) addEventListener(t, () => sound.start(), { passive: true });
+  $('b-tilt').onclick = () => setTilt(!tilting); $('b-centre').onclick = () => { centreTilt(); note('Straight ahead is set to how you hold the phone now.', 1.8); };
   garageUI = initGarage({ pick(id, paint) { const other = model.id !== id; setCar(id, paint); if (other) blip = 1.1; }, drive: closeGarage });
-  if (P.has('debug')) dbg.hidden = false; if (P.get('view') === 'garage') { stage.auto = false; openGarage(); } else if (!view && !P.has('at')) openGarage(); else if (!view) $('hud').hidden = false; camera.position.set(car.x, car.y + 3, car.z); renderer.compile(scene, camera); running = true; last = performance.now(); draw(0.016); draw(0.016); $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 650); requestAnimationFrame(tick);
-  window.game = { car, world, sound, stage, setCar, openGarage, closeGarage, get model() { return model; }, get garage() { return garage; }, renderer, scene, camera, input, draw, putOnRoad, R, cam, ready: true, pause: v => { paused = v; } };
+  if (P.has('debug')) dbg.hidden = false; if (P.get('view') === 'garage') { stage.auto = false; openGarage(); } else if (!view && !P.has('at')) openGarage(); else if (!view) { $('hud').hidden = false; camera.position.set(car.x, car.y + 3, car.z); runTraffic(0); traffic.fill(you, eye); } camera.position.set(car.x, car.y + 3, car.z); renderer.compile(scene, camera); running = true; last = performance.now(); draw(0.016); draw(0.016); $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 650); requestAnimationFrame(tick);
+  window.game = { car, world, traffic, advance, dash, sound, stage, setCar, openGarage, closeGarage, get model() { return model; }, get garage() { return garage; }, renderer, scene, camera, input, draw, putOnRoad, R, cam, ready: true, pause: v => { paused = v; } };
 }
 document.addEventListener('visibilitychange', () => { paused = document.hidden; last = performance.now(); });
 boot().catch(e => { console.error(e); fatal('Something went wrong while building the city.'); });

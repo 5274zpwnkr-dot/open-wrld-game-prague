@@ -1,10 +1,10 @@
 // Touch buttons and keyboard. Fills one shared input object.
 export const input = { steer: 0, gas: 0, brake: 0, hand: 0 };
-const keys = new Set(), touch = { left: false, right: false, gas: false, brake: false, hand: false }, pointers = new Map(), handlers = {};
+const keys = new Set(), tilt = { on: false, v: 0, zero: null, raw: 0, seen: 0, angle: null }, touch = { left: false, right: false, gas: false, brake: false, hand: false }, pointers = new Map(), handlers = {};
 export const on = (name, fn) => { handlers[name] = fn; };
 const MAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'hand' };
 function apply() {
-  const k = n => touch[n] || keys.has(n); input.steer = (k('right') ? 1 : 0) - (k('left') ? 1 : 0); input.gas = k('gas') ? 1 : 0; input.brake = k('brake') ? 1 : 0; input.hand = k('hand') ? 1 : 0;
+  const k = n => touch[n] || keys.has(n); const s = (k('right') ? 1 : 0) - (k('left') ? 1 : 0); input.steer = s || (tilt.on ? tilt.v : 0); input.gas = k('gas') ? 1 : 0; input.brake = k('brake') ? 1 : 0; input.hand = k('hand') ? 1 : 0;
 }
 export function releaseAll() { keys.clear(); pointers.clear(); for (const k in touch) touch[k] = false; document.querySelectorAll('.pad.on').forEach(e => e.classList.remove('on')); apply(); }
 export function initControls() {
@@ -25,3 +25,25 @@ export function initControls() {
   document.addEventListener('touchmove', e => { if (!e.target.closest('.scroll')) e.preventDefault(); }, { passive: false });
   let last = 0; document.addEventListener('touchend', e => { const n = Date.now(); if (n - last < 350 && !e.target.closest('button, .scroll')) e.preventDefault(); last = n; }, { passive: false });
 }
+
+// ---------------------------------------------------------------- steering by tilting the phone
+const RAD = Math.PI / 180, screenAngle = () => { const a = screen.orientation && typeof screen.orientation.angle === 'number' ? screen.orientation.angle : window.orientation || 0; return ((a % 360) + 360) % 360; };
+/** How far the phone is turned like a steering wheel, in degrees, from the direction of gravity. */
+export function wheelAngle(beta, gamma, screenDeg) {
+  const b = beta * RAD, g = gamma * RAD, gx = Math.cos(b) * Math.sin(g), gy = -Math.sin(b), a = screenDeg * RAD, right = gx * Math.cos(a) - gy * Math.sin(a), down = -gx * Math.sin(a) - gy * Math.cos(a);
+  return Math.atan2(right, Math.max(0.34, Math.abs(down))) / RAD;
+}
+function onTilt(e) {
+  if (e.beta === null || e.gamma === null) return; const a = screenAngle(); tilt.seen++; tilt.raw = wheelAngle(e.beta, e.gamma, a);
+  if (tilt.angle !== a) { tilt.angle = a; tilt.zero = null; } if (tilt.zero === null) tilt.zero = Math.abs(tilt.raw) < 25 ? tilt.raw : 0; // the way it is held now counts as straight ahead
+  const d = tilt.raw - tilt.zero, m = Math.max(0, Math.abs(d) - 1.2) / 24; tilt.v = Math.sign(d) * Math.min(1, Math.pow(m, 1.2)); apply();
+}
+/** Must be called from a tap. Resolves to '' when tilting works, otherwise to a sentence that says why not. */
+export async function startTilt() {
+  const D = window.DeviceOrientationEvent; if (!D) return 'This device has no motion sensor, so steering stays on the buttons.';
+  if (typeof D.requestPermission === 'function') { let r = 'denied'; try { r = await D.requestPermission(); } catch { /* not allowed here */ } if (r !== 'granted') return 'Motion access was not allowed, so steering stays on the buttons. Close and reopen the page to be asked again.'; }
+  tilt.seen = 0; tilt.zero = null; tilt.angle = null; tilt.v = 0; addEventListener('deviceorientation', onTilt); await new Promise(r => setTimeout(r, 900));
+  if (!tilt.seen) { removeEventListener('deviceorientation', onTilt); return 'No signal from the motion sensor, so steering stays on the buttons.'; } tilt.on = true; apply(); return '';
+}
+export function stopTilt() { tilt.on = false; tilt.v = 0; removeEventListener('deviceorientation', onTilt); apply(); }
+export function centreTilt() { tilt.zero = tilt.raw; tilt.v = 0; apply(); }

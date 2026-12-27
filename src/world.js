@@ -34,6 +34,11 @@ export class World {
     R.query(x, z, q); if (q.sd > 900) return 0; let s = q.rsd; if (s <= 0 || q.plaza || (q.edge >= 0 && (R.edges[q.edge].ring || R.edges[q.edge].flush))) return q.y;
     const f = 3.5, b = q.rsd2; if (s < f && b < f && b > 0) s = Math.min(s, f - Math.hypot(f - s, f - b)); return s <= 0 ? q.y : q.y + KERB * Math.min(1, s * 4);
   }
+  /** is the line between two points blocked by houses or hills? */
+  blocked(ax, ay, az, bx, by, bz) {
+    if (!this.occ || R.isTunnel(ax, az) || R.isTunnel(bx, bz)) return false; const k = 512 / FIELD_SIZE, d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 5);
+    for (let i = 1; i < n; i++) { const t = i / n, x = Math.floor((ax + (bx - ax) * t) * k + 256), z = Math.floor((az + (bz - az) * t) * k + 256); if (x < 0 || z < 0 || x > 511 || z > 511) continue; if (this.occ[z * 512 + x] / 10 > ay + (by - ay) * t + 0.6) return true; } return false;
+  }
   obstacles(x, z, r, out) { return this.obs.find(x, z, r, out); }
 
   /** The build, in small steps. Yields [progress 0..1, label]. */
@@ -102,6 +107,7 @@ export class World {
     for (let x = 1; x < n; x++) for (let z = 0; z < n; z++) {
       const f = z + dz, i = Math.min(n - 2, Math.max(0, Math.floor(f))), t = Math.min(1, Math.max(0, f - i)), a = Math.max(H[i * n + x - 1], Sh[i * n + x - 1]), b = Math.max(H[(i + 1) * n + x - 1], Sh[(i + 1) * n + x - 1]); Sh[z * n + x] = a * (1 - t) + b * t - drop;
     }
+    { const m = 512, k = n / m, O = this.occ = new Int16Array(m * m); for (let z = 0; z < m; z++) for (let x = 0; x < m; x++) { let v = 1e9; for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) v = Math.min(v, H[(z * k + a) * n + x * k + b]); O[z * m + x] = v * 10; } }
     yield 0.75; const half = THREE.DataUtils.toHalfFloat, out = new Uint16Array(n * n); for (let i = 0; i < out.length; i++) out[i] = half(Math.max(-60, Sh[i])); this.shade = Sh;
     const mk = (d, s) => { const t = new THREE.DataTexture(d, s, s, THREE.RedFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; }; U.uField.value = mk(out, n); yield 0.85;
     // blurred roof heights: how closed-in a place is

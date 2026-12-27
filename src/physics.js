@@ -262,10 +262,11 @@ export class ObstacleGrid {
     if (d < 1e-5) { const px = o.hx - Math.abs(a), pz = o.hz - Math.abs(b); if (px < pz) { ex = a < 0 ? -1 : 1; ez = 0; out.pen = px + rad; } else { ex = 0; ez = b < 0 ? -1 : 1; out.pen = pz + rad; } } else { ex /= d; ez /= d; out.pen = rad - d; }
     out.nx = ex * o.c - ez * o.s; out.nz = ex * o.s + ez * o.c; return true;
   }
-  find(x, z, rad, res) {
+  /** fixed = true leaves out the moving cars */
+  find(x, z, rad, res, fixed = false) {
     let n = 0; const l = this.map.get(this.key(Math.floor(x / this.cell), Math.floor(z / this.cell)));
     if (l) for (let i = 0; i < l.length && n < 8; i++) { const p = this.pool[n]; if (this.test(l[i], x, z, rad, p)) { p.vx = p.vz = p.mass = 0; p.ref = null; res[n++] = p; } }
-    for (let i = 0; i < this.dyn.length && n < 12; i++) { const o = this.dyn[i]; if (!o.active || Math.abs(o.x - x) > 12 || Math.abs(o.z - z) > 12) continue; const p = this.pool[n]; if (this.test(o, x, z, rad, p)) { p.vx = o.vx; p.vz = o.vz; p.mass = o.mass; p.ref = o; res[n++] = p; } }
+    if (!fixed) for (let i = 0; i < this.dyn.length && n < 12; i++) { const o = this.dyn[i]; if (!o.active || Math.abs(o.x - x) > 12 || Math.abs(o.z - z) > 12) continue; const p = this.pool[n]; if (this.test(o, x, z, rad, p)) { p.vx = o.vx; p.vz = o.vz; p.mass = o.mass; p.ref = o; res[n++] = p; } }
     return n;
   }
 }

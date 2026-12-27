@@ -1,7 +1,7 @@
 // Screenshots from a local copy: node tools/shot.mjs OUTDIR name=query [name=query ...]   (options: W=852 H=393 S=1)
 import { createRequire } from 'module'; import http from 'http'; import fs from 'fs'; import path from 'path';
 const require = createRequire('/'), { chromium } = require('playwright'), root = path.resolve(import.meta.dirname, '..'), three = process.env.THREE_DIR || '/tmp/claude-0/s/329370297606/scratchpad/three/package';
-export function serve() { const mime = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.webmanifest': 'application/manifest+json' };
+export function serve() { const mime = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.webmanifest': 'application/manifest+json' };
   return new Promise(r => { const s = http.createServer((q, a) => { const p = path.join(root, decodeURIComponent(q.url.split('?')[0].replace(/^\/game/, ''))); const f = p.endsWith('/') || p === root ? path.join(p, 'index.html') : p; fs.readFile(f, (e, d) => { if (e) { a.writeHead(404); a.end(); } else { a.writeHead(200, { 'content-type': mime[path.extname(f)] || 'text/plain' }); a.end(d); } }); }).listen(0, () => r(s)); }); }
 export async function open(opts = {}) {
   const s = await serve(), b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

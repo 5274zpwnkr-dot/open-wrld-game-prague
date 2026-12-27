@@ -31,7 +31,7 @@ const RAD = Math.PI / 180, screenAngle = () => { const a = screen.orientation &&
 /** How far the phone is turned like a steering wheel, in degrees, from the direction of gravity. */
 export function wheelAngle(beta, gamma, screenDeg) {
   const b = beta * RAD, g = gamma * RAD, gx = Math.cos(b) * Math.sin(g), gy = -Math.sin(b), a = screenDeg * RAD, right = gx * Math.cos(a) - gy * Math.sin(a), down = -gx * Math.sin(a) - gy * Math.cos(a);
-  return Math.atan2(right, Math.max(0.34, Math.abs(down))) / RAD;
+  return Math.atan2(down < -0.25 ? -right : right, Math.max(0.34, Math.abs(down))) / RAD; // (also right if a browser reports the other landscape direction)
 }
 function onTilt(e) {
   if (e.beta === null || e.gamma === null) return; const a = screenAngle(); tilt.seen++; tilt.raw = wheelAngle(e.beta, e.gamma, a);

@@ -114,6 +114,6 @@ export class Traffic {
     this.n = n; this.clock -= dt; if (this.clock <= 0 && n < Math.min(this.cap, this.target(player))) { this.clock = 0.12; this.spawn(player, view, false); }
   }
   /** fill the streets at once (behind the loading or garage screen) */
-  fill(player, view) { this.clear(); const t = this.target(player); for (let i = 0; i < t * 6 && this.cars.filter(c => c.active).length < t; i++) this.spawn(player, view, true); }
+  fill(player, view) { this.clear(); if (!this.on) return; const t = this.target(player); for (let i = 0; i < t * 6 && this.cars.filter(c => c.active).length < t; i++) this.spawn(player, view, true); }
 }
 const TMP = new Seg();

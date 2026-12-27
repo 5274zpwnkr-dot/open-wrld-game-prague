@@ -33,6 +33,14 @@ export class Builder {
     return i;
   }
   tri(a, b, c) { if (this.m + 3 > this.idx.length) { const o = this.idx; this.idx = new Uint32Array(o.length * 2); this.idx.set(o); } this.idx[this.m++] = a; this.idx[this.m++] = b; this.idx[this.m++] = c; }
+  /** take over everything another builder holds */
+  absorb(b) {
+    if (this.n + b.n > this.cap) this.alloc(this.n + b.n); if (this.m + b.m > this.idx.length) { const o = this.idx; this.idx = new Uint32Array(this.m + b.m); this.idx.set(o.subarray(0, this.m)); }
+    for (const [a, k] of [['P', 3], ['N', 4], ['U', 2], ['C', 4], ['L', 4]]) this[a].set(b[a].subarray(0, b.n * k), this.n * k);
+    for (let i = 0; i < b.m; i++) this.idx[this.m + i] = b.idx[i] + this.n;
+    if (b.marks || this.keep) { this.marks ||= []; if (this.keep) this.marks.push(this.m); for (const k of b.marks || []) this.marks.push(k + this.m); this.keep = b.keep; } // where "keep in the distance" starts and stops
+    this.n += b.n; this.m += b.m; return this;
+  }
   /** flat quad, counter-clockwise from outside: a bottom-left, b bottom-right, c top-right, d top-left. uv in metres. */
   quad(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, u0 = 0, v0 = 0, u1, v1) {
     const e1x = cx - ax, e1y = cy - ay, e1z = cz - az, e2x = dx - bx, e2y = dy - by, e2z = dz - bz;

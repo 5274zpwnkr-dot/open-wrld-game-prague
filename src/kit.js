@@ -48,15 +48,17 @@ function card(b, cx, cy, cz, dx, dy, dz, hw, C, r) {
   b.tri(k, k + 1, k + 2); b.tri(k, k + 2, k + 3);
 }
 const GREENS = [0xb0c094, 0xbcc49a, 0xa2b48c, 0xc8c090, 0x98ae88, 0xb8c6a0];
-/** leafy tree. L = leaf builder, S = builder for the trunk (same frame), q = quality 0 far, 1 normal, 2 close */
-export function tree(L, S, x, y, z, h, r, R, q = 1, col) {
-  const cy = y + h - r, C = [x, cy, z], a0 = R() * 6; if (S) { S.mat(T.dark, 0xb09a80, 0.6, 0.9); S.lathe(x, z, [[0.05 * r + 0.1, y - 0.5], [0.03 * r + 0.07, cy - r * 0.2]], q ? 5 : 3); }
+/** trunks live with the leaves, so they never vanish before the crown does; plain = two crossed slivers for trees far from any road */
+function trunk(L, x, z, y0, y1, r, plain, col) { L.wind = 0; L.mat(T.dark, col, 0.6, 0.9); if (!plain) return L.lathe(x, z, [[r, y0], [r * 0.7, y1]], 3); for (const [a, b] of [[1.5, 0], [0, 1.5]]) { const k = L.n; L.v(x - r * a, y0, z - r * b, b, 0.2, a, 0, 0, 0.8); L.v(x + r * a, y0, z + r * b, b, 0.2, a, 0.5, 0, 0.8); L.v(x, y1 + 1, z, b, 0.2, a, 0.25, 2, 0.6); L.tri(k, k + 1, k + 2); } }
+/** leafy tree. L = leaf builder, near = give it a round trunk, q = quality 0 far, 1 normal, 2 close */
+export function tree(L, near, x, y, z, h, r, R, q = 1, col) {
+  const cy = y + h - r, C = [x, cy, z], a0 = R() * 6; trunk(L, x, z, y - 0.5, cy - r * 0.2, 0.05 * r + 0.1, !near, 0xb09a80);
   L.mat(T.leaf, col || GREENS[(R() * 6) | 0]); L.wind = 0.8; const n = q === 0 ? 3 : q === 1 ? 5 : 7;
   for (let i = 0; i < n; i++) { const a = a0 + i * PI * 2 / n, e = (i & 1 ? 0.35 : -0.12) + (R() - 0.5) * 0.3, dx = Math.cos(a) * Math.cos(e), dy = Math.sin(e), dz = Math.sin(a) * Math.cos(e), k = q === 0 ? 0.12 : 0.38; card(L, x + dx * r * k, cy + dy * r * k + (q ? 0 : 0.1 * r), z + dz * r * k, dx, dy, dz, r * (q === 0 ? 1.05 : 0.86) * (0.92 + R() * 0.16), C, r); }
   if (q) { card(L, x, cy + r * 0.42, z, Math.cos(a0) * 0.35, 0.94, Math.sin(a0) * 0.35, r * 0.8, C, r); if (q > 1) card(L, x, cy + r * 0.05, z, 0.02, -1, 0.05, r * 0.8, C, r); } L.wind = 0;
 }
 /** slim conifer or poplar made of crossed cards */
-export function tall(L, S, x, y, z, h, r, R, fir = true) { if (S) { S.mat(T.dark, 0x9a8468, 0.6, 0.9); S.lathe(x, z, [[0.18, y - 0.5], [0.12, y + h * 0.25]], 4); } L.mat(fir ? T.fir : T.leaf, fir ? 0xa8bc94 : 0xb0c880); L.wind = 0.6; const n = 4, a0 = R() * 3; for (let i = 0; i < n; i++) { const t = i / (n - 1), k = fir ? r * (1.15 - 0.85 * t) : r * (0.8 + 0.4 * Math.sin(t * PI)), cy = y + h * (0.24 + 0.66 * t), C = [x, cy, z]; for (let j = 0; j < 2; j++) { const a = a0 + i * 0.7 + j * PI / 2; card(L, x, cy, z, Math.cos(a), 0.12, Math.sin(a), k, C, k); } } L.wind = 0; }
+export function tall(L, near, x, y, z, h, r, R, fir = true) { trunk(L, x, z, y - 0.5, y + h * 0.25, 0.18, !near, 0x9a8468); L.mat(fir ? T.fir : T.leaf, fir ? 0xa8bc94 : 0xb0c880); L.wind = 0.6; const n = 4, a0 = R() * 3; for (let i = 0; i < n; i++) { const t = i / (n - 1), k = fir ? r * (1.2 - 0.66 * t) : r * (0.8 + 0.4 * Math.sin(t * PI)), cy = y + h * (0.24 + 0.66 * t), C = [x, cy, z]; for (let j = 0; j < 2; j++) { const a = a0 + i * 0.7 + j * PI / 2; card(L, x, cy, z, Math.cos(a), 0.12, Math.sin(a), k, C, k); } } L.wind = 0; }
 
 // ---------------------------------------------------------------- boats
 export function rowBoat(b, col) { const P = (z, w, y) => [w, y, z], S = [[-1.9, 0.05, 0.55], [-1.2, 0.5, 0.42], [0, 0.66, 0.38], [1.3, 0.55, 0.42], [1.7, 0.42, 0.46]]; b.mat(T.plain, col, 0.8, 1); for (let i = 0; i < S.length - 1; i++) { const [z0, w0, y0] = S[i], [z1, w1, y1] = S[i + 1]; for (const s of [-1, 1]) { const q = [[s * w0 * 0.7, -0.1, z0], [s * w1 * 0.7, -0.1, z1], [s * w1, y1, z1], [s * w0, y0, z0]]; if (s < 0) { b.quad(...q[0], ...q[1], ...q[2], ...q[3]); b.quad(...q[1], ...q[0], ...q[3], ...q[2]); } else { b.quad(...q[1], ...q[0], ...q[3], ...q[2]); b.quad(...q[0], ...q[1], ...q[2], ...q[3]); } } b.quad(w0 * 0.8, 0.12, z0, -w0 * 0.8, 0.12, z0, -w1 * 0.8, 0.12, z1, w1 * 0.8, 0.12, z1); } b.mat(T.plain, 0xd8b48c); for (const z of [-0.6, 0.6]) b.box(0, 0.26, z, 1.1, 0.06, 0.3); b.mat(T.plain, col); b.quad(-0.42, -0.1, 1.7, 0.42, -0.1, 1.7, 0.42, 0.46, 1.7, -0.42, 0.46, 1.7); }

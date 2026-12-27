@@ -14,22 +14,22 @@ export const SPECS = {
     id: 'golf', mass: 1455 + 75, L: 2.63, cg: 0.40, h: 0.52, track: 1.54, len: 4.29, wid: 1.79, wheelR: 0.325,
     torque: [[800, 180], [1600, 370], [5000, 370], [5250, 354], [6500, 286], [6800, 250]], idle: 850, redline: 6700, launch: 2600,
     gears: [3.72, 1.98, 1.50, 1.17, 0.96, 0.80, 0.66], final: 4.0, shift: 0.14, eff: 0.90, rot: 1.07,
-    front: 1, CdA: 0.68, Cl: 0.02, vmax: 250 / 3.6, muF: 1.02, muR: 1.09, muLong: 1.32, launchMu: 0.96,
-    peakF: 0.125, peakR: 0.115, steerMax: 0.60, turnIn: 6.4, inertia: 1.0, yawDamp: 1.0, counter: 0.62, tc: 0.90, rollK: 0.034, pitchK: 0.018, brake: 1.08,
+    front: 1, CdA: 0.68, Cl: 0.80, vmax: 250 / 3.6, muF: 1.02, muR: 1.09, muLong: 1.32, launchMu: 0.96,
+    peakF: 0.125, peakR: 0.115, steerMax: 0.60, fast: 0.05, turnIn: 6.4, inertia: 1.0, yawDamp: 1.0, counter: 0.62, tc: 0.90, rollK: 0.034, pitchK: 0.018, brake: 1.08,
   },
   rs6: {
     id: 'rs6', mass: 2090 + 75, L: 2.93, cg: 0.455, h: 0.55, track: 1.66, len: 5.00, wid: 1.95, wheelR: 0.363,
     torque: [[800, 330], [1500, 640], [2300, 850], [4500, 850], [5200, 846], [6000, 737], [7000, 570]], idle: 750, redline: 7000, launch: 3000,
     gears: [4.71, 3.14, 2.11, 1.67, 1.29, 1.0, 0.84, 0.67], final: 3.2, shift: 0.13, eff: 0.86, rot: 1.07,
-    front: 0.42, CdA: 0.80, Cl: 0.05, vmax: 305 / 3.6, muF: 1.10, muR: 1.17, muLong: 1.16, launchMu: 1.0,
-    peakF: 0.120, peakR: 0.115, steerMax: 0.56, turnIn: 4.6, inertia: 1.12, yawDamp: 1.5, counter: 0.66, tc: 0.92, rollK: 0.026, pitchK: 0.016, brake: 1.12,
+    front: 0.42, CdA: 0.80, Cl: 1.45, vmax: 305 / 3.6, muF: 1.10, muR: 1.17, muLong: 1.16, launchMu: 1.0,
+    peakF: 0.120, peakR: 0.115, steerMax: 0.56, fast: 0.25, turnIn: 4.6, inertia: 1.12, yawDamp: 1.5, counter: 0.66, tc: 0.92, rollK: 0.026, pitchK: 0.016, brake: 1.12,
   },
   gt3: {
     id: 'gt3', mass: 1430 + 75, L: 2.46, cg: 0.60, h: 0.46, track: 1.55, len: 4.56, wid: 1.85, wheelR: 0.348,
     torque: [[900, 230], [2500, 350], [4000, 400], [5000, 425], [6250, 460], [7500, 446], [8250, 426], [9000, 385]], idle: 900, redline: 9000, launch: 6200,
     gears: [3.75, 2.38, 1.72, 1.34, 1.11, 0.96, 0.84], final: 3.76, shift: 0.09, eff: 0.92, rot: 1.06,
     front: 0, CdA: 0.70, Cl: 0.36, vmax: 318 / 3.6, muF: 1.24, muR: 1.25, muLong: 1.25, launchMu: 1.0,
-    peakF: 0.112, peakR: 0.125, steerMax: 0.62, turnIn: 8.2, inertia: 0.94, yawDamp: 0.55, counter: 0.74, tc: 1.05, rollK: 0.016, pitchK: 0.011, brake: 1.25,
+    peakF: 0.112, peakR: 0.125, steerMax: 0.62, fast: 0.10, turnIn: 8.2, inertia: 0.94, yawDamp: 0.55, counter: 0.74, tc: 1.05, rollK: 0.016, pitchK: 0.011, brake: 1.25,
   },
 };
 
@@ -111,7 +111,7 @@ export class Car {
     const beta = spd > 2 && u > 0 ? Math.atan2(v, u) : 0;
     const down = 0.5 * RHO * s.Cl * spd * spd, mu = this.surface === 1 ? 0.96 : 1;
     const ayMax = s.muF * mu * (G + down / s.mass);
-    const dMax = Math.min(s.steerMax, s.L * ayMax / Math.max(9, u * u) + s.peakF * lerp(1.25, 0.62, sstep(16, 62, spd)));
+    const dMax = Math.min(s.steerMax, s.L * ayMax / Math.max(9, u * u) + s.peakF * lerp(1.25, 0.62 + s.fast * sstep(58, 84, spd), sstep(16, 62, spd)));
     let delta = this.steerIn * dMax;
     // assisted counter-steer: the front wheels lean into the direction of travel in a slide
     delta += s.counter * beta * sstep(3, 9, spd) * (Math.abs(beta) > 0.03 ? 1 : Math.abs(beta) / 0.03);

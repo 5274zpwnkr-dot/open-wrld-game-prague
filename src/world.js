@@ -124,12 +124,18 @@ export class World {
     this.rt = new THREE.WebGLRenderTarget(768, 352, { type: THREE.HalfFloatType, depthBuffer: true, generateMipmaps: false }); this.rm = new THREE.Matrix4(); this.rcam = new THREE.PerspectiveCamera(); this.rcam.layers.set(1);
     this.waterMesh = new THREE.Mesh(g, waterMaterial(waterNoise(), this.rt.texture, this.rm)); this.waterMesh.frustumCulled = false; this.group.add(this.waterMesh);
   }
+  /** neighbouring map tiles with little in them become one, which saves draw calls away from the centre */
+  join() {
+    const T = this.tiles.shell, busy = k => { const a = Math.floor(k / 100), b = k % 100; return nearRiver(a * BIG - 1320 + BIG / 2, b * BIG - 1320 + BIG / 2, BIG / 2 + 40); };
+    const tryJoin = (keys, limit) => { const L = keys.filter(k => T.has(k)); if (L.length < 2 || L.some(busy) || L.reduce((n, k) => n + T.get(k).m / 3, 0) > limit) return false; const t = T.get(L[0]); for (const k of L.slice(1)) { t.absorb(T.get(k)); T.delete(k); } return true; };
+    for (let a = 0; a < 12; a += 2) for (let b = 0; b < 12; b += 2) { const k = a * 100 + b; if (tryJoin([k, k + 1, k + 100, k + 101], 10500)) continue; tryJoin([k, k + 1], 8000); tryJoin([k + 100, k + 101], 8000); }
+  }
   * finish() {
     const mats = { shell: worldMaterial(), leaf: foliageMaterial() }; mats.mid = mats.detail = mats.props = mats.shell; this.mats = mats; let i = 0; const total = this.tiles.shell.size + this.tiles.mid.size + this.tiles.detail.size + this.tiles.props.size + this.tiles.leaf.size;
     const add = (b, kind) => { if (!b.m) return; if (this.count) for (let q = 0; q < b.m; q += 3) { const k = kind + ':' + LAYERS[b.L[b.idx[q] * 4]]; this.count[k] = (this.count[k] || 0) + 1; if (kind === 'shell') { const T = this.byTile ||= new Map(), o = T.get(b) || {}; o[k] = (o[k] || 0) + 1; T.set(b, o); } } const coarse = kind === 'shell' && b !== this.outer ? b.sortFine() : 0, g = b.geometry(), m = new THREE.Mesh(g, mats[kind]); if (coarse) { m.userData.coarse = coarse; this.shells.push(m); } m.matrixAutoUpdate = false; const s = g.boundingSphere; Object.assign(m.userData, { x: s.center.x, z: s.center.z, r: s.radius }); if (this.byTile) m.userData.lay = this.byTile.get(b);
       if ((kind === 'shell' || kind === 'leaf') && nearRiver(s.center.x, s.center.z, kind === 'shell' ? BIG / 2 : HUGE / 2)) { m.layers.enable(1); const c = s.center; m.userData.mir = { x: c.x, z: c.z, r: s.radius, leaf: kind === 'leaf', far: kind === 'shell' && Math.abs(c.x + 590) < 160 && Math.abs(c.z + 290) < 130 }; this.mirror.push(m); } m.receiveShadow = true; if (kind === 'props' || kind === 'leaf') { m.castShadow = true; if (kind === 'leaf') m.customDepthMaterial = this.leafDepth ||= leafDepthMaterial(); }
       if (kind === 'detail' || kind === 'props' || kind === 'mid') { m.userData.far = kind === 'mid' ? 270 : kind === 'detail' ? 150 : 165; this.near.push(m); } else if (kind === 'leaf') { m.userData.leaf = true; this.near.push(m); } this.group.add(m); };
-    add(this.outer, 'shell');
+    this.join(); add(this.outer, 'shell');
     for (const kind of ['shell', 'mid', 'detail', 'props', 'leaf']) for (const b of this.tiles[kind].values()) { add(b, kind); if (++i % 10 === 0) yield i / total; }
     this.tiles = null; this.group.add(this.sky);
     const sun = new THREE.DirectionalLight(0xffbd7a, 7.0); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const c = sun.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 10; c.far = 220; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.2; sun.layers.enable(1); this.sun = sun; this.group.add(sun, sun.target);

@@ -79,7 +79,7 @@ function adapt(dt) {
   traffic.cap = ease.step > 2 ? 9 : 16;
 }
 /** Shortens the range of small details when a view would need too much drawing. */
-function budget() { const i = renderer.info.render, load = Math.max(i.triangles / 345000, i.calls / 118), max = ease.step > 1 ? 0.7 : 1; if (load > 0.98 || world.farScale > max) world.farScale = Math.max(0.42, world.farScale - 0.015 - Math.max(0, load - 1) * 0.6); else if (load < 0.84) world.farScale = Math.min(max, world.farScale + 0.004); }
+function budget() { const i = renderer.info.render, load = Math.max(i.triangles / 345000, i.calls / 106), max = ease.step > 1 ? 0.7 : 1; if (load > 0.98 || world.farScale > max) world.farScale = Math.max(0.42, world.farScale - 0.015 - Math.max(0, load - 1) * 0.6); else if (load < 0.84) world.farScale = Math.min(max, world.farScale + 0.004); }
 function draw(dt) {
   if (garage) { drawGarage(dt); return; }
   advance(dt);

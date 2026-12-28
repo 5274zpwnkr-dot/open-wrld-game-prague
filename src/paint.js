@@ -17,16 +17,26 @@ painters.asphalt = (g, m, S) => {
   g.fillStyle = 'rgba(38,38,40,0.16)'; g.fillRect(S * 0.12, S * 0.55, S * 0.13, S * 0.2);
 };
 painters.cobble = (g, m, S) => { // small granite setts laid in overlapping arcs
-  g.fillStyle = '#4e4843'; g.fillRect(0, 0, S, S); const R = rng(21), rows = 26, cell = S / rows;
+  g.fillStyle = '#4e4843'; g.fillRect(0, 0, S, S); const R = rng(21), rows = 22, cell = S / rows;
   for (let j = -1; j <= rows; j++) for (let i = -1; i <= rows; i++) {
-    const bow = Math.sin((i + 0.5) / rows * Math.PI * 4) * cell * 0.9, r2 = rng((((i + rows) % rows) * 73 + ((j + rows) % rows) * 911) + 5), x = (i + (j & 1) * 0.5) * cell, y = j * cell + bow, l = 44 + r2() * 26, w = cell * (0.84 + r2() * 0.1), h = cell * (0.82 + r2() * 0.1), hue = 24 + r2() * 16;
+    const bow = (1-Math.sqrt(1-(((i+22)%11-5)/6)**2))*cell*3.1, r2 = rng((((i + rows) % rows) * 73 + ((j + rows) % rows) * 911) + 5), x = (i + (j & 1) * 0.5) * cell, y = j * cell + bow, l = 44 + r2() * 26, w = cell * (0.84 + r2() * 0.1), h = cell * (0.82 + r2() * 0.1), hue = 24 + r2() * 16;
     for (const ox of [0, S, -S]) for (const oy of [0, S, -S]) { if (x + ox > S || x + ox + w < 0 || y + oy > S || y + oy + h < 0) continue; g.fillStyle = hsl(hue, 8 + r2() * 5, l); g.beginPath(); g.roundRect(x + ox + 1, y + oy + 1, w - 1, h - 1, 4.5); g.fill(); g.fillStyle = hsl(hue, 10, l + 9, 0.6); g.beginPath(); g.roundRect(x + ox + 3, y + oy + 2.5, w - 6, h * 0.42, 3); g.fill(); }
   }
 };
 painters.setts = (g, m, S) => { g.fillStyle = '#57504a'; g.fillRect(0, 0, S, S); const R = rng(4), n = 10, c = S / n; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const l = 50 + R() * 20, x = (i + (j & 1) * 0.5) * c, w = c - 3; for (const o of [0, -S]) { g.fillStyle = hsl(28 + R() * 8, 10, l); g.beginPath(); g.roundRect(x + o + 1.5, j * c + 1.5, w, c - 3, 6); g.fill(); g.fillStyle = hsl(32, 12, l + 8, 0.5); g.beginPath(); g.roundRect(x + o + 6, j * c + 5, w - 12, c * 0.4, 5); g.fill(); } } };
 painters.mosaic = (g, m, S) => { // the black-and-white mosaic pavement of Prague
-  g.fillStyle = '#8d857c'; g.fillRect(0, 0, S, S); const n = 32, c = S / n, R = rng(31);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const d = ((i % 16) + 16) % 16, e = ((j % 16) + 16) % 16, dia = Math.abs(d - 8) + Math.abs(e - 8), dark = dia === 7 || dia === 6 || (dia < 2), l = dark ? 44 + R() * 8 : 76 + R() * 14; g.fillStyle = hsl(30 + R() * 12, dark ? 5 : 12, l); g.fillRect(i * c + 0.8, j * c + 0.8, c - 1.6, c - 1.6); }
+  g.fillStyle = '#8d857c'; g.fillRect(0, 0, S, S); const n = 48, c = S / n, R = rng(31);
+  for (let j=0;j<n;j++) for (let i=0;i<n;i++) {
+    const u=Math.abs(i%24-11.5),v=Math.abs(j%24-11.5),d=u+v;
+    // Interlocking two-colour diamonds with five-stone rosettes.
+    const dark=d===9 || d===10 || d===14 || d===15 || d<3 || d>21 ||
+      (u<1 && v>4 && v<8) || (v<1 && u>4 && u<8);
+    const l=dark?24+R()*14:73+R()*18;
+    g.fillStyle=hsl(dark?218:34,dark?5:12,l);
+    g.fillRect(i*c+.42,j*c+.42,c-.84,c-.84);
+    g.fillStyle='rgba(255,255,255,.19)';
+    g.fillRect(i*c+.75,j*c+.62,c-1.6,.9);
+  }
 };
 painters.grass = (g, m, S) => { g.fillStyle = '#e2e6cf'; g.fillRect(0, 0, S, S); blotch(g, S, 40, 90, 'rgba(120,130,70,0.22)', 'rgba(255,250,200,0.25)', 8); speckle(g, S, 6000, 0.6, 2.4, ['rgba(110,130,60,0.35)', 'rgba(250,245,190,0.4)', 'rgba(80,100,50,0.3)'], 12); };
 painters.paint = (g, m, S) => { g.fillStyle = '#efece4'; g.fillRect(0, 0, S, S); speckle(g, S, 1500, 0.6, 3.2, ['rgba(95,92,92,0.75)', 'rgba(120,116,112,0.6)', 'rgba(200,196,190,0.5)'], 15); };
@@ -120,14 +130,14 @@ function rust(g, m, c) { g.fillStyle = '#efe6d8'; g.fillRect(0, 0, c, c); for (l
 function top(g, m, c) { box(g, m, 0, 0, c, 13, '#fbf4e7', LITE); shade(g, 0, 13, c, 16, 0.38, 0); shade(g, 0, c * 0.86, c, c * 0.14, 0, 0.36); }
 function shop(g, m, c, wood, text, ink, R, awn) {
   g.fillStyle = '#e9dfd0'; g.fillRect(0, 0, c, c); box(g, m, 14, 34, c - 28, c - 34, wood, 128); box(g, m, 22, 42, c - 44, 34, 'rgba(0,0,0,0.22)', 128); g.fillStyle = ink; g.font = '600 25px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, c / 2, 60, c - 56);
-  const y = 88, h = c - y - 34; for (const [x, w, d] of [[26, 122, 0], [160, 68, 1]]) { const H = d ? c - y - 6 : h; glassFill(g, x, y, w, H, R); m.fillStyle = '#000'; m.fillRect(x, y, w, H); const k = g.createLinearGradient(0, y, 0, y + H); k.addColorStop(0, 'rgba(255,206,130,0.75)'); k.addColorStop(1, 'rgba(220,140,70,0.22)'); g.fillStyle = k; g.fillRect(x + 6, y + 6, w - 12, H - 10); for (let i = 0; i < 9; i++) { g.fillStyle = hsl(R() * 60 + 10, 40, 30 + R() * 40, 0.7); g.fillRect(x + 8 + R() * (w - 26), y + H * (0.45 + R() * 0.4), 7 + R() * 9, 10 + R() * 14); } g.strokeStyle = wood; g.lineWidth = 8; g.strokeRect(x, y, w, H); if (d) box(g, m, x + 8, y + H * 0.7, w - 16, H * 0.28, wood, 128); }
+  const y = 88, h = c - y - 34; for (const [x, w, d] of [[26, 122, 0], [160, 68, 1]]) { const H = d ? c - y - 6 : h; glassFill(g, x, y, w, H, R); m.fillStyle = '#000'; m.fillRect(x, y, w, H); const k = g.createLinearGradient(0, y, 0, y + H); k.addColorStop(0, 'rgba(255,206,130,0.52)'); k.addColorStop(1, 'rgba(220,140,70,0.16)'); g.fillStyle = k; g.fillRect(x + 6, y + 6, w - 12, H - 10); for (let i = 0; i < 9; i++) { g.fillStyle = hsl(R() * 60 + 10, 40, 30 + R() * 40, 0.7); g.fillRect(x + 8 + R() * (w - 26), y + H * (0.45 + R() * 0.4), 7 + R() * 9, 10 + R() * 14); } g.strokeStyle = wood; g.lineWidth = 8; g.strokeRect(x, y, w, H); if (d) box(g, m, x + 8, y + H * 0.7, w - 16, H * 0.28, wood, 128); }
   if (awn) { for (let i = 0; i < 12; i++) box(g, m, 10 + i * (c - 20) / 12, 78, (c - 20) / 12 + 1, 34, i & 1 ? '#f4ead8' : awn, 128); shade(g, 10, 112, c - 20, 24, 0.5, 0); } top(g, m, c);
 }
 function portal(g, m, c, door, R) { rust(g, m, c); both(g, m, '#e4d6bd', 170, p => { p.moveTo(58, c); p.lineTo(58, 112); p.arc(c / 2, 112, 70, Math.PI, 0); p.lineTo(198, c); }); both(g, m, door, 128, p => { p.moveTo(76, c); p.lineTo(76, 114); p.arc(c / 2, 114, 52, Math.PI, 0); p.lineTo(180, c); }); g.save(); g.beginPath(); g.moveTo(76, 114); g.arc(c / 2, 114, 52, Math.PI, 0); g.clip(); g.fillStyle = '#36424e'; g.fillRect(70, 50, 120, 64); g.strokeStyle = '#1c1512'; g.lineWidth = 4; for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(c / 2, 114); g.lineTo(c / 2 + Math.cos(-i * 0.52) * 60, 114 + Math.sin(-i * 0.52) * 60); g.stroke(); } g.restore(); for (const x of [84, 132]) for (const [y, h] of [[124, 48], [180, 60]]) { g.fillStyle = 'rgba(255,220,170,0.16)'; g.fillRect(x, y, 40, h); g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = 3; g.strokeRect(x, y, 40, h); } g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(c / 2 - 2, 114, 4, c); g.fillStyle = '#e6c25a'; g.fillRect(136, 176, 7, 9); top(g, m, c); }
 function archWin(g, m, c, R, col = '#5a4032') { rust(g, m, c); both(g, m, '#ece0ca', 170, p => { p.moveTo(46, c - 38); p.lineTo(46, 112); p.arc(c / 2, 112, 82, Math.PI, 0); p.lineTo(210, c - 38); }); win(g, m, 60, 44, 136, c - 88, { arch: 1, frame: col, bars: 2, cross: 0.4 }, R); box(g, m, 42, c - 44, 172, 12, '#f2e7d2', LITE); top(g, m, c); }
 function passage(g, m, c) { rust(g, m, c); both(g, m, '#dccdb2', 170, p => { p.moveTo(20, c); p.lineTo(20, 122); p.arc(c / 2, 122, 108, Math.PI, 0); p.lineTo(236, c); }); both(g, m, '#1d1614', 128, p => { p.moveTo(38, c); p.lineTo(38, 124); p.arc(c / 2, 124, 90, Math.PI, 0); p.lineTo(218, c); }); const k = g.createRadialGradient(c / 2, 170, 8, c / 2, 170, 100); k.addColorStop(0, 'rgba(255,180,90,0.62)'); k.addColorStop(1, 'rgba(255,150,60,0)'); g.fillStyle = k; g.beginPath(); g.moveTo(38, c); g.lineTo(38, 124); g.arc(c / 2, 124, 90, Math.PI, 0); g.lineTo(218, c); g.fill(); top(g, m, c); }
 painters.shopA = (g, m, S) => { const R = rng(201); cell(g, m, S, 0, c => shop(g, m, c, '#2f4a3c', 'KAVÁRNA', '#f3d48a', R)); cell(g, m, S, 1, c => shop(g, m, c, '#5a2c26', 'KNIHY', '#f3dfb4', R, '#a63c30')); cell(g, m, S, 2, c => portal(g, m, c, '#5b3a24', R)); cell(g, m, S, 3, c => archWin(g, m, c, R)); };
-painters.shopB = (g, m, S) => { const R = rng(211); cell(g, m, S, 0, c => shop(g, m, c, '#46301f', 'PIVNICE', '#f1cf7c', R)); cell(g, m, S, 1, c => shop(g, m, c, '#34506a', 'PEKÁRNA', '#fff0cf', R, '#3d6a8c')); cell(g, m, S, 2, c => passage(g, m, c)); cell(g, m, S, 3, c => { rust(g, m, c); band(g, m, 76, 62, 104, 136, 13); win(g, m, 76, 62, 104, 136, { bars: 1, cross: 0.36 }, R); g.strokeStyle = 'rgba(24,20,20,0.85)'; g.lineWidth = 3; for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(76 + i * 17, 66); g.lineTo(76 + i * 17, 196); g.stroke(); } top(g, m, c); }); };
+painters.shopB = (g, m, S) => { const R = rng(211); cell(g, m, S, 0, c => shop(g, m, c, '#46301f', 'CUKRÁRNA', '#f1cf7c', R)); cell(g, m, S, 1, c => shop(g, m, c, '#34506a', 'PEKÁRNA', '#fff0cf', R, '#3d6a8c')); cell(g, m, S, 2, c => passage(g, m, c)); cell(g, m, S, 3, c => { rust(g, m, c); band(g, m, 76, 62, 104, 136, 13); win(g, m, 76, 62, 104, 136, { bars: 1, cross: 0.36 }, R); g.strokeStyle = 'rgba(24,20,20,0.85)'; g.lineWidth = 3; for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(76 + i * 17, 66); g.lineTo(76 + i * 17, 196); g.stroke(); } top(g, m, c); }); };
 painters.arcade = (g, m, S) => { const R = rng(221); for (const i of [0, 1]) cell(g, m, S, i, c => passage(g, m, c)); cell(g, m, S, 2, c => shop(g, m, c, '#2a2a30', 'ANTIKVARIÁT', '#e8d8b4', R)); cell(g, m, S, 3, c => shop(g, m, c, '#275545', 'LÉKÁRNA', '#eaf3e0', R, '#2f7a5c')); };
 painters.castle = facade(30, { base: '#f6efe0', dirt: 0.8, w: 78, h: 128, top: 66, around: (g, m, x, y, w, h, i, j) => { band(g, m, x, y, w, h, 10); j ? lintel(g, m, x, y, w, 14) : tri(g, m, x, y, w); }, wall: (g, m, S) => { for (let i = 0; i < 3; i++) box(g, m, i * S / 2 - 8, 0, 16, S, '#ece2cf', LITE); } });
 painters.gothic = (g, m, S) => {
@@ -150,4 +160,61 @@ painters.signs = (g, m, S) => { // left half: 16 street plates. right half: a fe
   at(2, () => { g.fillStyle = '#d92f25'; g.fillRect(0, 0, q, q); g.fillStyle = '#fff'; g.beginPath(); g.arc(q / 2, q / 2, q * 0.37, 0, 7); g.fill(); g.fillStyle = '#111'; g.font = '700 58px Arial'; g.fillText('30', q / 2, q / 2 + 4); });
   at(3, () => { g.fillStyle = '#ffd21e'; g.fillRect(0, 0, q, q); g.fillStyle = '#1a1a1a'; for (let i = -2; i < 6; i++) { g.beginPath(); g.moveTo(i * 36, q); g.lineTo(i * 36 + 18, q); g.lineTo(i * 36 + 18 + q / 2, 0); g.lineTo(i * 36 + q / 2, 0); g.fill(); } });
   for (const [i, t, u] of [[4, 'CENTRUM', '↙  Staré Město'], [6, 'LETIŠTĚ', '↑  Plzeň  D5']]) { g.save(); g.translate(S / 2, (i >> 1) * q); g.fillStyle = i === 4 ? '#1f5fa8' : '#1b7a48'; g.fillRect(0, 0, S / 2, q); g.strokeStyle = '#fff'; g.lineWidth = 4; g.strokeRect(7, 7, S / 2 - 14, q - 14); g.fillStyle = '#fff'; g.font = '700 38px Arial'; g.fillText(t, S / 4, 46); g.font = '600 25px Arial'; g.fillText(u, S / 4, 92); g.restore(); }
+};
+
+// Additional street-facing bays. Leave the frames and glass masks intact.
+painters.trades = (g,m,S) => {
+  const R=rng(731);
+  const fronts=[['#293541','KNIHKUPECTVÍ'],['#773941','KVĚTINY'],['#425643','POTRAVINY'],['#563d30','HODINY']];
+  fronts.forEach(([wood,text],i)=>cell(g,m,S,i,c=>shop(g,m,c,wood,text,'#ffe9bd',R)));
+};
+
+// White enamel letters on tintable backgrounds. The lower half is shared
+// by tram stop markers and the Czech pedestrian crossing pictogram.
+painters.enamel = (g,m,S) => {
+  g.save(); m.save();
+  g.textAlign='center'; g.textBaseline='middle'; g.font='bold 49px Georgia, serif';
+  m.textAlign='center'; m.textBaseline='middle'; m.font=g.font;
+  for (let i=0;i<36;i++) {
+    m.fillStyle='#808080';
+    m.fillText(i.toString(36),(i%10+.5)*S/10,(Math.floor(i/10)+.51)*S/8);
+  }
+  g.fillStyle='#bd111c'; g.fillRect(308,192,204,64);
+  g.fillStyle='#fff'; g.font='bold 49px sans-serif'; g.fillText('STOP',410,226);
+  g.translate(0,256);
+  const rect=(c,...a)=>{ g.fillStyle=c; g.fillRect(...a); };
+  rect('#b91b26',0,0,256,256); rect('#fff',15,15,226,226);
+  rect('#172535',68,67,120,105); rect('#fff',79,81,98,51);
+  rect('#fff',81,144,14,12); rect('#fff',161,144,14,12);
+  g.lineWidth=10; g.strokeStyle='#172535';
+  g.beginPath(); g.moveTo(117,67); g.lineTo(95,40); g.lineTo(167,40); g.lineTo(137,67);
+  g.moveTo(101,173); g.lineTo(70,212); g.moveTo(155,173); g.lineTo(186,212); g.stroke();
+  g.translate(256,0);
+  rect('#174997',0,0,256,256); g.fillStyle='#fff';
+  g.beginPath(); g.moveTo(128,18); g.lineTo(239,227); g.lineTo(17,227); g.fill();
+  rect('#222',119,103,21,49);
+  g.fillStyle='#222'; g.beginPath(); g.arc(135,85,13,0,Math.PI*2); g.fill();
+  g.strokeStyle='#222'; g.lineWidth=12;
+  g.beginPath(); g.moveTo(93,187); g.lineTo(128,145); g.lineTo(168,187);
+  g.moveTo(96,144); g.lineTo(126,110); g.lineTo(166,140); g.stroke();
+  for (let i=0;i<5;i++) rect('#222',52+32*i,200,21,12);
+  g.restore(); m.restore();
+};
+
+painters.cottages=(g,m,S)=>{
+  const R=rng(431);
+  for (let i=0;i<4;i++) cell(g,m,S,i,c=>{
+    plaster(g,c,'#fff6ee',i+11,1.8);
+    const wood=['#66362b','#263c41','#3b4838','#5f3522'][i], x=i%2?34:148;
+    box(g,m,0,222,c,34,'#725b4f',171);
+    box(g,m,x-7,107,77,149,'#ead2ac',151);
+    box(g,m,x,113,63,143,wood,128);
+    for(let k=0;k<6;k++) shade(g,x+k*10,115,3,140,.48,0,false);
+    box(g,m,x+48,185,10,5,'#c79855',128);
+    const h=i%2?135:30;
+    box(g,m,h-9,105,95,84,'#e8dbc4',157);
+    win(g,m,h,112,77,71,{frame:wood},R);
+    shade(g,0,0,c,31,.38,0);
+    if (i===2) for(const n of [0,1,2,3]) box(g,m,0,n*17,c,7,wood,128);
+  });
 };

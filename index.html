@@ -42,6 +42,26 @@
   <div id="note" role="status"></div>
 </div>
 <div id="garage" hidden>
+  <button id="g-settings" aria-haspopup="dialog" aria-controls="settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m5 0h8M3 18h10m5 0h3M3 12h1m5 0h12"/><circle cx="10.5" cy="6" r="2.5"/><circle cx="6.5" cy="12" r="2.5"/><circle cx="15.5" cy="18" r="2.5"/></svg>
+    Settings
+  </button>
+  <dialog id="settings" class="scroll" aria-labelledby="settings-title">
+    <header><h2 id="settings-title">Settings <small>Choose a starting point</small></h2>
+      <button id="settings-close" aria-label="Close settings">×</button></header>
+    <nav aria-label="Start driving">
+      <a href="?at=245,-101,0">Smetanovo nábřeží</a>
+      <a href="?at=627,-818,156">Josefov</a>
+      <a href="?at=-433,-397,350">Malá Strana</a>
+      <a href="?at=-805,-610,270">Nerudova</a>
+      <a href="?at=1077,-14,315">Václavské náměstí</a>
+      <a href="?at=727,987,10">Karlovo náměstí</a>
+      <a href="?at=120,-380,283">Karlův most</a>
+      <a href="?at=-715,-1159,78">Hradčany</a>
+      <a href="?circuit=1&amp;at=1122,-196,180">Fast ring · arcade</a>
+    </nav>
+    <footer>© OpenStreetMap contributors · July 2019 · ODbL 1.0<br>Elevation from NASA JPL SRTM, 1 arc second · Public domain</footer>
+  </dialog>
   <div id="g-info">
     <h1>Prague Drive</h1>
     <p id="g-maker"></p>

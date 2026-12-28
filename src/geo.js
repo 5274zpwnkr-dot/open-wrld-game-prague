@@ -128,11 +128,48 @@ export class Builder {
     }
     this.idx = out; return a;
   }
-  geometry() {
-    const g = new THREE.BufferGeometry(), n = this.n, free = function () { this.array = null; };
-    const add = (name, a, k, norm) => { const at = new THREE.BufferAttribute(a.slice(0, n * k), k, norm); g.setAttribute(name, at); };
-    add('position', this.P, 3); add('normal', this.N, 4, true); add('uv', this.U, 2); add('aC', this.C, 4, true); add('aL', this.L, 4);
-    const I = this.idx.subarray(0, this.m); g.setIndex(new THREE.BufferAttribute(n < 65536 ? Uint16Array.from(I) : I.slice(), 1)); g.computeBoundingSphere(); g.computeBoundingBox();
+  // Only for streamed buffers. Calculate the same bounds as Three in short
+  // passes, so finishing a busy block also observes the frame time budget.
+  *streamGeometry() {
+    const p=this.P, end=this.n*3, batch=3*1024;
+    const box=new THREE.Box3(), sphere=new THREE.Sphere();
+    const lo=box.min, hi=box.max;
+    for (let start=0;start<end;start+=batch) {
+      const stop=Math.min(end,start+batch);
+      for (let i=start;i<stop;i+=3) {
+        const x=p[i], y=p[i+1], z=p[i+2];
+        lo.x=Math.min(x,lo.x); lo.y=Math.min(y,lo.y); lo.z=Math.min(z,lo.z);
+        hi.x=Math.max(x,hi.x); hi.y=Math.max(y,hi.y); hi.z=Math.max(z,hi.z);
+      }
+      yield;
+    }
+    const c=box.getCenter(sphere.center);
+    let r2=0;
+    for (let start=0;start<end;start+=batch) {
+      const stop=Math.min(end,start+batch);
+      for (let i=start;i<stop;i+=3) {
+        const x=p[i]-c.x, y=p[i+1]-c.y, z=p[i+2]-c.z;
+        r2=Math.max(r2,x*x+y*y+z*z);
+      }
+      yield;
+    }
+    sphere.radius=Math.sqrt(r2);
+    return this.geometry(box,sphere);
+  }
+  geometry(box=null,sphere=null) {
+    const g=new THREE.BufferGeometry(), n=this.n, free=function () { this.array=null; };
+    const add=(name,a,k,norm)=>{
+      // The builder gives up its arrays below. A view avoids copying every
+      // vertex on the final streaming step. The GPU upload releases it.
+      const data=box ? a.subarray(0,n*k) : a.slice(0,n*k);
+      g.setAttribute(name,new THREE.BufferAttribute(data,k,norm));
+    };
+    add('position',this.P,3); add('normal',this.N,4,true); add('uv',this.U,2);
+    add('aC',this.C,4,true); add('aL',this.L,4);
+    const I=this.idx.subarray(0,this.m);
+    g.setIndex(new THREE.BufferAttribute(n<65536 ? new Uint16Array(I) : box ? I : I.slice(),1));
+    if (box) { g.boundingBox=box; g.boundingSphere=sphere; }
+    else { g.computeBoundingSphere(); g.computeBoundingBox(); }
     if (g.boundingSphere.radius > 0) for (const k in g.attributes) g.attributes[k].onUpload(free), 0; g.index.onUpload(free);
     this.P = this.N = this.U = this.C = this.L = this.idx = null; return g;
   }

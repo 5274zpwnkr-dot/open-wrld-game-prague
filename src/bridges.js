@@ -1,6 +1,6 @@
 // The Vltava bridges: Charles Bridge with its statues and towers, three road bridges, and the ring road viaducts.
 import { T } from './layers.js';
-import { edges, edgeAt, riverSd, surf } from './roads.js';
+import { city, edges, edgeAt, riverSd, surf } from './roads.js';
 import { rng } from './lots.js';
 import { bridgeTower, crenels, turret, finial, cornice, lancetBox, archWall } from './landmarks.js';
 import { tube, lamp, railing } from './kit.js';
@@ -27,16 +27,46 @@ function arches(W, e, { n, pier, spring, crown, lay, tint, wall = 1.0, thick = 0
 function statue(b, k) {
   const R = rng(k * 97 + 5), D = 0x6a6056, one = (x, z, h, r) => { b.mat(T.dark, D, 0.75, 1); const y = 2.05, t = (R() - 0.5) * 0.2; tube(b, [[x, y, z, 0.42 * r], [x, y + h * 0.3, z, 0.36 * r], [x + t, y + h * 0.62, z, 0.33 * r], [x + t, y + h * 0.78, z, 0.27 * r], [x + t, y + h * 0.83, z, 0.1], [x + t, y + h * 0.9, z, 0.16], [x + t, y + h, z, 0.05]], 6); const s = R() < 0.5 ? -1 : 1; b.beam(x + t, y + h * 0.74, z, x + t - 0.35, y + h * (0.6 + R() * 0.4), z + s * 0.5, 0.17); b.beam(x + t, y + h * 0.74, z, x + t - 0.3, y + h * 0.5, z - s * 0.32, 0.17); if (R() < 0.45) b.beam(x - 0.35, y, z + s * 0.52, x - 0.35, y + h * 1.12, z + s * 0.52, 0.07); if (R() < 0.35) { b.mat(T.gold, 0xffffff); b.push(x + t, y + h * 0.96, z, PI / 2); for (let i = 0; i < 8; i++) { const p = i * PI / 4; b.beam(Math.cos(p) * 0.3, Math.sin(p) * 0.3, 0, Math.cos(p + PI / 4) * 0.3, Math.sin(p + PI / 4) * 0.3, 0, 0.05); } b.pop(); } };
   b.mat(T.sand, 0xd8c4a4, 0.8, 1); b.box(0.35, -1.0, 0, 1.5, 2.0, 2.3, 'nsew'); b.box(0.35, 0.95, 0, 1.7, 0.2, 2.5, 'nsewtb'); b.box(0.35, 1.15, 0, 1.15, 0.8, 1.7, 'nsew'); b.box(0.35, 1.9, 0, 1.4, 0.16, 1.95, 'nsewt');
+  if (city) {
+    // Layered sandstone bases and inset bronze relief panels facing the deck.
+    b.mat(T.dark,0xb7a088).box(.34,1.04,0,1.81,.15,2.61,'nsewtb');
+    b.mat(T.dark,0x514f47).box(-.254,1.24,0,.09,.57,1.22,'wnse');
+    b.mat(T.gold,0xc79954);
+    for (const z of [-.54,.54]) b.box(-.306,1.28,z,.03,.48,.035,'w');
+    for (const y of [1.28,1.71]) b.box(-.306,y,0,.03,.035,1.1,'w');
+    for (let i=0;i<5;i++) b.box(-.321,1.39,-.35+i*.17,.025,.11+(i+k)%3*.06,.07,'w');
+  }
+  if (city && (k===5 || k===16)) {
+    // Leaf-gold star halo and a slender staff against the sky.
+    b.mat(T.gold,0xffdc77);
+    b.beam(-.09,2.3,.65,-.09,5.63,.65,.056);
+    b.push(-.03,5.04,0,Math.PI/2);
+    for (let i=0;i<5;i++) {
+      const a=i*Math.PI/4;
+      b.spire(.48*Math.cos(a),.48*Math.sin(a)-.08,0,.126,.21,5);
+    }
+    b.pop();
+  }
   const type = k % 5; if (k === 7) { b.mat(T.dark, D); b.beam(0.35, 2, 0, 0.35, 6.4, 0, 0.26); b.beam(0.35, 5.2, -1.2, 0.35, 5.2, 1.2, 0.24); b.mat(T.gold, 0xffffff); tube(b, [[0.2, 3.3, 0, 0.14], [0.2, 4.2, 0, 0.2], [0.2, 5, 0, 0.2], [0.2, 5.5, 0, 0.14]], 6); b.beam(0.2, 5, 0, 0.2, 5.25, 0.95, 0.12); b.beam(0.2, 5, 0, 0.2, 5.25, -0.95, 0.12); one(0.35, 1.0, 1.9, 0.8); one(0.35, -1.0, 1.9, 0.8); }
   else if (type === 0 || type === 3) { one(0.35, 0, 3.0, 1.1); one(0.3, 0.72, 1.9, 0.85); one(0.3, -0.72, 1.8, 0.85); } else if (type === 1) { one(0.35, 0.42, 2.7, 1); one(0.35, -0.48, 2.3, 0.95); } else if (type === 2) one(0.35, 0, 3.1, 1.15); else { b.mat(T.dark, D); b.box(0.35, 2, 0, 0.9, 0.7, 1.5); b.push(0, 0.65, 0); one(0.35, 0, 2.9, 1.05); b.pop(); one(0.25, 0.75, 1.5, 0.7); }
 }
 function charles(W, e) {
-  arches(W, e, { n: 16, pier: 3.4, spring: 0.6, crown: 1.5, lay: T.dark, tint: 0xe8d6b8, wall: 1.05, thick: 0.5, cut: 3.4 });
-  const L = e.len / 16; let k = 0; for (let i = 1; i <= 15; i++) for (const sg of [-1, 1]) { const s = i * L; edgeAt(e, s, o); if (i >= 2 && i <= 14 || true) { const b = W.shell(o.x, o.z); frameAt(b, e, s, sg * (e.H + 0.12), 1.0, sg < 0); if (s > 21 && s < e.len - 24) statue(b, k); k++; } }
+  arches(W, e, { n: 16, pier: city ? 5.2 : 3.4, spring: 0.6, crown: 1.5, lay: T.dark, tint: city ? 0xcbb99d : 0xe8d6b8, wall: 1.05, thick: 0.5, cut: 3.4 });
+  const L=e.len/16;
+  let k=0;
+  for (let i=1;i<=15;i++) for (const sg of [-1,1]) {
+    const s=i*L;
+    edgeAt(e,s,o);
+    const b=W.shell(o.x,o.z);
+    frameAt(b,e,s,sg*(e.H+.12),1,sg<0);
+    if (s>21 && s<e.len-24) statue(b,k);
+    k++;
+  }
   for (let i = 1; i < 16; i += 1) for (const sg of [-1, 1]) { const s = (i + 0.5) * L; if (s < 22 || s > e.len - 26 || (i + (sg > 0 ? 1 : 0)) % 2) continue; edgeAt(e, s, o); const b = W.shell(o.x, o.z); frameAt(b, e, s, sg * (e.H + 0.25), 1.05, sg < 0); lamp(b, 1, 2.9); }
   // Old Town Bridge Tower on the first pier, two towers and a gate on the Malá Strana side
-  { const s = e.len - 21; edgeAt(e, s, o); const b = W.shell(o.x, o.z); frameAt(b, e, s, 0, 0); bridgeTower(b, { w: 16, d: 9.5, gate: 11.5, h: 31, roof: 15, ridge: 6, aw: 10.1, tint: 0xd6bc98 }); }
-  { const s = 17; edgeAt(e, s, o); const b = W.shell(o.x, o.z); frameAt(b, e, s, 0, 0); b.ao0 = 0.6; b.mat(T.dark, 0xdcc49e, 0.6, 1); archWall(b, 0, -0.2, 0, 11.4, 12, 4, 10.1, 9.4, true, 6); crenels(b, 0, 11.8, 0, 11, 4); // heading east: left (-x) is north
+  { const s = e.len - (city ? 26 : 21); edgeAt(e, s, o); const b = W.shell(o.x, o.z); frameAt(b, e, s, 0, 0); bridgeTower(b, { w: 16, d: 9.5, gate: 11.5, h: 31, roof: 15, ridge: 6, aw: 10.1, tint: 0xd6bc98 }); }
+  { const s = city ? 0 : 17; edgeAt(e, s, o); const b = W.shell(o.x, o.z); frameAt(b, e, s, 0, 0);
+    if (city) b.frame(-225, surf(-225,-470), -470, 1.82); b.ao0 = 0.6; b.mat(T.dark, 0xdcc49e, 0.6, 1); archWall(b, 0, -0.2, 0, 11.4, 12, 4, 10.1, 9.4, true, 6); crenels(b, 0, 11.8, 0, 11, 4); // heading east: left (-x) is north
     for (const [x, w, h, rf, rd, t] of [[-10, 8.6, 27, 14, 4, true], [9.6, 7.8, 19, 8, 0.5, false]]) { b.mat(T.dark, 0xdcc49e, 0.55, 1); b.box(x, -13, 0, w, 13 + h * 0.45, w, 'nsew'); cornice(b, x, h * 0.45, 0, w, w, 0.5, 0.3); lancetBox(b, x, h * 0.45 + 0.5, 0, w - 0.4, h * 0.55 - 0.5, w - 0.4, 1, 1, 0xdcc49e); b.mat(T.dark, 0xdcc49e); b.box(x, h, 0, w + 0.8, 1, w + 0.8, 'nsewtb'); crenels(b, x, h + 1, 0, w + 0.4, w + 0.4); b.rb = 0.3; b.mat(T.slate, 0x7e828e); b.hip(0 + x, h + 1, 0, w - 1.4, w - 1.4, rf, 0, rd); b.rb = 0; for (const s2 of t ? [-1, 1] : [0]) finial(b, x + s2 * rd / 2, h + 1 + rf, 0, 2.2); if (t) for (const i of [-1, 1]) for (const j of [-1, 1]) turret(b, x + i * w / 2, h + 0.4, j * w / 2, 0.95, 2.6, 5); } }
 }
 function railBridge(W, e, n, tint, opts) { // the three road bridges: wide shallow arches, iron railings between stone posts
@@ -44,10 +74,35 @@ function railBridge(W, e, n, tint, opts) { // the three road bridges: wide shall
   for (const sg of [-1, 1]) { const m = Math.round(L / 3); for (let i = 0; i <= m; i += 5) { const s = L * i / m; edgeAt(e, s, o); const b = W.shell(o.x, o.z); frameAt(b, e, s, sg * (e.H + 0.25), 0.3, sg < 0); b.mat(T.sand, tint, 0.8, 1); b.box(0, 0, 0, 0.55, 0.95, 0.75); if (i % 10 === 5) { b.push(0, 0.95, 0); lamp(W.props(o.x, o.z).frame(b.ox, b.oy, b.oz, Math.atan2(b.s, b.c)), 2, 3.4); b.pop(); } if (i >= m) break;
       const t = Math.min(m, i + 5) * L / m, y0 = o.y, h = Math.atan2(o.tx, -o.tz), P0 = at(e, s, sg * (e.H + 0.25)), P1 = at(e, t, sg * (e.H + 0.25)), F = W.leaf(P0[0], P0[2]), len = Math.hypot(P1[0] - P0[0], P1[2] - P0[2]); F.frame(P0[0], P0[1], P0[2], Math.atan2(P1[0] - P0[0], -(P1[2] - P0[2]))); railing(F, 0, 0.32, 0.32 + P1[1] - P0[1], 0.3, len - 0.3); b.mat(T.metal, 0x565250); b.frame(0, 0, 0, 0); b.beam(P0[0], P0[1] + 1.1, P0[2], P1[0], P1[1] + 1.1, P1[2], 0.09); } }
 }
+// Group both carriageways on one deck. Use the median cross section to
+// exclude flared ramps at either end when positioning the parapets.
+function* spans() {
+  const ids = { 'Karlův most':'charles', 'Mánesův most':'manes', 'most Legií':'legii', 'Jiráskův most':'jirasek' };
+  for (const [name, width, axis] of city.bridges) {
+    const points = axis.slice();
+    const jump = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1])>5.5;
+    while (points.length>3 && jump(points[0],points[1])) points.shift();
+    while (points.length>3 && jump(points.at(-1),points.at(-2))) points.pop();
+    const n = points.length, e = { name, bridge:ids[name], H:width/2-.35, n, len:0 };
+    for (const k of ['x','z','y','tx','tz','bank']) e[k]=new Float32Array(n);
+    for (let i=0; i<n; i++) {
+      const [x,z] = points[i];
+      const [a,b] = points[Math.max(0,i-2)], [c,d] = points[Math.min(n-1,i+2)];
+      const l = Math.hypot(c-a,d-b);
+      e.x[i]=x; e.z[i]=z; e.y[i]=surf(x,z);
+      e.tx[i]=(c-a)/l; e.tz[i]=(d-b)/l;
+      if (i) e.len+=Math.hypot(x-e.x[i-1],z-e.z[i-1]);
+    }
+    e.step=e.len/(n-1);
+    yield e;
+  }
+}
+
 export function buildBridges(W) {
-  for (const e of edges) if (e.bridge === 'charles') charles(W, e);
+  for (const e of city ? spans() : edges) if (e.bridge === 'charles') charles(W, e);
     else if (e.bridge === 'manes') railBridge(W, e, 4, 0xecdfc8); else if (e.bridge === 'jirasek') railBridge(W, e, 6, 0xe8dcc8);
     else if (e.bridge === 'legii') { railBridge(W, e, 7, 0xeee0c8); for (const s of [13, e.len - 15]) for (const sg of [-1, 1]) { edgeAt(e, s, o); const b = W.shell(o.x, o.z); frameAt(b, e, s, sg * (e.H + 2.4), 0, sg < 0); b.mat(T.sand, 0xf6e4c4, 0.6, 1); b.box(0, -10, 0, 3.8, 16.4, 3.8, 'nsew'); cornice(b, 0, 6.4, 0, 3.8, 3.8, 0.4, 0.4); b.mat(T.metal, 0x504640); for (const h of [0, PI / 2, PI, -PI / 2]) { b.push(0, 0, 0, h); b.quad(-0.6, 3.6, 1.92, 0.6, 3.6, 1.92, 0.6, 5.6, 1.92, -0.6, 5.6, 1.92); b.pop(); } b.rb = 0.3; b.mat(T.copper, 0xd8ecdc); b.lathe(0, 0, [[2.9, 6.8], [2.6, 8], [1.5, 9.4], [0.7, 10.2], [0.6, 11.2], [0.9, 11.6], [0.08, 13.4]], 8, true); b.rb = 0; finial(b, 0, 13.2, 0, 1.8); } }
+    else if (city) railBridge(W, e, e.name === 'Čechův most' ? 3 : Math.max(3,Math.round(e.len/42)), 0xdcd3c0);
   // ring road crossings: a slim concrete deck on round piers
   for (const e of edges) if (e.ring) { let p = null, k = 0; for (let s = 0; s <= e.len; s += 9) { edgeAt(e, s, o); const c = riverSd(o.x, o.z) < 16 ? { s, x: o.x, z: o.z } : null; if (c && p) { const b = W.shell(c.x, c.z), P = (q, d, dy) => { edgeAt(e, q.s, o); const x = o.x - o.tz * d, z = o.z + o.tx * d; return [x, surf(x, z) + dy, z]; }; b.mat(T.plaster, 0xd4ccc0, 0.7, 1); for (const sg of [-1, 1]) { const d = sg * 15.1, A = P(p, d, -1.9), B = P(c, d, -1.9), C = P(c, d, 0.25), D = P(p, d, 0.25); sg > 0 ? b.quad(...A, ...B, ...C, ...D) : b.quad(...B, ...A, ...D, ...C); } b.mat(T.plaster, 0xb0a89c, 0.5, 0.5); b.quad(...P(p, -15.1, -1.9), ...P(p, 15.1, -1.9), ...P(c, 15.1, -1.9), ...P(c, -15.1, -1.9)); if (++k % 4 === 2) for (const d of [-9, 0, 9]) { const q = P(c, d, -1.8); b.mat(T.plaster, 0xd4ccc0, 0.7, 0.6); b.lathe(q[0], q[2], [[1.1, -4], [1.1, q[1]]], 10); } } p = c; } }
 }

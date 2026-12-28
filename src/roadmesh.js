@@ -42,7 +42,43 @@ const outer = code => code === 'q' || code === 'B' ? 0 : code === 'g' ? 1.2 : 1.
 function paveLayer(b, e, code) {
   if (code === 'g') b.mat(T.asphalt, 0xb8b6b4); else if (e.k === 'bridge') b.mat(T.sand, 0xf0dcc0); else if (code === 't' || code === 's') b.mat(T.mosaic, 0xcfcac4); else b.mat(T.mosaic, 0xf4ece2);
 }
+// One shallow, irregular depression per selected stretch. The visible patch
+// and wheel samples share the same centre, radius and depth.
+function wear(W, e, start, end) {
+  if (e.ring || e.bridge || e.flush || e.k !== 'asphalt' || end - start < 58) return;
+  const p = {};
+  if (e.id % 3 !== 1 && !e.road.tr) {
+    edgeAt(e, start + (end - start) * (0.32 + e.id % 5 * 0.08), p);
+    const d = (e.w / 4 + 0.72) * (e.id % 2 ? 1 : -1);
+    const x = p.x - p.tz*d, z = p.z + p.tx*d, radius = 0.38 + e.id % 4 * 0.05;
+    W.holes[e.id] = { x, z, radius, depth: 0.036 + (e.id % 5) * 0.009 };
+    const b = W.detail(x,z);
+    for (const scale of [1.2, 0.9]) {
+      const outline = [];
+      for (let i=0; i<10; i++) {
+        const a = i * Math.PI / 5, r = scale * radius * (1 + 0.09 * Math.sin(i*4));
+        outline.push([x+r*Math.cos(a),z+r*Math.sin(a)]);
+      }
+      b.mat(T.asphalt, scale > 1 ? 0xb5aa98 : 0x888379);
+      b.cap2(outline, surf(x,z) + (scale > 1 ? 0.019 : 0.025));
+    }
+  }
+  // Cast-iron kerb drains. Batch them into the existing detail tiles.
+  for (let at = start + 16; at < end - 6; at += 42) {
+    edgeAt(e, at, p);
+    const d = (e.w/2 - 0.28) * (e.id % 2 ? 1 : -1);
+    const x = p.x - p.tz*d, z = p.z + p.tx*d;
+    const b = W.detail(x,z);
+    b.push(x, surf(x,z)+0.018, z, Math.atan2(p.tx,-p.tz));
+    b.mat(T.metal, 0x787777); b.box(0,0,0,0.42,0.01,0.64,'t');
+    b.mat(T.dark, 0x403e40);
+    for (let i=-3;i<=3;i++) b.box(0,0.012,i*0.08,0.34,0.01,0.043,'t');
+    b.pop();
+  }
+}
+
 export function buildRoads(W) {
+  W.holes = [];
   junctions();
   // ---- straight stretches
   for (const e of edges) {
@@ -66,6 +102,7 @@ export function buildRoads(W) {
       }
       prev = cur;
     }
+    wear(W, e, s0, s1);
     markings(W, e, s0, s1);
   }
   // ---- junction patches

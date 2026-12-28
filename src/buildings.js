@@ -20,6 +20,7 @@ export function* buildHouses(W, lots) {
 function house(W, l) {
   const [A, B, Bi, Ai] = l.p, R = rng(l.id * 2654435761 + 7), cx = (A[0] + Bi[0]) / 2, cz = (A[1] + Bi[1]) / 2, sub = l.code === 's', dist = sub ? 'sub' : district(cx, cz), old = dist === 'old';
   const b = W.shell(cx, cz), D = W.detail((A[0] + B[0]) / 2, (A[1] + B[1]) / 2), M = W.mid(cx, cz);
+  for (let i = 0; i < 4; i++) W.obs.wall(...l.p[i], ...l.p[(i+1)%4]);
   // seen from the street: left = B, right = A
   const ex = -l.dx, ez = -l.dz, ox = -l.nx, oz = -l.nz, w = l.w; // e: along the front to the right, o: out to the street
   const style = pick(sub ? SUB : old ? OLD : NEW, R()), layer = T[style], modern = style === 'f8', tint = style === 'f7' ? pick([0xfff0e6, 0xf6e0d0], R()) : pick(PASTEL, R()), light = mix(tint, 0.55);
@@ -75,6 +76,15 @@ function house(W, l) {
     if ((Lr === T.shopA && c === 1) || (Lr === T.shopB && c === 1) || (Lr === T.arcade && c === 3)) { const col = Lr === T.shopA ? 0xc05a48 : Lr === T.shopB ? 0x7098b8 : 0x60a080, a = x - bx * 0.43, z = x + bx * 0.43, y = yG + 2.85; D.mat(T.plain, col); const m = 6; for (let i = 0; i < m; i++) { D.color(i & 1 ? 0xfff4e2 : col); const p = a + (z - a) * i / m, q = a + (z - a) * (i + 1) / m; D.quad(p, y - 0.55, 1.15, q, y - 0.55, 1.15, q, y + 0.12, 0.05, p, y + 0.12, 0.05); D.quad(p, y - 0.78, 1.15, q, y - 0.78, 1.15, q, y - 0.55, 1.15, p, y - 0.55, 1.15); } D.mat(T.plain, 0x6a5040, 0.6, 0.6); D.quad(z, y - 0.55, 1.15, a, y - 0.55, 1.15, a, y + 0.1, 0.05, z, y + 0.1, 0.05); }
     else if (c === 0 && k % 2 === 0 && Lr !== T.arcade) { D.mat(T.metal, 0x504840); D.box(x + bx * 0.45, yG + 3.35, 0.45, 0.05, 0.05, 0.9); D.mat(T.gold, Lr === T.shopA ? 0xffe0a0 : 0xd8a878); D.box(x + bx * 0.45, yG + 2.55, 0.5, 0.08, 0.75, 0.62, 'ewsn'); }
   }
+  // Projecting frames, stone thresholds and a pair of enamel address plates.
+  if (shops && w > 6 && Math.abs(cx + 75) < 280 && Math.abs(cz - 100) < 300) {
+    D.mat(T.sand, light);
+    for (let j = 0; j <= nb; j++) D.box(j*bx, yG, 0.06, 0.16, gh, 0.17, 'sew');
+    slab(D, 0, w, yG, 0.14, 0.23);
+    for (const [k,col] of [[0,0xbc302a],[1,0x28598b]]) {
+      D.mat(T.metal, col); D.box(0.35+k*0.33, yG+2.35, 0.07, 0.30,0.22,0.055,'s');
+    }
+  }
   if (R() < 0.5) { D.mat(T.metal, 0xd0c0ae); D.box(0.16, yG, 0.1, 0.14, h - yG - 0.4, 0.14, 'sew'); }
   D.pop();
 }
@@ -107,6 +117,6 @@ function frontGable(b, P, w, h, rise, half, R, tint, light) {
 function inner(W) {
   const q = {}, R = rng(77); for (let z = -340; z < 640; z += 15) for (let x = -440; x < 800; x += 15) {
     const px = x + (R() - 0.5) * 5, pz = z + (R() - 0.5) * 5, s = sdAt(px, pz), r = R(), r2 = R(), r3 = R(); if (s < 23 || r < 0.3 || riverSd(px, pz) < 34 || (px < -430 && pz > 200)) continue; if (RESERVED.some(o => inBox(o, px, pz, 11))) continue; const y = terrain(px, pz); if (y > 32 || y < 3) continue;
-    let a = 0; { const e = 6, gx = sdAt(px + e, pz) - sdAt(px - e, pz), gz = sdAt(px, pz + e) - sdAt(px, pz - e); a = Math.hypot(gx, gz) > 0.5 ? Math.atan2(gz, gx) : 0; } const b = W.shell(px, pz), h = 6.5 + r2 * 9, sx = 9 + r3 * 4, sz = 13 + r * 5; b.push(px, y - 1, pz, a); b.mat(T.f4, pick(PASTEL, r3), 0.5, 1); b.box(0, 0, 0, sx, h, sz, 'nsew'); b.rb = 0.35; b.mat(T.tiles, pick(TILE, r2)); b.gable(0, h, 0, sx, sz, sx * 0.42, 0.4, T.plaster); b.rb = 0; b.pop();
+    let a = 0; { const e = 6, gx = sdAt(px + e, pz) - sdAt(px - e, pz), gz = sdAt(px, pz + e) - sdAt(px, pz - e); a = Math.hypot(gx, gz) > 0.5 ? Math.atan2(gz, gx) : 0; } const b = W.shell(px, pz), h = 6.5 + r2 * 9, sx = 9 + r3 * 4, sz = 13 + r * 5; W.obs.box(px, pz, sx / 2, sz / 2, a); b.push(px, y - 1, pz, a); b.mat(T.f4, pick(PASTEL, r3), 0.5, 1); b.box(0, 0, 0, sx, h, sz, 'nsew'); b.rb = 0.35; b.mat(T.tiles, pick(TILE, r2)); b.gable(0, h, 0, sx, sz, sx * 0.42, 0.4, T.plaster); b.rb = 0; b.pop();
   }
 }

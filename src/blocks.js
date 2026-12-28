@@ -1,5 +1,5 @@
 // Finds the city blocks: everything that is not road, traced as closed outlines.
-// Whatever stands on these outlines (houses, railings, hedges...) is exactly where the car stops.
+// Scenery builders add collision shapes only along occupied sections of these outlines.
 import { query, WORLD_HALF, edges } from './roads.js';
 
 const CELL = 2.5, N = Math.round(2 * WORLD_HALF / CELL) + 1, ORG = -WORLD_HALF;

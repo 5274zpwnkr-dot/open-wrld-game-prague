@@ -304,8 +304,8 @@ const ps = { sd: 0, nx: 0, nz: 0 };
 
 /**
  * Everything about a point on the map. Fills and returns `o`:
- *  sd     signed distance to the edge of the drivable area (negative = inside)
- *  nx,nz  direction pointing out of the drivable area
+ *  sd     signed distance to the road and pavement boundary (negative = inside)
+ *  nx,nz  direction pointing away from the street
  *  y      height of the driving surface (without kerb)
  *  rsd    signed distance to the edge of the roadway (positive = on the pavement)
  *  edge, i, t, d   nearest road, segment, position on it, lateral offset (+ = right of a→b)
@@ -396,7 +396,7 @@ function cutting(x, z) {
 export function isTunnel(x, z) { return z < -1090 && Math.abs(x) < TUNNEL.x1; }
 export const TUNNEL = { x0: -455, x1: 455, z: -1130 };
 const cq = {};
-/** Natural ground height, already shaped to meet the roads. Only used for looks and building bases. */
+/** Natural ground height, already shaped to meet the roads. The generated mesh also supplies off-road wheel heights. */
 export function terrain(x, z) {
   const rs = riverSd(x, z), far = Math.max(Math.abs(x), Math.abs(z));
   let h = hills(x, z);

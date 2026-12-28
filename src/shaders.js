@@ -1,8 +1,8 @@
-// Light, haze and sky shared by every material, so the whole city sits in the same golden hour.
+// Light, haze and sky shared by every material, so the whole city sits in the same summer light.
 import * as THREE from 'three';
 import { T } from './layers.js';
 
-const AZ = 247 * Math.PI / 180, EL = 22 * Math.PI / 180;
+const AZ = 247 * Math.PI / 180, EL = 61 * Math.PI / 180;
 export const SUN = new THREE.Vector3(Math.sin(AZ) * Math.cos(EL), Math.sin(EL), -Math.cos(AZ) * Math.cos(EL));
 export const SUN_TAN = Math.tan(EL), SUN_H = [Math.sin(AZ), -Math.cos(AZ)];
 export const FIELD_SIZE = 2640;
@@ -14,15 +14,15 @@ export const U = {
 
 export const COMMON = /* glsl */`
 uniform vec3 uSun; uniform sampler2D uField; uniform sampler2D uBlur; uniform float uTime; uniform float uTunnel; uniform vec3 uCam;
-// Colour of the clear evening sky in a direction. Also used for haze, window glass and water.
+// Colour of the clear midday sky in a direction. Also used for haze, window glass and water.
 vec3 skyBase( vec3 d ) {
   float h = max( d.y, 0.0 ), s = max( dot( d, uSun ), 0.0 );
   vec2 hd = normalize( d.xz + 1e-5 ), hs = normalize( uSun.xz ); float az = dot( hd, hs ) * 0.5 + 0.5; az *= az;
-  vec3 zen = vec3( 0.115, 0.235, 0.52 ), mid = mix( vec3( 0.30, 0.42, 0.66 ), vec3( 0.62, 0.56, 0.52 ), az );
-  vec3 hor = mix( vec3( 0.66, 0.50, 0.50 ), vec3( 1.42, 0.80, 0.36 ), az );
+  vec3 zen = vec3( 0.045, 0.20, 0.59 ), mid = mix( vec3( 0.145, 0.41, 0.88 ), vec3( 0.29, 0.56, 0.98 ), az );
+  vec3 hor = mix( vec3( 0.63, 0.81, 1.06 ), vec3( 1.02, 1.06, 1.16 ), az );
   vec3 c = mix( hor, mid, smoothstep( 0.0, 0.30, h ) ); c = mix( c, zen, smoothstep( 0.16, 0.85, h ) );
   float s2 = s * s, s8 = s2 * s2; s8 *= s8;
-  c += vec3( 1.0, 0.52, 0.17 ) * ( 0.30 * s8 + 0.55 * pow( s, 48.0 ) );
+  c += vec3( 1.0, 0.92, 0.75 ) * ( 0.30 * s8 + 0.55 * pow( s, 48.0 ) );
   return c;
 }
 vec3 haze( vec3 col, vec3 wp ) {
@@ -45,7 +45,7 @@ float fieldAO( vec3 wp, vec3 n ) {
 }
 vec3 ambientLight( vec3 n, vec3 wp, float ao ) {
   float up = n.y * 0.5 + 0.5, w = max( dot( n.xz, normalize( uSun.xz ) ), 0.0 );
-  vec3 sky = vec3( 0.54, 0.60, 0.79 ), gr = vec3( 0.50, 0.37, 0.27 ), warm = vec3( 0.62, 0.40, 0.22 );
+  vec3 sky = vec3( 0.62, 0.76, 0.99 ), gr = vec3( 0.45, 0.41, 0.37 ), warm = vec3( 0.35, 0.32, 0.28 );
   vec3 a = mix( gr, sky, up ) + warm * w * 0.55 + vec3( 0.16, 0.10, 0.09 ) * ( 1.0 - w );
   // the tunnel has its own warm lamps
   float tun = step( abs( wp.x ), 455.0 ) * step( abs( wp.z + 1130.0 ), 15.0 ) * step( wp.y, 23.0 ); if ( tun > 0.5 ) { float k = 0.72 + 0.28 * cos( ( wp.x + 450.0 ) * 0.5236 ); return vec3( 2.5, 1.85, 1.2 ) * ao * ( 0.62 + 0.38 * n.y * n.y ) * mix( 1.0, k, 0.55 ) + vec3( 2.2, 1.7, 1.2 ) * exp( - ( 456.0 - abs( wp.x ) ) * 0.05 ); }
@@ -99,7 +99,7 @@ export function worldMaterial() {
         vec3 vd = normalize( vWP - uCam ), rf = reflect( vd, normalize( wN + vec3( 0.02 * sin( vWP.x * 3.1 + vWP.y * 2.0 ), 0.02, 0.02 * sin( vWP.z * 2.7 ) ) ) );
         float fr = 0.10 + 0.75 * pow( 1.0 - max( dot( - vd, wN ), 0.0 ), 4.0 ), vis = fieldSun( vWP, wN, 0.0 );
         vec3 rc = skyBase( vec3( rf.x, abs( rf.y ), rf.z ) ) * mix( 0.35, 1.0, clamp( rf.y * 5.0 + 0.45, 0.0, 1.0 ) );
-        rc += vec3( 9.0, 5.0, 2.0 ) * pow( max( dot( rf, uSun ), 0.0 ), 90.0 ) * vis; rc += vec3( 1.5, 0.75, 0.26 ) * pow( max( dot( rf, uSun ), 0.0 ), 6.0 ) * vis;
+        rc += vec3( 9.0, 8.0, 6.5 ) * pow( max( dot( rf, uSun ), 0.0 ), 90.0 ) * vis; rc += vec3( 0.9, 0.87, 0.79 ) * pow( max( dot( rf, uSun ), 0.0 ), 6.0 ) * vis;
         outgoingLight = mix( outgoingLight, rc, fr * glassy ) ; outgoingLight += rc * 0.18 * glassy; }
       outgoingLight += diffuseColor.rgb * vL.y * vec3( 3.4, 2.5, 1.5 );`,
   });
@@ -143,7 +143,7 @@ export function skyMaterial(clouds) {
       if ( d.y > 0.0 ) {
         vec2 q = vec2( atan( d.z, d.x ) / 6.2831853 + 0.5, sqrt( clamp( d.y, 0.0, 1.0 ) ) ); vec2 dx = dFdx( q ), dy = dFdy( q ); if ( abs( dx.x ) > 0.5 ) dx.x = 0.0; if ( abs( dy.x ) > 0.5 ) dy.x = 0.0;
         vec4 cl = textureGrad( tClouds, q, dx, dy ); float a = cl.r * smoothstep( 0.0, 0.10, d.y );
-        vec3 lit = mix( vec3( 1.05, 0.66, 0.50 ), vec3( 2.1, 1.25, 0.62 ), pow( s, 3.0 ) ), sh = mix( vec3( 0.42, 0.40, 0.52 ), vec3( 0.86, 0.50, 0.36 ), s * s );
+        vec3 lit = mix( vec3( 1.54, 1.61, 1.78 ), vec3( 2.1, 2.08, 2.02 ), pow( s, 3.0 ) ), sh = mix( vec3( 0.52, 0.64, 0.83 ), vec3( 0.86, 0.89, 0.94 ), s * s );
         c = mix( c, mix( sh, lit, cl.g ), a * 0.88 ); }
       c += vec3( 30.0, 21.0, 11.0 ) * smoothstep( 0.99965, 0.99982, s );
       c += vec3( 1.6, 0.95, 0.42 ) * pow( s, 420.0 );
@@ -166,9 +166,9 @@ export function waterMaterial(noise, refl, mat) {
       vec2 ruv = vR.xy / vR.w; float k = clamp( 40.0 / dist, 0.12, 1.0 ); vec2 off = vec2( w.x * 0.055, w.y * 0.11 ) * mix( 0.45, 1.0, k );
       vec3 r = texture2D( tR, clamp( ruv + off, 0.002, 0.998 ) ).rgb * 0.62 + texture2D( tR, clamp( ruv + off * 1.9 + vec2( 0.0, 0.012 ), 0.002, 0.998 ) ).rgb * 0.38;
       float sun = fieldSun( vWP, vec3( 0.0 ), 0.0 );
-      vec3 deep = mix( vec3( 0.020, 0.050, 0.055 ), vec3( 0.075, 0.095, 0.070 ), sun ) * 1.5;
+      vec3 deep = mix( vec3( 0.020, 0.050, 0.055 ), vec3( 0.032, 0.114, 0.125 ), sun ) * 1.5;
       vec3 col = mix( deep, r, fr ); vec3 rf = reflect( v, normalize( vec3( w.x * 0.42, 1.0, w.y * 0.42 ) ) ); float gl = pow( max( dot( rf, uSun ), 0.0 ), 220.0 );
-      col += vec3( 14.0, 8.2, 3.6 ) * gl * sun; 
+      col += vec3( 12.0, 11.2, 9.6 ) * gl * sun;
       gl_FragColor = vec4( haze( col, vWP ), 1.0 );
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

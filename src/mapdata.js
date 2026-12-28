@@ -16,5 +16,6 @@ export async function readMap(file) {
   return new Response(stream.pipeThrough(new DecompressionStream('gzip'))).json();
 }
 
-export const city = circuit ? null : await readMap('centre');
+const [centre, streetscape] = circuit ? [null, null] : await Promise.all([readMap('centre'), readMap('streetscape')]);
+export const city = centre && Object.assign(centre, { streetscape });
 export const { ground, riverDistance } = city ? makeTerrain(city) : {};

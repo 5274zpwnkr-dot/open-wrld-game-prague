@@ -29,7 +29,7 @@ vec3 skyBase( vec3 d ) {
 vec3 haze( vec3 col, vec3 wp ) {
   vec3 v = wp - uCam; float dist = length( v ); vec3 d = v / max( dist, 0.01 );
   float low = exp( - max( 0.0, 0.5 * ( wp.y + uCam.y ) - 10.0 ) * 0.011 );
-  float f = 1.0 - exp( - pow( dist * 0.00062, 1.25 ) * mix( 0.45, 1.0, low ) );
+  float f = 1.0 - exp( - pow( dist * 0.00049, 1.25 ) * mix( 0.45, 1.0, low ) );
   float sd = max( dot( d, uSun ), 0.0 );
   vec3 hz = skyBase( normalize( vec3( d.x, max( d.y, 0.015 ) + 0.05, d.z ) ) ) * 0.86;
   f *= mix( 0.82, 1.0, sd ) * ( 1.0 - uTunnel );
@@ -92,6 +92,7 @@ export function worldMaterial() {
     // alpha of the painted textures: 1 = takes the building colour, 0.5 = keeps its own colour, 0 = window glass
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
       vec4 tx = texture( uLayers, vec3( vT, vL.x ) ); vec3 tint = vC.rgb * vC.rgb;
+      if (vL.x == float(RAIL) && tx.a < 0.38) discard;
       diffuseColor.rgb = tx.rgb * mix( vec3( 1.0 ), tint, clamp( tx.a * 2.0 - 1.0, 0.0, 1.0 ) ); float glassy = clamp( 1.0 - tx.a * 2.0, 0.0, 1.0 );`);
   };
   return patch(m, {

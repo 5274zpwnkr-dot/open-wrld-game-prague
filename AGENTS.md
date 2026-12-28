@@ -47,8 +47,8 @@ Still out of scope unless requested: races, timers, AI opponents, police, pedest
 | Start, main loop, automatic quality | `main.js` |
 | Streets, river, terrain (the single source for map, physics and traffic) | `roads.js` |
 | Compressed map and terrain queries | `mapdata.js`, `terrain.js`, `../data/` |
-| Real-scale ground, streets and building streaming | `centre.js`, `stream.js` |
-| City building | `world.js`, `blocks.js`, `lots.js`, `buildings.js`, `landmarks.js`, `bridges.js`, `roadmesh.js`, `props.js`, `kit.js` |
+| Real-scale ground, streets and building streaming | `centre.js`, `stream.js`, `frontage.js` |
+| City building | `world.js`, `blocks.js`, `lots.js`, `buildings.js`, `landmarks.js`, `monuments.js`, `bridges.js`, `roadmesh.js`, `props.js`, `kit.js` |
 | Geometry, surfaces, light | `geo.js`, `layers.js`, `paint.js`, `textures.js`, `shaders.js` |
 | Player cars | `physics.js` (handling, `SPECS`), `cars.js` (shape), `carpaint.js` (painted details) |
 | Traffic | `traffic.js` (behaviour), `trafficview.js` (drawing) |
@@ -58,9 +58,9 @@ Two automatic helpers in `main.js`: `adapt()` lowers or raises sharpness from th
 
 ## Centre map
 
-The default game uses a 4,224 × 3,168 m crop of July 2019 OpenStreetMap and a NASA SRTM tile. Read [the source and licence notes](data/README.md) before changing map data. The conversion tools are `tools/import_map.py`, `tools/streets.py` and `tools/terrain.py`. Use `tools/compare_map.py` to draw the runtime roads beside the original OSM ways. Do not fetch a map or terrain service from the game.
+The default game uses a 4,224 × 3,168 m crop of July 2019 OpenStreetMap and a NASA SRTM tile. Read [the source and licence notes](data/README.md) before changing map data. The conversion tools are `tools/import_map.py`, `tools/streets.py` and `tools/terrain.py`. Run `tools/streetscape.py` against the same OSM file after rebuilding the blocks. Street details reference the exact vertex order in the compressed rings. Use `tools/compare_map.py` to draw the runtime roads beside the original OSM ways. Do not fetch a map or terrain service from the game.
 
-Keep collision geometry and the skyline resident. Fetch precise blocks from local `data/blocks/` only. Keep the coarse mesh until a complete detailed mesh is ready. Landmarks have their own permanent batches. Settings is in the garage. `?circuit=1` selects the original fictional fast ring, separate from the centre. Set `PRAGUE_CIRCUIT=1` for Node circuit tests. The ring test selects it automatically.
+Keep collision geometry and the skyline resident. Fetch precise blocks from local `data/blocks/` only. Keep the coarse mesh until a complete detailed mesh is ready. Landmarks have their own permanent batches. District palette indices and addresses come from `data/streetscape.bin`. The detail stream builds 66 m batches for street-facing ornaments. Compute their bounds with `Builder.streamGeometry()`, which yields regularly during large builds. Keep the existing wall visible as the trim arrives. Settings is in the garage. `?circuit=1` selects the original fictional fast ring, separate from the centre. Set `PRAGUE_CIRCUIT=1` for Node circuit tests. The ring test selects it automatically.
 
 ## Run and check
 
@@ -77,7 +77,7 @@ node tools/test-map.mjs           # compressed files, connectivity, grades and s
 
 `test-network` prints a report instead of pass/fail: `stuck` must be empty and `outside`, `nan`, `jitter` and `jump` must be 0.
 
-Also run `THREE_DIR=/path/to/node_modules/three node tools/test-city.mjs` with Node 22.15+ and Three.js 0.187.0 to drive the city with all static obstacles enabled. It requires no browser.
+Also run `THREE_DIR=/path/to/node_modules/three node tools/test-city.mjs` with Node 22.15+ and Three.js 0.187.0 to drive the city with all static obstacles enabled. Also run `THREE_DIR=/path/to/node_modules/three node tools/test-streetscape.mjs` to validate all wall and plate references, landmark frames, streamed geometry, bounds and eviction. Neither requires a browser.
 
 Screenshots need Playwright with Chromium, and a local copy of the `three` 0.187.0 npm package. `tools/shot.mjs` looks up Playwright from the global install, and its built-in path for Three.js does not exist on other machines, so always set `THREE_DIR`:
 
@@ -85,12 +85,12 @@ Screenshots need Playwright with Chromium, and a local copy of the `three` 0.187
 THREE_DIR=/path/to/node_modules/three node tools/shot.mjs OUTDIR bridge=view=bridge castle=view=castle
 ```
 
-Address options: `?view=NAME` (bridge, castle, square, dancing, theatre, wenceslas, malastrana, embankment, river, clock, powder, hradcany, josefov, charles, ring, tunnel, garage), `?at=x,z,headingDegrees` (skip the garage), `?cam=x,y,z,tx,ty,tz,fov`, `?debug=1` (frame rate, draw calls, triangles), `?quiet` (no traffic), `?still=1` (fixed sharpness), `?live` (with a view: traffic keeps moving). `window.game` exposes the running game.
+Address options: `?view=NAME` (bridge, castle, square, dancing, theatre, wenceslas, malastrana, embankment, river, clock, powder, hradcany, josefov, charles, rudolfinum, nerudova, celetna, parizska, vitus, orloj, houses, towers, golden, synagogue, loggia, museum, ring, tunnel, garage), `?at=x,z,headingDegrees` (skip the garage), `?cam=x,y,z,tx,ty,tz,fov`, `?debug=1` (frame rate, draw calls, triangles), `?quiet` (no traffic), `?still=1` (fixed sharpness), `?live` (with a view: traffic keeps moving). `window.game` exposes the running game.
 
 Every phase, run all tests, capture and inspect iPhone-size screenshots and give the owner before/after pictures, untested items and a five-minute phone check. For visual phases, compare each important place with reference photos, record the three biggest differences, fix them and check again. Do at least two passes.
 
 ## State at handover
 
-See [Phase 2 checks](docs/phase-2.md) for measurements and the two visual reviews. On a desktop Chromium simulation of the phone, a 464-position scan reached 84 main calls, 106 calls overall, about 300,000 triangles and an estimated 89 MB of textures. Real iPhone frame rate, sound and tilt still need a phone test.
+See [Phase 2 checks](docs/phase-2.md) for the map and [Phase 3 checks](docs/phase-3.md) for the streets, buildings, source limitations and two visual reviews. A desktop Chromium scan covering 2,771 sampled road positions reached 88 main calls, 113 total calls and 343,296 triangles. Estimated texture use was about 93 MB. Actual iPhone frame rate, sound, multi-touch and tilt need a phone test.
 
-Known limits include estimated widths and untagged heights, simplified landmark shapes and rooflines, one elevation per horizontal point, a dated map and occasional overlapping traffic in jams. Phase 3 is the next visual pass after the owner tries the centre.
+Known limits include estimated widths and untagged heights, approximate rooflines and ornamental details, one elevation per horizontal point, a dated map and occasional overlapping traffic in jams. Phase 4 is Prague 6. Pause for the owner's phone test before starting it.

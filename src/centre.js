@@ -3,7 +3,7 @@
 import { ShapeUtils, Vector2 } from 'three';
 import { Builder } from './geo.js';
 import { T } from './layers.js';
-import { lamp, tree, railing, softCar, CARCOL, signPost, shelter } from './kit.js';
+import { lamp, tree, railing, softCar, CARCOL, bin, bench, shelter } from './kit.js';
 import { janHus } from './props.js';
 import { rng } from './lots.js';
 import { city, edges, terrain as y, query, noise, edgeAt } from './roads.js';
@@ -132,12 +132,93 @@ function pave(W,e) {
     if (e.name==='Pařížská') line(b.mat(T.asphalt,0xcac7c4),-w/2-2,w/2+2,-.024);
     b.mat(e.k === 'bridge' ? T.setts : stone ? T.cobble : T.asphalt,stone ? (e.name==='Václavské náměstí' ? 0xb9afa7 : 0xeee1d0) : 0xe4e2e2);
     line(b,-w/2,0,0); line(b,0,w/2,0);
+    if (e.p && !e.bridge && i>=2 && j<last-1 && e.name!=='Pařížská') {
+      const kerb=W.mid(x[i],z[i]).mat(T.setts,0xb3aea8);
+      for (const side of [-1,1]) {
+        const d=side*(w/2+.114);
+        if (query(x[i]-tz[i]*d,z[i]+tx[i]*d,{}).rsd>0)
+          line(kerb,d-.13,d+.13,.016);
+      }
+    }
     if (e.main && !e.road.oneway && w>=6 && !stone && i%4===0 && i>=4 && j<last-3) {
       line(W.mid(x[i],z[i]).mat(T.paint,0xfff6df),-.07,.07,.022);
     }
     if (e.main && !e.bridge && e.p && i%14===6 && j<last-4) {
       const off = (H-.5)*(i%28===6 ? 1 : -1), a = x[i]-tz[i]*off, c = z[i]+tx[i]*off;
       if (query(a,c,{}).rsd > .45) lamp(W.props(a,c).frame(a,y(a,c),c),1,5.2);
+    }
+  }
+}
+
+function marker(b,kind) {
+  const tram=kind==='tram';
+  b.mat(T.metal,tram?0xc22122:0x9ca1a6).box(0,-.08,0,.085,2.77,.085,'nsew');
+  for (const a of [0,Math.PI]) {
+    b.push(0,0,0,a);
+    const x=tram ? .36 : .31;
+    if (kind==='stop') {
+      for (const [radius,colour,z] of [[.421,0xffffff,.058],[.387,0xbd111c,.063]]) {
+        b.mat(T.plain,colour);
+        for (let i=0;i<8;i++) {
+          const a=Math.PI*(i+.5)/4, d=a+Math.PI/4;
+          b.tri3(0,2.44,z,radius*Math.cos(a),2.44+radius*Math.sin(a),z,
+            radius*Math.cos(d),2.44+radius*Math.sin(d),z);
+        }
+      }
+      b.mat(T.enamel,0xffffff).quad(-.29,2.31,.07,.29,2.31,.07,.29,2.57,.07,-.29,2.57,.07,.607,.507,.99,.618);
+    } else if (kind==='yield') {
+      b.mat(T.plain,0xc4151c).tri3(-.44,2.87,.05,0,2.1,.05,.44,2.87,.05);
+      b.mat(T.plain,0xfffcf5).tri3(-.29,2.79,.06,0,2.29,.06,.29,2.79,.06);
+    } else {
+      const u=tram ? .005 : .505;
+      b.mat(T.enamel,0xffffff);
+      b.quad(-x,2.12,.052,x,2.12,.052,x,2.12+2*x,.052,-x,2.12+2*x,.052,u,.005,u+.49,.495);
+    }
+    if (tram) {
+      b.mat(T.plain,0xb41821).box(0,.96,.036,.45,1.08,.04,'s');
+      b.mat(T.plain,0xfff7df).wall(-.195,.06,.195,.06,1,1.94);
+      for (let i=0;i<8;i++) b.mat(T.plain,0x535363).wall(-.17,.063,.17,.063,1.84-i*.11,1.86-i*.11);
+    }
+    b.pop();
+  }
+}
+
+function furniture(W) {
+  const q={}, o={}, crossings=new Map();
+  for (const [kind,x,z] of city.streetscape.fixtures) {
+    query(x,z,q);
+    const e=edges[q.edge];
+    if (kind==='cross' || kind==='yield' || kind==='stop') {
+      if (!e || Math.abs(q.d)>1.8 || e.bridge || e.k!=='asphalt') continue;
+      const s=(q.i+q.t)*e.step;
+      edgeAt(e,s,o);
+      const h=Math.atan2(o.tx,-o.tz);
+      if (kind==='cross') {
+        // A crossing can have a node on each rail and each carriageway.
+        if (!crossings.has(e)) crossings.set(e,[]);
+        const marks=crossings.get(e);
+        if (marks.some(at=>Math.abs(s-at)<5)) continue;
+        marks.push(s);
+        const b=W.mid(x,z).mat(T.paint,0xeee9d9);
+        for (let k=-Math.floor((e.w-1)/2);k<=(e.w-1)/2;k++) {
+          const ax=o.tx*1.55, az=o.tz*1.55;
+          strip(b,o.x-ax,o.z-az,o.tx,o.tz,o.x+ax,o.z+az,o.tx,o.tz,k-.24,k+.24,.028);
+        }
+      }
+      const d=e.w/2+.63, a=o.x-o.tz*d, c=o.z+o.tx*d;
+      if (query(a,c,q).rsd>.3)
+        marker(W.props(a,c).frame(a,y(a,c),c,h),kind);
+      continue;
+    }
+    if (q.rsd<.22 && !q.plaza) continue;
+    const h=e ? Math.atan2(e.tx[q.i],-e.tz[q.i]) : 0;
+    const b=W.props(x,z).frame(x,y(x,z)-.1,z,h);
+    if (kind==='lamp') lamp(b);
+    if (kind==='seat') bench(b);
+    if (kind==='bin') bin(b);
+    if (kind==='post') {
+      b.mat(T.metal,0x433f3b).lathe(0,0,[[.14,0],[.09,.24],[.085,.84],[.12,.89],[.02,1]],6);
+      b.mat(T.paint,0xffede0).lathe(0,0,[[.09,.71],[.09,.78]],6);
     }
   }
 }
@@ -159,7 +240,11 @@ function stops(W) {
       return W.props(px,pz).frame(px,y(px,pz),pz,h);
     };
     if (e.p>=2 && s>4 && s<e.len-4) shelter(point(0,e.w/2+1.15));
-    signPost(point(3.5,e.w/2+.5),.752,.752,.998,.998,.7,.7,2.3);
+    const post=point(3.5,e.w/2+.5);
+    post.push(0,0,0,Math.PI/2);
+    marker(post,'tram');
+    post.pop();
+    bin(point(-3.1,e.w/2+1));
   }
 }
 
@@ -204,6 +289,7 @@ function trees(W) {
     tree(W.leaf(x,z),null,x,y(x,z),z,r*2.7,r,random,quality);
   };
   for (const [x,z] of city.trees) plant(x,z,1);
+  for (const [x,z] of city.streetscape.rows) plant(x,z,0);
   // Fill mapped green areas sparingly where individual trees were not tagged.
   const {cover,step,x:X,z:Z} = city.land, w = 2*X/step;
   for (let k=0; k<cover.length; k++) if (cover[k]==='1' && random()<.31) {
@@ -248,6 +334,6 @@ export function* buildCentre(W) {
     }
     if (e.id%200===0) yield [.26+.12*e.id/edges.length, 'Paving the streets'];
   }
-  tracks(W); stops(W); yield [.39,'Laying tram tracks'];
+  tracks(W); stops(W); furniture(W); yield [.39,'Laying tram tracks'];
   trees(W); yield [.42,'Planting the parks'];
 }

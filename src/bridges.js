@@ -27,12 +27,41 @@ function arches(W, e, { n, pier, spring, crown, lay, tint, wall = 1.0, thick = 0
 function statue(b, k) {
   const R = rng(k * 97 + 5), D = 0x6a6056, one = (x, z, h, r) => { b.mat(T.dark, D, 0.75, 1); const y = 2.05, t = (R() - 0.5) * 0.2; tube(b, [[x, y, z, 0.42 * r], [x, y + h * 0.3, z, 0.36 * r], [x + t, y + h * 0.62, z, 0.33 * r], [x + t, y + h * 0.78, z, 0.27 * r], [x + t, y + h * 0.83, z, 0.1], [x + t, y + h * 0.9, z, 0.16], [x + t, y + h, z, 0.05]], 6); const s = R() < 0.5 ? -1 : 1; b.beam(x + t, y + h * 0.74, z, x + t - 0.35, y + h * (0.6 + R() * 0.4), z + s * 0.5, 0.17); b.beam(x + t, y + h * 0.74, z, x + t - 0.3, y + h * 0.5, z - s * 0.32, 0.17); if (R() < 0.45) b.beam(x - 0.35, y, z + s * 0.52, x - 0.35, y + h * 1.12, z + s * 0.52, 0.07); if (R() < 0.35) { b.mat(T.gold, 0xffffff); b.push(x + t, y + h * 0.96, z, PI / 2); for (let i = 0; i < 8; i++) { const p = i * PI / 4; b.beam(Math.cos(p) * 0.3, Math.sin(p) * 0.3, 0, Math.cos(p + PI / 4) * 0.3, Math.sin(p + PI / 4) * 0.3, 0, 0.05); } b.pop(); } };
   b.mat(T.sand, 0xd8c4a4, 0.8, 1); b.box(0.35, -1.0, 0, 1.5, 2.0, 2.3, 'nsew'); b.box(0.35, 0.95, 0, 1.7, 0.2, 2.5, 'nsewtb'); b.box(0.35, 1.15, 0, 1.15, 0.8, 1.7, 'nsew'); b.box(0.35, 1.9, 0, 1.4, 0.16, 1.95, 'nsewt');
+  if (city) {
+    // Layered sandstone bases and inset bronze relief panels facing the deck.
+    b.mat(T.dark,0xb7a088).box(.34,1.04,0,1.81,.15,2.61,'nsewtb');
+    b.mat(T.dark,0x514f47).box(-.254,1.24,0,.09,.57,1.22,'wnse');
+    b.mat(T.gold,0xc79954);
+    for (const z of [-.54,.54]) b.box(-.306,1.28,z,.03,.48,.035,'w');
+    for (const y of [1.28,1.71]) b.box(-.306,y,0,.03,.035,1.1,'w');
+    for (let i=0;i<5;i++) b.box(-.321,1.39,-.35+i*.17,.025,.11+(i+k)%3*.06,.07,'w');
+  }
+  if (city && (k===5 || k===16)) {
+    // Leaf-gold star halo and a slender staff against the sky.
+    b.mat(T.gold,0xffdc77);
+    b.beam(-.09,2.3,.65,-.09,5.63,.65,.056);
+    b.push(-.03,5.04,0,Math.PI/2);
+    for (let i=0;i<5;i++) {
+      const a=i*Math.PI/4;
+      b.spire(.48*Math.cos(a),.48*Math.sin(a)-.08,0,.126,.21,5);
+    }
+    b.pop();
+  }
   const type = k % 5; if (k === 7) { b.mat(T.dark, D); b.beam(0.35, 2, 0, 0.35, 6.4, 0, 0.26); b.beam(0.35, 5.2, -1.2, 0.35, 5.2, 1.2, 0.24); b.mat(T.gold, 0xffffff); tube(b, [[0.2, 3.3, 0, 0.14], [0.2, 4.2, 0, 0.2], [0.2, 5, 0, 0.2], [0.2, 5.5, 0, 0.14]], 6); b.beam(0.2, 5, 0, 0.2, 5.25, 0.95, 0.12); b.beam(0.2, 5, 0, 0.2, 5.25, -0.95, 0.12); one(0.35, 1.0, 1.9, 0.8); one(0.35, -1.0, 1.9, 0.8); }
   else if (type === 0 || type === 3) { one(0.35, 0, 3.0, 1.1); one(0.3, 0.72, 1.9, 0.85); one(0.3, -0.72, 1.8, 0.85); } else if (type === 1) { one(0.35, 0.42, 2.7, 1); one(0.35, -0.48, 2.3, 0.95); } else if (type === 2) one(0.35, 0, 3.1, 1.15); else { b.mat(T.dark, D); b.box(0.35, 2, 0, 0.9, 0.7, 1.5); b.push(0, 0.65, 0); one(0.35, 0, 2.9, 1.05); b.pop(); one(0.25, 0.75, 1.5, 0.7); }
 }
 function charles(W, e) {
-  arches(W, e, { n: 16, pier: 3.4, spring: 0.6, crown: 1.5, lay: T.dark, tint: 0xe8d6b8, wall: 1.05, thick: 0.5, cut: 3.4 });
-  const L = e.len / 16; let k = 0; for (let i = 1; i <= 15; i++) for (const sg of [-1, 1]) { const s = i * L; edgeAt(e, s, o); if (i >= 2 && i <= 14 || true) { const b = W.shell(o.x, o.z); frameAt(b, e, s, sg * (e.H + 0.12), 1.0, sg < 0); if (s > 21 && s < e.len - 24) statue(b, k); k++; } }
+  arches(W, e, { n: 16, pier: city ? 5.2 : 3.4, spring: 0.6, crown: 1.5, lay: T.dark, tint: city ? 0xcbb99d : 0xe8d6b8, wall: 1.05, thick: 0.5, cut: 3.4 });
+  const L=e.len/16;
+  let k=0;
+  for (let i=1;i<=15;i++) for (const sg of [-1,1]) {
+    const s=i*L;
+    edgeAt(e,s,o);
+    const b=W.shell(o.x,o.z);
+    frameAt(b,e,s,sg*(e.H+.12),1,sg<0);
+    if (s>21 && s<e.len-24) statue(b,k);
+    k++;
+  }
   for (let i = 1; i < 16; i += 1) for (const sg of [-1, 1]) { const s = (i + 0.5) * L; if (s < 22 || s > e.len - 26 || (i + (sg > 0 ? 1 : 0)) % 2) continue; edgeAt(e, s, o); const b = W.shell(o.x, o.z); frameAt(b, e, s, sg * (e.H + 0.25), 1.05, sg < 0); lamp(b, 1, 2.9); }
   // Old Town Bridge Tower on the first pier, two towers and a gate on the Malá Strana side
   { const s = e.len - (city ? 26 : 21); edgeAt(e, s, o); const b = W.shell(o.x, o.z); frameAt(b, e, s, 0, 0); bridgeTower(b, { w: 16, d: 9.5, gate: 11.5, h: 31, roof: 15, ridge: 6, aw: 10.1, tint: 0xd6bc98 }); }

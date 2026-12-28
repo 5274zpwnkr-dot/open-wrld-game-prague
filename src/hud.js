@@ -1,18 +1,44 @@
 // Slim instruments: rev bar, speed, round minimap and the Czech place names.
 import * as R from './roads.js';
 import { SITES } from './landmarks.js';
-const $ = id => document.getElementById(id), SC = 0.6, HALF = R.WORLD_HALF, SIZE = Math.round(HALF * 2 * SC);
+const $ = id => document.getElementById(id), SC = Math.min(.6,1024 / R.WORLD_HALF), HALF = R.WORLD_HALF, SIZE = Math.round(HALF * 2 * SC);
 // kinds of sign: 0 spires, 1 castle, 2 dome or hall, 3 lookout tower
-const KIND = { castle: 1, nicholas: 2, petrin: 3, theatre: 2, dancing: 2, tyn: 0, museum: 2, tower: 3, vysehrad: 0, powder: 0 }, MARKS = Object.entries(KIND).map(([k, v]) => [SITES[k][0], SITES[k][1], v]);
+const KIND = { castle: 1, nicholas: 2, petrin: 3, theatre: 2, dancing: 2, tyn: 0, museum: 2, tower: 3, vysehrad: 0, powder: 0, rudolfinum: 2 }, MARKS = Object.entries(KIND).filter(([k]) => SITES[k]).map(([k, v]) => [SITES[k][0], SITES[k][1], v]);
 let base = null;
 function drawBase() {
   const c = document.createElement('canvas'); c.width = c.height = SIZE; const g = c.getContext('2d'); g.scale(SC, SC); g.translate(HALF, HALF);
   g.fillStyle = '#4a3b41'; g.fillRect(-HALF, -HALF, HALF * 2, HALF * 2);
-  // river, sampled from the same outline the world uses
+  if (R.city) {
+    for (const [layer,color] of [[R.city.parks,'#596957'],[R.city.water,'#6fa3bd']]) {
+      g.fillStyle = color;
+      for (const polygon of layer) {
+        g.beginPath();
+        for (const ring of polygon) {
+          ring.forEach(([x,z],i) => i ? g.lineTo(x,z) : g.moveTo(x,z));
+          g.closePath();
+        }
+        g.fill('evenodd');
+      }
+    }
+  } else {
   g.fillStyle = '#6fa3bd'; const s = 8; for (let z = -HALF; z < HALF; z += s) { let a = null; for (let x = -HALF; x <= HALF; x += s) { const w = R.riverSd(x + s / 2, z + s / 2) < 0 && x < HALF; if (w && a === null) a = x; if (!w && a !== null) { g.fillRect(a, z, x - a, s + 0.8); a = null; } } }
+  }
   const path = e => { g.beginPath(); for (let i = 0; i < e.n; i++) i ? g.lineTo(e.x[i], e.z[i]) : g.moveTo(e.x[i], e.z[i]); g.stroke(); }; g.lineCap = g.lineJoin = 'round';
-  for (const p of R.PLAZAS) { g.fillStyle = '#e9d9bd'; g.beginPath(); p.poly.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.fill(); }
+  for (const p of R.PLAZAS) {
+    g.fillStyle = '#e9d9bd'; g.beginPath();
+    for (const ring of [p.poly,...(p.holes || [])]) {
+      ring.forEach(([x,z],i) => i ? g.lineTo(x,z) : g.moveTo(x,z));
+      g.closePath();
+    }
+    g.fill('evenodd');
+  }
   for (const e of R.edges) { g.strokeStyle = '#2b2026'; g.lineWidth = (e.ring ? 26 : Math.max(9, e.w)) + 9; path(e); } for (const pass of [0, 1]) for (const e of R.edges) if ((e.main || e.ring) === !!pass) { g.strokeStyle = e.ring ? '#ffb469' : e.main ? '#fff1da' : '#d9c7ad'; g.lineWidth = e.ring ? 24 : Math.max(9, e.w); path(e); }
+  if (R.city) {
+    g.fillStyle = '#9b4134';
+    for (const [x,z] of R.city.stops) {
+      g.beginPath(); g.arc(x,z,3.8,0,Math.PI*2); g.fill();
+    }
+  }
   return c;
 }
 function mark(g, x, y, k) {
@@ -37,8 +63,10 @@ export class Hud {
     g.lineWidth = 2; g.strokeStyle = 'rgba(255,238,214,.7)'; g.beginPath(); g.arc(c, c, 54, 0, 7); g.stroke(); g.fillStyle = '#ffffff'; g.strokeStyle = '#2b2026'; g.lineWidth = 2; g.beginPath(); g.moveTo(c, cy - 9); g.lineTo(c + 6.5, cy + 7); g.lineTo(c, cy + 3.5); g.lineTo(c - 6.5, cy + 7); g.closePath(); g.stroke(); g.fill();
   }
   places(dt, car) {
-    if (this.showT > 0 && (this.showT -= dt) <= 0) this.els.place.classList.remove('on'); if ((this.tick % 12) !== 0) return; const q = R.query(car.x, car.z, this.q), e = q.edge >= 0 && q.sd < 5 ? R.edges[q.edge] : null, n = R.areaName(car.x, car.z, e); if (n !== this.cand) { this.cand = n; this.candT = 0; return; } this.candT += dt * 12;
-    if (this.candT > 0.45 && n !== this.area) { this.area = n; this.els.pn.textContent = n; const st = e && !e.ring && !e.bridge && e.name !== n ? e.name : ''; this.els.ps.textContent = st; this.els.place.classList.add('on'); this.showT = 3; }
+    if (this.showT > 0 && (this.showT -= dt) <= 0) this.els.place.classList.remove('on'); if ((this.tick % 12) !== 0) return; const q = R.query(car.x, car.z, this.q), e = q.edge >= 0 && q.sd < 5 ? R.edges[q.edge] : null, n = R.areaName(car.x, car.z, e); const street = e && !e.ring && !e.bridge && e.name !== n ? e.name : '';
+    const key = R.city && street ? n + '/' + street : n;
+    if (key !== this.cand) { this.cand = key; this.candT = 0; return; } this.candT += dt * 12;
+    if (this.candT > 0.45 && key !== this.area) { this.area = key; this.els.pn.textContent = n; this.els.ps.textContent = street; this.els.place.classList.add('on'); this.showT = 3; }
   }
   again() { this.area = null; this.cand = ''; this.zoom = 1; }
 }

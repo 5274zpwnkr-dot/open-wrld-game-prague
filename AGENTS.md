@@ -17,17 +17,19 @@ Live: https://5274zpwnkr-dot.github.io/open-wrld-game-prague/ (GitHub Pages, fol
 2. It runs smoothly on an iPhone 15 (goal: 60 fps).
 3. The three cars feel good and clearly different.
 
-Left out of version 1 on purpose: races, timers, AI opponents, police, moving trams, pedestrians, weather, day/night, visible crash damage, multiplayer. Add these only when the owner asks.
+Work on one phase per task. Open a separate PR into main, keep the game playable and stop for the owner to test on an iPhone. The requested order is driving, real centre map, buildings and streets, Prague 6, trams, weather and settings, then cars and traffic. Trams and weather are approved for their respective phases.
+
+Still out of scope unless requested: races, timers, AI opponents, police, pedestrians, day/night, visible crash damage, multiplayer.
 
 ## Hard rules
 
 - Plain ES modules, no build step, no framework. The files in the repository are the website.
 - Three.js is pinned to 0.187.0 through the import map in `index.html`. The version is also in the `modulepreload` link there and in `tools/shot.mjs`.
-- No external assets: models, textures and sounds are all made in code.
+- Make all models, textures and sounds in code. For map work, use compressed OpenStreetMap data in the repository and appropriately licensed elevation data. Credit “© OpenStreetMap contributors” in settings and credit the elevation source. Never call map services in play. Use openly licensed reference photos, never Google Maps or Street View. If access fails, report what needs enabling. Never pass an invented layout off as real.
 - Relative paths with exact upper/lower case. Keep `.nojekyll`.
 - `physics.js`, `traffic.js` and `roads.js` must not use Three.js or the page, because the tests run them in Node.
 - Avoid creating objects every frame. Free graphics memory when switching cars.
-- Limits in the heaviest view: 100 draw calls for the main picture, 150 including shadows and reflections, about 350,000 triangles, about 100 MB of textures, no texture side over 2048 px. If over, cut reflections, distant props, shadow size and traffic first; landmarks last.
+- Limits in the heaviest view: 100 draw calls for the main picture, 150 including shadows and reflections, about 350,000 triangles, about 100 MB of textures, no texture side over 2048 px. If over, simplify distant details first and reduce reflections, shadow size or traffic as needed. Preserve the landmarks.
 - Phone screen: nothing under the notch, buttons at least 56 px, no overlaps at 852x393, 852x340 and 667x375, three touches at once.
 
 ## Conventions
@@ -44,6 +46,8 @@ Left out of version 1 on purpose: races, timers, AI opponents, police, moving tr
 |---|---|
 | Start, main loop, automatic quality | `main.js` |
 | Streets, river, terrain (the single source for map, physics and traffic) | `roads.js` |
+| Compressed map and terrain queries | `mapdata.js`, `terrain.js`, `../data/` |
+| Real-scale ground, streets and building streaming | `centre.js`, `stream.js` |
 | City building | `world.js`, `blocks.js`, `lots.js`, `buildings.js`, `landmarks.js`, `bridges.js`, `roadmesh.js`, `props.js`, `kit.js` |
 | Geometry, surfaces, light | `geo.js`, `layers.js`, `paint.js`, `textures.js`, `shaders.js` |
 | Player cars | `physics.js` (handling, `SPECS`), `cars.js` (shape), `carpaint.js` (painted details) |
@@ -51,6 +55,12 @@ Left out of version 1 on purpose: races, timers, AI opponents, police, moving tr
 | Controls, screen, sound | `controls.js`, `ui.js`, `hud.js`, `garage.js`, `audio.js`, `views.js` |
 
 Two automatic helpers in `main.js`: `adapt()` lowers or raises sharpness from the frame rate, and `budget()` shortens the detail distance (`world.farScale`) when a view is too heavy.
+
+## Centre map
+
+The default game uses a 4,224 × 3,168 m crop of July 2019 OpenStreetMap and a NASA SRTM tile. Read [the source and licence notes](data/README.md) before changing map data. The conversion tools are `tools/import_map.py`, `tools/streets.py` and `tools/terrain.py`. Use `tools/compare_map.py` to draw the runtime roads beside the original OSM ways. Do not fetch a map or terrain service from the game.
+
+Keep collision geometry and the skyline resident. Fetch precise blocks from local `data/blocks/` only. Keep the coarse mesh until a complete detailed mesh is ready. Landmarks have their own permanent batches. Settings is in the garage. `?circuit=1` selects the original fictional fast ring, separate from the centre. Set `PRAGUE_CIRCUIT=1` for Node circuit tests. The ring test selects it automatically.
 
 ## Run and check
 
@@ -61,10 +71,13 @@ sh tools/check.sh                 # syntax; prints nothing when all is well
 node tools/test-physics.mjs       # 0-100 and top speed of each car
 node tools/test-network.mjs       # a robot drives every road, then 200 crashes
 node tools/test-ring.mjs          # flat-out laps of the ring road
-node tools/test-traffic.mjs 10    # 10 simulated minutes per situation: jams, ramming
+node tools/test-traffic.mjs 10    # ten minutes per scenario, including the circuit
+node tools/test-map.mjs           # compressed files, connectivity, grades and starts
 ```
 
 `test-network` prints a report instead of pass/fail: `stuck` must be empty and `outside`, `nan`, `jitter` and `jump` must be 0.
+
+Also run `THREE_DIR=/path/to/node_modules/three node tools/test-city.mjs` with Node 22.15+ and Three.js 0.187.0 to drive the city with all static obstacles enabled. It requires no browser.
 
 Screenshots need Playwright with Chromium, and a local copy of the `three` 0.187.0 npm package. `tools/shot.mjs` looks up Playwright from the global install, and its built-in path for Three.js does not exist on other machines, so always set `THREE_DIR`:
 
@@ -72,19 +85,12 @@ Screenshots need Playwright with Chromium, and a local copy of the `three` 0.187
 THREE_DIR=/path/to/node_modules/three node tools/shot.mjs OUTDIR bridge=view=bridge castle=view=castle
 ```
 
-Address options: `?view=NAME` (bridge, castle, square, dancing, theatre, wenceslas, malastrana, embankment, river, ring, tunnel, garage), `?at=x,z,headingDegrees` (skip the garage), `?cam=x,y,z,tx,ty,tz,fov`, `?debug=1` (frame rate, draw calls, triangles), `?quiet` (no traffic), `?still=1` (fixed sharpness), `?live` (with a view: traffic keeps moving). `window.game` exposes the running game.
+Address options: `?view=NAME` (bridge, castle, square, dancing, theatre, wenceslas, malastrana, embankment, river, clock, powder, hradcany, josefov, charles, ring, tunnel, garage), `?at=x,z,headingDegrees` (skip the garage), `?cam=x,y,z,tx,ty,tz,fov`, `?debug=1` (frame rate, draw calls, triangles), `?quiet` (no traffic), `?still=1` (fixed sharpness), `?live` (with a view: traffic keeps moving). `window.game` exposes the running game.
 
-After a visual change, look at the affected views at 852x393. After a change to roads, props or physics, run all the tests.
+Every phase, run all tests, capture and inspect iPhone-size screenshots and give the owner before/after pictures, untested items and a five-minute phone check. For visual phases, compare each important place with reference photos, record the three biggest differences, fix them and check again. Do at least two passes.
 
 ## State at handover
 
-Measured at 464 spots along the roads: at most 344,000 triangles and 110 draw calls in total; about 88 MB of graphics memory for textures. These counts came from a desktop browser. Frame rate, tilt steering and sound have not been measured on a real iPhone.
+See [Phase 2 checks](docs/phase-2.md) for measurements and the two visual reviews. On a desktop Chromium simulation of the phone, a 464-position scan reached 84 main calls, 106 calls overall, about 300,000 triangles and an estimated 89 MB of textures. Real iPhone frame rate, sound and tilt still need a phone test.
 
-Known weak spots:
-
-- Parked cars are simple up close.
-- The castle looks small from the river.
-- After about 9 seconds in a jam, a traffic car may pass through another one.
-- The big squares feel empty.
-
-The owner likes the game but says it still needs a lot of work. Ask which things to improve first.
+Known limits include estimated widths and untagged heights, simplified landmark shapes and rooflines, one elevation per horizontal point, a dated map and occasional overlapping traffic in jams. Phase 3 is the next visual pass after the owner tries the centre.

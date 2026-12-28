@@ -5,7 +5,11 @@
 //
 // Units are metres. x = east, z = south (north is -z), y = up. The river is at y = 0.
 
-export const WORLD_HALF = 1320;
+import { city, ground, riverDistance } from './mapdata.js';
+export { city };
+export const WORLD_HALF = city ? 2112 : 1320;
+
+// The original compact world is kept separate for the fast circuit.
 
 // ---------------------------------------------------------------- river
 // Centreline from south to north, then bending east. [x, z, half width]
@@ -72,8 +76,8 @@ const RING_EXTRA_Y = [[0, -1130, 9], [1130, -505, 10.5], [-1130, 0, 23], [-70, 1
 
 export const nodes = [];
 export const nodeByName = {};
-for (const [id, p] of Object.entries(N)) { nodeByName[id] = nodes.length; nodes.push({ id, x: p[0], z: p[1], y: p[2], ends: [] }); }
-for (const [id, p] of Object.entries(RN)) {
+if (!city) for (const [id, p] of Object.entries(N)) { nodeByName[id] = nodes.length; nodes.push({ id, x: p[0], z: p[1], y: p[2], ends: [] }); }
+if (!city) for (const [id, p] of Object.entries(RN)) {
   const t = ringParam(p[0], p[1]), o = ringPoint(t);
   nodeByName[id] = nodes.length; nodes.push({ id, x: o.x, z: o.z, y: p[2], t, ring: true, ends: [] });
 }
@@ -84,7 +88,7 @@ for (const [id, p] of Object.entries(RN)) {
 //   b city houses   s simpler suburb houses   q quay wall + railing   t trees and hedge
 //   w stone wall    g guard rail              B bridge parapet        c open forecourt (bollards)
 // tr: tram tracks, tree: street trees, lamps: spacing of lamps
-export const ROADS = [
+export const ROADS = city ? [] : [
   { n: 'Smetanovo nábřeží', w: 14, p: 4, k: 'asphalt', L: 'qqqqqqqq', R: 'bbbbbbbb', tr: 1, main: 1,
     path: ['E0', [2, 780], 'E1', [-34, 540], [-66, 420], 'E2', [-92, 190], [-90, 70], 'E3', [-58, -118], 'E4', [8, -246], 'E45', [160, -334], 'E5', [380, -349], 'E6', [650, -352], 'E7'] },
   { n: 'Karlova', w: 7, p: 1.6, k: 'cobble', L: 'b', R: 'b', path: ['E3', [-30, -42], 'K1', [108, -58], [150, -78], 'OW'] },
@@ -147,7 +151,7 @@ function rect(x, z, hx, hz, rot) {
   const c = Math.cos(rot), s = Math.sin(rot);
   return [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].map(([a, b]) => [x + a * c - b * s, z + a * s + b * c]);
 }
-export const PLAZAS = [
+export const PLAZAS = city ? city.plazas.map(([poly,...holes]) => ({ poly, holes, k: 'cobble' })) : [
   { n: 'Staroměstské náměstí', poly: rect(234, -96, 58, 43, -0.12), y: 7, k: 'cobble', side: 'b' },
   { n: 'Hradčanské náměstí', poly: rect(-800, -192, 40, 28, 0.05), y: 64, k: 'cobble', side: 'w' },
 ];
@@ -231,7 +235,7 @@ for (const r of ROADS) {
   }
 }
 // ring road
-{
+if (!city) {
   const r = { n: 'Městský okruh', w: 26, p: 1.6, k: 'ring', L: 'g', R: 'g', ring: 1, main: 1 };
   const ys = nodes.filter(n => n.ring).map(n => [n.t, n.y]);
   for (const [x, z, y] of RING_EXTRA_Y) ys.push([ringParam(x, z), y]);
@@ -246,6 +250,65 @@ for (const r of ROADS) {
   });
 }
 
+// Real streets. Keep each shared OSM reference as one junction, independent
+// of geometric crossings. See tools/streets.py for width and access flags.
+if (city) {
+  function node(id, point) {
+    if (nodeByName[id] === undefined) {
+      const [x, z] = point;
+      nodeByName[id] = nodes.length;
+      nodes.push({ id, x, z, y: ground(x, z), ends: [] });
+    }
+    return nodeByName[id];
+  }
+  const spans = { 'Karlův most': 'charles', 'Mánesův most': 'manes', 'most Legií': 'legii', 'Jiráskův most': 'jirasek' };
+  for (const [osm, n, highway, w, p, flags, from, to, points] of city.roads) {
+    const a = node(from, points[0]), b = node(to, points[points.length - 1]);
+    const bridge = flags & 4 || n === 'Karlův most' ? spans[n] || n || 'bridge' : null;
+    const k = bridge === 'charles' ? 'bridge' : flags & 2 ? 'cobble' : 'asphalt';
+    const road = { osm, n, highway, w, p, k, bridge, main: !!(flags & 16), flush: p === 0,
+      oneway: !!(flags & 1), pedestrian: !!(flags & 8), passage: !!(flags & 32),
+      mappedWidth: !!(flags & 64), restricted: !!(flags & 128) };
+    ROADS.push(road);
+    const side = bridge ? 'B' : 'b';
+    const e = addEdge(road, a, b, points, 3, side, side);
+    for (let i = 0; i < e.n; i++) e.y[i] = ground(e.x[i], e.z[i]);
+  }
+}
+
+/** Rightward distance from the centreline. A narrow, single lane is shared. */
+export function laneOffset(e) {
+  if (e.ring) return 6.7;
+  if (!city) return e.road.wide ? 6.4 : e.w / 4;
+  if (e.road.pedestrian || e.w < 4.8) return 0;
+  return e.road.oneway ? Math.max(0, e.w / 2 - 1.65) : Math.min(3.2, e.w / 4);
+}
+
+/** Select a reset lane, preferring the current direction at a junction. */
+export function closest(x, z, h, out) {
+  const fx = Math.sin(h), fz = -Math.cos(h);
+  let best = Infinity;
+  for (const e of edges) {
+    const pad = Math.min(e.len / 2, 6);
+    for (let i = 0; i < e.n - 1; i++) {
+      const dx = x - e.x[i], dz = z - e.z[i], vx = e.x[i + 1] - e.x[i], vz = e.z[i + 1] - e.z[i];
+      const t = Math.max(0, Math.min(1, (dx * vx + dz * vz) / (vx * vx + vz * vz || 1)));
+      const d2 = (dx - vx * t) ** 2 + (dz - vz * t) ** 2;
+      if (d2 >= best) continue;
+      const dot = e.tx[i] * fx + e.tz[i] * fz, dir = dot < 0 && !e.road.oneway ? -1 : 1;
+      const score = d2 + 20 * (1 - dot * dir) + (e.len < 8 ? 25 : 0);
+      if (score >= best) continue;
+      best = score;
+      const s = Math.min(e.len - pad, Math.max(pad, (i + t) * e.step));
+      edgeAt(e, s, out);
+      const off = laneOffset(e) * dir;
+      out.x -= out.tz * off; out.z += out.tx * off;
+      out.edge = e.id; out.dir = dir; out.s = s; out.h = Math.atan2(out.tx * dir, -out.tz * dir);
+    }
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- fast nearest-road queries
 export const segs = { n: 0 };
 {
@@ -253,7 +316,16 @@ export const segs = { n: 0 };
   segs.n = n; segs.e = new Uint16Array(n); segs.i = new Uint16Array(n);
   let k = 0; for (const e of edges) for (let i = 0; i < e.n - 1; i++) { segs.e[k] = e.id; segs.i[k++] = i; }
 }
+const plazaBins = new Map(), emptyPlazas = [];
 for (const p of PLAZAS) {
+  const xs = p.poly.map(v => v[0]), zs = p.poly.map(v => v[1]);
+  for (let i = Math.floor((Math.min(...xs) - 8) / 40); i <= Math.floor((Math.max(...xs) + 8) / 40); i++) {
+    for (let j = Math.floor((Math.min(...zs) - 8) / 40); j <= Math.floor((Math.max(...zs) + 8) / 40); j++) {
+      const key = i * 256 + j;
+      if (!plazaBins.has(key)) plazaBins.set(key, []);
+      plazaBins.get(key).push(p);
+    }
+  }
   const c = p.poly.reduce((a, q) => [a[0] + q[0] / p.poly.length, a[1] + q[1] / p.poly.length], [0, 0]);
   p.x = c[0]; p.z = c[1]; p.r = Math.max(...p.poly.map(q => Math.hypot(q[0] - c[0], q[1] - c[1])));
 }
@@ -265,11 +337,14 @@ function makeIndex(cell, margin) {
     for (let a = Math.max(0, Math.floor((x0 - o) / cell)); a <= Math.min(n - 1, Math.floor((x1 - o) / cell)); a++)
       for (let b = Math.max(0, Math.floor((z0 - o) / cell)); b <= Math.min(n - 1, Math.floor((z1 - o) / cell)); b++) lists[b * n + a].push(k);
   }
-  return { cell, n, o, lists: lists.map(l => Uint16Array.from(l)) };
+  // A full OSM extract may have more than 65,535 sampled segments.
+  const IDs = segs.n > 65535 ? Uint32Array : Uint16Array;
+  const empty = new IDs(0);
+  return { cell, n, o, lists: lists.map(l => l.length ? IDs.from(l) : empty) };
 }
-const fine = makeIndex(24, 16), coarse = makeIndex(48, 40);
+const fine = city ? makeIndex(20, 7) : makeIndex(24, 16), coarse = city ? null : makeIndex(48, 40);
 
-const nE = edges.length, bd = new Float64Array(nE), bt = new Float64Array(nE), bk = new Int32Array(nE), stamp = new Int32Array(nE), act = new Int32Array(64);
+const nE = edges.length, bd = new Float64Array(nE), bt = new Float64Array(nE), bk = new Int32Array(nE), stamp = new Int32Array(nE), act = new Int32Array(nE);
 let stampId = 0;
 function gather(index, x, z) {
   const a = Math.floor((x - index.o) / index.cell), b = Math.floor((z - index.o) / index.cell);
@@ -279,26 +354,40 @@ function gather(index, x, z) {
   for (let q = 0; q < l.length; q++) {
     const k = l[q], ei = segs.e[k], e = edges[ei], i = segs.i[k];
     const ax = e.x[i], az = e.z[i], ux = e.x[i + 1] - ax, uz = e.z[i + 1] - az;
-    let t = ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz); t = t < 0 ? 0 : t > 1 ? 1 : t;
+    let t = ((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz || 1); t = t < 0 ? 0 : t > 1 ? 1 : t;
     const px = x - ax - ux * t, pz = z - az - uz * t, d = px * px + pz * pz;
-    if (stamp[ei] !== stampId) { if (m >= 64) continue; stamp[ei] = stampId; act[m++] = ei; bd[ei] = d; bt[ei] = t; bk[ei] = i; } else if (d < bd[ei]) { bd[ei] = d; bt[ei] = t; bk[ei] = i; }
+    if (stamp[ei] !== stampId) { stamp[ei] = stampId; act[m++] = ei; bd[ei] = d; bt[ei] = t; bk[ei] = i; } else if (d < bd[ei]) { bd[ei] = d; bt[ei] = t; bk[ei] = i; }
   }
   return m;
 }
-function plazaSd(p, x, z, o) {
-  // signed distance to a convex polygon (clockwise from above), exact outside
-  let mx = -1e9, nx = 0, nz = 0, out = 1e9, ox = 0, oz = 0;
-  const q = p.poly;
-  for (let i = 0; i < q.length; i++) {
-    const a = q[i], b = q[(i + 1) % q.length]; let ux = b[0] - a[0], uz = b[1] - a[1]; const l = Math.hypot(ux, uz); ux /= l; uz /= l;
-    const d = (x - a[0]) * uz - (z - a[1]) * ux;
-    if (d > mx) { mx = d; nx = uz; nz = -ux; }
-    let t = (x - a[0]) * ux + (z - a[1]) * uz; t = t < 0 ? 0 : t > l ? l : t;
-    const px = x - a[0] - ux * t, pz = z - a[1] - uz * t, dd = Math.hypot(px, pz);
-    if (dd < out) { out = dd; ox = px; oz = pz; }
+// Even/odd crossing works for concave and either winding of OSM polygons.
+// Optionally return the nearest boundary and its outward normal.
+function inside(poly, x, z, out) {
+  let hit = false, best = Infinity, nx = 0, nz = 0;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[j], b = poly[i], dx = b[0] - a[0], dz = b[1] - a[1];
+    if ((a[1] > z) !== (b[1] > z) && x < a[0] + (z - a[1]) * dx / dz) hit = !hit;
+    if (!out) continue;
+    const s = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+    const px = x - a[0] - dx * s, pz = z - a[1] - dz * s, d = px * px + pz * pz;
+    if (d < best) { best = d; nx = px; nz = pz; }
   }
-  if (mx > 0) { if (out > 1e-6) { nx = ox / out; nz = oz / out; } mx = out; }
-  o.sd = mx; o.nx = nx; o.nz = nz;
+  if (out) {
+    out.sd = Math.sqrt(best) * (hit ? -1 : 1);
+    out.nx = nx / (out.sd || 1); out.nz = nz / (out.sd || 1);
+  }
+  return hit;
+}
+const inner = {};
+function plazaSd(p, x, z, o) {
+  inside(p.poly, x, z, o);
+  if (!p.holes) return;
+  for (const ring of p.holes) {
+    inside(ring,x,z,inner);
+    if (-inner.sd > o.sd) {
+      o.sd = -inner.sd; o.nx = -inner.nx; o.nz = -inner.nz;
+    }
+  }
 }
 const ps = { sd: 0, nx: 0, nz: 0 };
 
@@ -329,19 +418,20 @@ export function query(x, z, o, index = fine) {
       if (dist > 1e-5) { o.nx = px / dist; o.nz = pz / dist; }
     } else if (s < o.sd2) o.sd2 = s;
   }
-  for (let q = 0; q < PLAZAS.length; q++) {
-    const p = PLAZAS[q]; if (Math.abs(x - p.x) > p.r + 40 || Math.abs(z - p.z) > p.r + 40) continue;
+  const plazas = city ? plazaBins.get(Math.floor(x / 40) * 256 + Math.floor(z / 40)) || emptyPlazas : PLAZAS;
+  for (let q = 0; q < plazas.length; q++) {
+    const p = plazas[q]; if (Math.abs(x - p.x) > p.r + 40 || Math.abs(z - p.z) > p.r + 40) continue;
     plazaSd(p, x, z, ps);
-    let w = (1.5 - ps.sd) / 4; w = w < 0 ? 0 : w > 1 ? 1 : w; w *= w; wy += w * p.y; ws += w;
+    let w = (1.5 - ps.sd) / 4; w = w < 0 ? 0 : w > 1 ? 1 : w; w *= w; if (!city) { wy += w * p.y; ws += w; }
     if (ps.sd < rsd) rsd = ps.sd;
     if (ps.sd < sd) { sd = ps.sd; ny = p.y; o.nx = ps.nx; o.nz = ps.nz; o.plaza = p; }
   }
-  o.sd = sd; o.rsd = rsd < 1e3 ? rsd : 1e3; o.rsd2 = r2; o.y = ws > 1e-4 ? wy / ws : ny;
+  o.sd = sd; o.rsd = rsd < 1e3 ? rsd : 1e3; o.rsd2 = r2; o.y = city ? ground(x, z) : ws > 1e-4 ? wy / ws : ny;
   return o;
 }
 const tq = {};
 /** Height of the drivable surface at a point (no kerb). */
-export function surf(x, z) { return query(x, z, tq).y; }
+export function surf(x, z) { return city ? ground(x, z) : query(x, z, tq).y; }
 
 // ---------------------------------------------------------------- terrain
 const sm = (a, b, x) => { let t = (x - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
@@ -354,6 +444,7 @@ export function noise(x, z) {
 }
 /** Distance to the river centreline minus its half width (negative = in the river). */
 export function riverSd(x, z) {
+  if (city) return riverDistance(x, z);
   let best = 1e9;
   for (let i = 0; i < RIVER.length - 1; i++) {
     const a = RIVER[i], b = RIVER[i + 1], ux = b[0] - a[0], uz = b[1] - a[1];
@@ -393,11 +484,12 @@ function cutting(x, z) {
   const ax = Math.abs(x) - RING_HALF + RING_R, az = Math.abs(z) - RING_HALF + RING_R, lat = Math.abs(Math.hypot(Math.max(ax, 0), Math.max(az, 0)) + Math.min(Math.max(ax, az), 0) - RING_R);
   const inside = Math.abs(x) < 455.9 && Math.abs(z + 1130) < 200 ? 8.6 + Math.max(0, 443 - Math.abs(x)) * 0.55 : 0; return ringY(x) + Math.max(Math.max(0, lat - 19) * 0.55, inside);
 }
-export function isTunnel(x, z) { return z < -1090 && Math.abs(x) < TUNNEL.x1; }
+export function isTunnel(x, z) { return !city && z < -1090 && Math.abs(x) < TUNNEL.x1; }
 export const TUNNEL = { x0: -455, x1: 455, z: -1130 };
 const cq = {};
 /** Natural ground height, already shaped to meet the roads. Only used for looks and building bases. */
 export function terrain(x, z) {
+  if (city) return ground(x, z);
   const rs = riverSd(x, z), far = Math.max(Math.abs(x), Math.abs(z));
   let h = hills(x, z);
   h += (noise(x / 60, z / 60) - 0.5) * 3 * sm(8, 20, h);
@@ -439,7 +531,11 @@ export function terrain(x, z) {
 }
 
 // ---------------------------------------------------------------- districts for the place-name banner
-export const AREAS = [
+export const AREAS = city ? [...city.squares,...city.districts].map(([name, poly]) => {
+  const xs = poly.map(p => p[0]), zs = poly.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+  return [name, (x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1 && inside(poly, x, z)];
+}) : [
   // [name, test(x, z, edge)]
   ['Karlův most', (x, z, e) => e && e.bridge === 'charles'],
   ['Mánesův most', (x, z, e) => e && e.bridge === 'manes'],
@@ -464,7 +560,11 @@ export const AREAS = [
   ['Nové Město', (x, z) => z < 730],
   ['Vyšehrad', () => true],
 ];
-export function areaName(x, z, edge) { for (const a of AREAS) if (a[1](x, z, edge)) return a[0]; return ''; }
+export function areaName(x, z, edge) {
+  if (city && edge && edge.bridge && edge.name) return edge.name;
+  for (const a of AREAS) if (a[1](x, z, edge)) return a[0];
+  return '';
+}
 
 /** Point on an edge at distance s: fills o with x,z,y,tx,tz */
 export function edgeAt(e, s, o) {

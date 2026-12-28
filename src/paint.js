@@ -11,8 +11,8 @@ function blotch(g, S, n, r, dark, light, seed = 3) { // soft stains that wrap ro
 }
 painters.plain = (g, m, S) => { g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, S, S); blotch(g, S, 20, 120, 'rgba(0,0,0,0.05)', 'rgba(255,255,255,0.2)'); };
 painters.asphalt = (g, m, S) => {
-  g.fillStyle = '#5a5e60'; g.fillRect(0, 0, S, S); blotch(g, S, 26, 110, 'rgba(30,30,30,0.14)', 'rgba(150,145,140,0.10)', 5);
-  speckle(g, S, 5200, 0.5, 1.5, ['rgba(190,185,180,0.35)', 'rgba(30,30,32,0.4)', 'rgba(130,126,122,0.4)'], 6);
+  g.fillStyle = '#53575a'; g.fillRect(0, 0, S, S); blotch(g, S, 26, 110, 'rgba(30,30,30,0.14)', 'rgba(150,145,140,0.10)', 5);
+  speckle(g, S, 8600, 0.45, 1.25, ['rgba(190,185,180,0.35)', 'rgba(30,30,32,0.4)', 'rgba(130,126,122,0.4)'], 6);
   const R = rng(9); g.strokeStyle = 'rgba(28,27,29,0.5)'; for (let i = 0; i < 4; i++) { let x = R() * S, y = R() * S; g.lineWidth = 1 + R(); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 12; k++) { x += (R() - 0.5) * 34; y += (R() - 0.35) * 30; g.lineTo(x, y); } g.stroke(); }
   g.fillStyle = 'rgba(38,38,40,0.16)'; g.fillRect(S * 0.12, S * 0.55, S * 0.13, S * 0.2);
 };
@@ -26,7 +26,7 @@ painters.cobble = (g, m, S) => { // small granite setts laid in overlapping arcs
 painters.setts = (g, m, S) => { g.fillStyle = '#57504a'; g.fillRect(0, 0, S, S); const R = rng(4), n = 10, c = S / n; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const l = 50 + R() * 20, x = (i + (j & 1) * 0.5) * c, w = c - 3; for (const o of [0, -S]) { g.fillStyle = hsl(28 + R() * 8, 10, l); g.beginPath(); g.roundRect(x + o + 1.5, j * c + 1.5, w, c - 3, 6); g.fill(); g.fillStyle = hsl(32, 12, l + 8, 0.5); g.beginPath(); g.roundRect(x + o + 6, j * c + 5, w - 12, c * 0.4, 5); g.fill(); } } };
 painters.mosaic = (g, m, S) => { // the black-and-white mosaic pavement of Prague
   g.fillStyle = '#8d857c'; g.fillRect(0, 0, S, S); const n = 32, c = S / n, R = rng(31);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const d = ((i % 16) + 16) % 16, e = ((j % 16) + 16) % 16, dia = Math.abs(d - 8) + Math.abs(e - 8), dark = dia === 7 || dia === 6 || (dia < 2), l = dark ? 44 + R() * 8 : 76 + R() * 14; g.fillStyle = hsl(30 + R() * 12, dark ? 5 : 12, l); g.fillRect(i * c + 0.8, j * c + 0.8, c - 1.6, c - 1.6); }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const d = ((i % 16) + 16) % 16, e = ((j % 16) + 16) % 16, dia = Math.abs(d - 8) + Math.abs(e - 8), dark = dia === 7 || dia === 6 || dia <= 2 || (d === 8 || e === 8) && dia <= 4, l = dark ? 31 + R() * 10 : 74 + R() * 15; g.fillStyle = hsl(30 + R() * 12, dark ? 5 : 12, l); g.fillRect(i * c + 0.8, j * c + 0.8, c - 1.6, c - 1.6); }
 };
 painters.grass = (g, m, S) => { g.fillStyle = '#e2e6cf'; g.fillRect(0, 0, S, S); blotch(g, S, 40, 90, 'rgba(120,130,70,0.22)', 'rgba(255,250,200,0.25)', 8); speckle(g, S, 6000, 0.6, 2.4, ['rgba(110,130,60,0.35)', 'rgba(250,245,190,0.4)', 'rgba(80,100,50,0.3)'], 12); };
 painters.paint = (g, m, S) => { g.fillStyle = '#efece4'; g.fillRect(0, 0, S, S); speckle(g, S, 1500, 0.6, 3.2, ['rgba(95,92,92,0.75)', 'rgba(120,116,112,0.6)', 'rgba(200,196,190,0.5)'], 15); };
@@ -121,6 +121,23 @@ function top(g, m, c) { box(g, m, 0, 0, c, 13, '#fbf4e7', LITE); shade(g, 0, 13,
 function shop(g, m, c, wood, text, ink, R, awn) {
   g.fillStyle = '#e9dfd0'; g.fillRect(0, 0, c, c); box(g, m, 14, 34, c - 28, c - 34, wood, 128); box(g, m, 22, 42, c - 44, 34, 'rgba(0,0,0,0.22)', 128); g.fillStyle = ink; g.font = '600 25px Georgia, "Times New Roman", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, c / 2, 60, c - 56);
   const y = 88, h = c - y - 34; for (const [x, w, d] of [[26, 122, 0], [160, 68, 1]]) { const H = d ? c - y - 6 : h; glassFill(g, x, y, w, H, R); m.fillStyle = '#000'; m.fillRect(x, y, w, H); const k = g.createLinearGradient(0, y, 0, y + H); k.addColorStop(0, 'rgba(255,206,130,0.75)'); k.addColorStop(1, 'rgba(220,140,70,0.22)'); g.fillStyle = k; g.fillRect(x + 6, y + 6, w - 12, H - 10); for (let i = 0; i < 9; i++) { g.fillStyle = hsl(R() * 60 + 10, 40, 30 + R() * 40, 0.7); g.fillRect(x + 8 + R() * (w - 26), y + H * (0.45 + R() * 0.4), 7 + R() * 9, 10 + R() * 14); } g.strokeStyle = wood; g.lineWidth = 8; g.strokeRect(x, y, w, H); if (d) box(g, m, x + 8, y + H * 0.7, w - 16, H * 0.28, wood, 128); }
+  // Backlit display shelves, hanging lamps and a brass handle behind the glazing.
+  for (const x of [51, 91, 126]) {
+    g.fillStyle = '#211c18'; g.fillRect(x,88,2,20);
+    g.fillStyle = '#ffdf9a'; g.beginPath(); g.arc(x+1,112,6,0,Math.PI*2); g.fill();
+  }
+  const details = rng(text.charCodeAt(1)*117 + text.length);
+  for (const y of [170,204]) {
+    g.fillStyle = '#493028'; g.fillRect(30,y,114,4);
+    for (let x=34; x<137; x+=12) {
+      g.fillStyle = hsl(15 + details()*48, 46, 34+details()*36);
+      const h = 8+details()*15;
+      g.fillRect(x,y-h,9,h);
+      g.fillStyle = '#fff3c3'; g.fillRect(x+1,y-h+3,7,2);
+    }
+  }
+  g.fillStyle = wood; g.fillRect(83,89,5,131); g.fillRect(26,128,122,6);
+  g.fillStyle = ink; g.fillRect(168,155,4,27);
   if (awn) { for (let i = 0; i < 12; i++) box(g, m, 10 + i * (c - 20) / 12, 78, (c - 20) / 12 + 1, 34, i & 1 ? '#f4ead8' : awn, 128); shade(g, 10, 112, c - 20, 24, 0.5, 0); } top(g, m, c);
 }
 function portal(g, m, c, door, R) { rust(g, m, c); both(g, m, '#e4d6bd', 170, p => { p.moveTo(58, c); p.lineTo(58, 112); p.arc(c / 2, 112, 70, Math.PI, 0); p.lineTo(198, c); }); both(g, m, door, 128, p => { p.moveTo(76, c); p.lineTo(76, 114); p.arc(c / 2, 114, 52, Math.PI, 0); p.lineTo(180, c); }); g.save(); g.beginPath(); g.moveTo(76, 114); g.arc(c / 2, 114, 52, Math.PI, 0); g.clip(); g.fillStyle = '#36424e'; g.fillRect(70, 50, 120, 64); g.strokeStyle = '#1c1512'; g.lineWidth = 4; for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(c / 2, 114); g.lineTo(c / 2 + Math.cos(-i * 0.52) * 60, 114 + Math.sin(-i * 0.52) * 60); g.stroke(); } g.restore(); for (const x of [84, 132]) for (const [y, h] of [[124, 48], [180, 60]]) { g.fillStyle = 'rgba(255,220,170,0.16)'; g.fillRect(x, y, 40, h); g.strokeStyle = 'rgba(0,0,0,0.4)'; g.lineWidth = 3; g.strokeRect(x, y, 40, h); } g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(c / 2 - 2, 114, 4, c); g.fillStyle = '#e6c25a'; g.fillRect(136, 176, 7, 9); top(g, m, c); }

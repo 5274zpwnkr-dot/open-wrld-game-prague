@@ -1,4 +1,4 @@
-// Slim instruments: rev bar, speed, round minimap and the Czech place names.
+// Twin instruments: tachometer, speed, round minimap and the Czech place names.
 import * as R from './roads.js';
 import { SITES } from './landmarks.js';
 const $ = id => document.getElementById(id), SC = 0.6, HALF = R.WORLD_HALF, SIZE = Math.round(HALF * 2 * SC);
@@ -20,12 +20,53 @@ function mark(g, x, y, k) {
   if (k === 0) { g.moveTo(-6, 6); g.lineTo(-6, -2); g.lineTo(-3.5, -9); g.lineTo(-1, -2); g.lineTo(1, -2); g.lineTo(3.5, -9); g.lineTo(6, -2); g.lineTo(6, 6); } else if (k === 1) { g.moveTo(-10, 6); g.lineTo(-10, -1); g.lineTo(-4, -1); g.lineTo(-4, -5); g.lineTo(-1.5, -12); g.lineTo(1, -5); g.lineTo(3, -5); g.lineTo(3, -1); g.lineTo(10, -1); g.lineTo(10, 6); } else if (k === 2) { g.moveTo(-7, 6); g.lineTo(-7, 0); g.lineTo(-5, 0); g.quadraticCurveTo(-4.5, -7, 0, -9); g.quadraticCurveTo(4.5, -7, 5, 0); g.lineTo(7, 0); g.lineTo(7, 6); } else { g.moveTo(-5, 6); g.lineTo(-1.2, -11); g.lineTo(1.2, -11); g.lineTo(5, 6); }
   g.closePath(); g.stroke(); g.fill(); g.restore();
 }
+// Paint the dial faces once per car. Only the two needles and readouts move.
+function dialFace(redline) {
+  const face = document.createElement('canvas');
+  face.width = 424; face.height = 208;
+  const g = face.getContext('2d');
+  g.scale(2, 2);
+  for (const x of [53, 159]) {
+    const rpm = x === 159, max = rpm ? Math.ceil(redline / 1000) : 8;
+    g.save(); g.translate(x, 52); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(9,22,36,.86)'; g.strokeStyle = '#d7e5efbb'; g.lineWidth = 1.4;
+    g.beginPath(); g.arc(0,0,50,0,Math.PI*2); g.fill(); g.stroke();
+    g.font = 'bold 8px system-ui';
+    for (let i=0; i<=max*4; i++) {
+      const t = i/(max*4), a = (0.76 + 1.48*t)*Math.PI;
+      const c = Math.cos(a), s = Math.sin(a), r = i%4 ? 43 : 39;
+      g.strokeStyle = g.fillStyle = rpm && t*max*1000 >= redline - 500 ? '#ff755e' : '#f6f7fa';
+      g.lineWidth = i%4 ? 0.75 : 1.8;
+      g.beginPath(); g.moveTo(46*c,46*s); g.lineTo(r*c,r*s); g.stroke();
+      if (!(i%4)) g.fillText(String(i / 4 * (rpm ? 1 : 40)), 30*c, 30*s);
+    }
+    g.fillStyle = '#c9d9e7'; g.fillText(rpm ? '×1000' : 'km/h', 0, -13); g.restore();
+  }
+  return face;
+}
+function needle(g, x, fraction, value) {
+  const a = Math.PI*(0.76 + 1.48*Math.min(1, fraction));
+  g.save(); g.translate(x,52); g.fillStyle = '#ff9347';
+  g.save(); g.rotate(a); g.beginPath(); g.moveTo(-5,-2); g.lineTo(42,0); g.lineTo(-5,2); g.fill(); g.restore();
+  g.beginPath(); g.arc(0,0,4,0,Math.PI*2); g.fill();
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'bold 18px system-ui'; g.fillText(value,0,30);
+  g.restore();
+}
+
 export class Hud {
-  constructor() { this.map = $('map'); this.g = this.map.getContext('2d'); this.px = Math.min(2, devicePixelRatio || 1); this.map.width = this.map.height = Math.round(112 * this.px); base ||= drawBase(); this.zoom = 1; this.k = -1; this.gear = ''; this.rev = -1; this.hot = null; this.area = null; this.cand = ''; this.candT = 0; this.els = { kmh: $('kmh'), gear: $('gear'), rev: $('rev-fill'), place: $('place'), pn: $('place-n'), ps: $('place-s') }; this.q = {}; this.tick = 0; }
+  constructor() { this.map = $('map'); this.g = this.map.getContext('2d'); this.px = Math.min(2, devicePixelRatio || 1); this.map.width = this.map.height = Math.round(112 * this.px); base ||= drawBase(); this.zoom = 1; this.k = -1; this.gear = ''; this.rev = -1; this.hot = null; this.area = null; this.cand = ''; this.candT = 0; this.dials = $('speed').getContext('2d'); this.els = { place: $('place'), pn: $('place-n'), ps: $('place-s') }; this.q = {}; this.tick = 0; }
   /** once per frame */
   update(dt, car, heading, cars) {
-    const E = this.els, k = Math.round(car.kmh); if (k !== this.k) E.kmh.textContent = this.k = k; const gr = car.reverse ? 'R' : k < 1 ? 'N' : String(car.gear); if (gr !== this.gear) E.gear.textContent = this.gear = gr;
-    const rv = Math.min(1, car.rpm / car.s.redline); if (Math.abs(rv - this.rev) > 0.004) { this.rev = rv; E.rev.style.transform = `scaleX(${rv.toFixed(3)})`; const hot = rv > 0.9; if (hot !== this.hot) { this.hot = hot; E.rev.classList.toggle('hot', hot); } }
+    const speed = Math.round(car.kmh), gear = car.reverse ? 'R' : speed < 1 ? 'N' : String(car.gear);
+    const rev = Math.round(car.rpm/25)*25;
+    if (this.spec !== car.s || speed !== this.k || gear !== this.gear || rev !== this.rev) {
+      if (this.spec !== car.s) { this.face = dialFace(car.s.redline); this.spec = car.s; }
+      this.k = speed; this.gear = gear; this.rev = rev;
+      const g = this.dials;
+      g.setTransform(2,0,0,2,0,0); g.clearRect(0,0,212,104); g.drawImage(this.face,0,0,212,104);
+      needle(g,53,speed/320,String(speed));
+      needle(g,159,rev/(Math.ceil(car.s.redline/1000)*1000),gear);
+    }
     if ((this.tick++ & 1) === 0) this.minimap(car, heading, cars); this.places(dt, car);
   }
   minimap(car, h, cars) {

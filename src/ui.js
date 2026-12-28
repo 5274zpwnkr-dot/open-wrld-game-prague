@@ -8,8 +8,8 @@ export const INFO = {
 };
 const LABEL = ['Power', 'Torque', '0–100 km/h', 'Top speed', 'Weight', 'Drive'];
 // ---------------------------------------------------------------- what the phone remembers
-export const saved = { car: 'golf', paint: { golf: 0, rs6: 0, gt3: 0 }, cam: 0, tilt: false, sound: true };
-try { const s = JSON.parse(localStorage.getItem('prague-drive')); if (s) { for (const k of ['cam', 'tilt', 'sound']) if (typeof s[k] === typeof saved[k]) saved[k] = s[k]; if (INFO[s.car]) saved.car = s.car; for (const k in INFO) if (PAINTS[k][s.paint?.[k]]) saved.paint[k] = s.paint[k]; } } catch { /* private browsing */ }
+export const saved = { car: 'golf', paint: { golf: 0, rs6: 0, gt3: 0 }, cam: 0, tc: true, abs: true, tilt: false, sound: true };
+try { const s = JSON.parse(localStorage.getItem('prague-drive')); if (s) { for (const k of ['cam', 'tilt', 'sound', 'tc', 'abs']) if (typeof s[k] === typeof saved[k]) saved[k] = s[k]; if (INFO[s.car]) saved.car = s.car; for (const k in INFO) if (PAINTS[k][s.paint?.[k]]) saved.paint[k] = s.paint[k]; } } catch { /* private browsing */ }
 export const save = () => { try { localStorage.setItem('prague-drive', JSON.stringify(saved)); } catch { /* private browsing */ } };
 
 /** cb: pick(car, paint) when something else is chosen, drive() for the big button */

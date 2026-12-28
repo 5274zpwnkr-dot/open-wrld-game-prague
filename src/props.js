@@ -1,4 +1,5 @@
 // Everything that lines the streets: railings, hedges, lamps, trees, tram wires, cafés, signs, boats and the tunnel.
+import { terrainHeight } from './ground.js';
 import { T } from './layers.js';
 import { surf, edges, edgeAt, nodes, query, PLAZAS, terrain, riverSd, ISLAND, isTunnel, noise } from './roads.js';
 import { rng, inBox } from './lots.js';
@@ -13,7 +14,8 @@ const PI = Math.PI, o = {}, q = {}, IRON = 0x565250;
 export function* buildFrontage(W) {
   const R = rng(5); let n0 = 0;
   for (const bl of W.blocks) { for (let i = 0; i < bl.pts.length; i++) {
-    const a = bl.pts[i], c = bl.pts[(i + 1) % bl.pts.length], { code, edge } = bl.seg[i]; if (code === 'b' || code === 's' || code === 'B' || code === 'c') continue;
+    const a = bl.pts[i], c = bl.pts[(i + 1) % bl.pts.length], { code, edge } = bl.seg[i]; if (code === 'b' || code === 's' || code === 'c') continue;
+    if (code === 'B') { W.obs.wall(...a, ...c); continue; }
     const L = Math.hypot(c[0] - a[0], c[1] - a[1]), n = Math.max(1, Math.round(L / (code === 'g' ? 12 : 9))), nx = -(c[1] - a[1]) / L, nz = (c[0] - a[0]) / L;
     for (let k = 0; k < n; k++) { const p = [a[0] + (c[0] - a[0]) * k / n, a[1] + (c[1] - a[1]) * k / n], r = [a[0] + (c[0] - a[0]) * (k + 1) / n, a[1] + (c[1] - a[1]) * (k + 1) / n]; if (isTunnel(p[0], p[1]) || isTunnel(r[0], r[1])) continue; const y0 = surf(p[0] - nx, p[1] - nz) + (code === 'g' ? 0 : KERB), y1 = surf(r[0] - nx, r[1] - nz) + (code === 'g' ? 0 : KERB); fence(W, p, r, nx, nz, y0, y1, code === 't' && edge && edge.road.climb ? 'w' : code, R); }
   } if (++n0 % 8 === 0) yield n0 / W.blocks.length * 0.8; }
@@ -24,6 +26,10 @@ export function* buildFrontage(W) {
 /** p→r runs with the block on its right; (nx, nz) points into the block */
 function fence(W, p, r, nx, nz, y0, y1, code, R) {
   const mx = (p[0] + r[0]) / 2, mz = (p[1] + r[1]) / 2, S = W.shell(mx, mz), L = Math.hypot(r[0] - p[0], r[1] - p[1]);
+  // Break up the long continuous park hedges with visible entrances.
+  if (code === 't' && L > 5 && noise(mx / 19, mz / 19) > 0.49) return;
+  const inset = code === 't' ? 0.5 : code === 'w' || code === 'q' ? 0.25 : 0.10;
+  W.obs.wall(p[0] + nx * inset, p[1] + nz * inset, r[0] + nx * inset, r[1] + nz * inset, inset);
   // strip profile [offset into the block, height] drawn from the street side over the top to the far side
   const strip = (prof, u = 0) => { for (let i = 0; i < prof.length - 1; i++) { const [d0, h0] = prof[i], [d1, h1] = prof[i + 1]; S.quad(r[0] + nx * d0, y1 + h0, r[1] + nz * d0, p[0] + nx * d0, y0 + h0, p[1] + nz * d0, p[0] + nx * d1, y0 + h1, p[1] + nz * d1, r[0] + nx * d1, y1 + h1, r[1] + nz * d1); } };
   if (code === 'g') { S.mat(T.metal, 0xc6cacc, 0.8, 1); strip([[0.1, 0.42], [0.02, 0.5], [0.1, 0.6], [0.02, 0.7], [0.1, 0.78], [0.14, 0.78], [0.14, 0.42]]); const D = W.detail(mx, mz), m = Math.max(1, Math.round(L / 4)); D.mat(T.metal, 0xa8acae); for (let i = 0; i < m; i++) { const t = (i + 0.5) / m; D.box(p[0] + (r[0] - p[0]) * t + nx * 0.2, y0 + (y1 - y0) * t - 0.6, p[1] + (r[1] - p[1]) * t + nz * 0.2, 0.12, 1.35, 0.12, 'nsew'); } return; }
@@ -85,6 +91,7 @@ function ringRoad(W) {
   }
   // two arched tubes under Letná
   const N = 76, X = i => -456 + 912 * i / N, Z = -1130, pr = [[0.5, -0.1], [0.5, 4.7], [2.4, 6.6], [6.2, 7.5], [9.4, 7.5], [12.8, 6.6], [14.7, 4.7], [14.7, -0.1]];
+  for (const side of [-1, 1]) W.obs.wall(-456, Z + side*14.8, 456, Z + side*14.8, 0.1);
   for (let i = 0; i < N; i++) { const x0 = X(i), x1 = X(i + 1), b = W.shell((x0 + x1) / 2, Z); for (const sg of [-1, 1]) { let v = 0; for (let k = 0; k < pr.length - 1; k++) { const [d0, h0] = pr[k], [d1, h1] = pr[k + 1], y0 = surf(x0, Z + sg * Math.min(14, d0 + 0.5)), y1 = surf(x1, Z + sg * Math.min(14, d0 + 0.5)), dl = Math.hypot(d1 - d0, h1 - h0), z0 = Z + sg * d0, z1 = Z + sg * d1; const wall = k === 0 || k === 6; b.mat(wall ? T.tunnel : T.plain, wall ? 0xffffff : 0xb4b2b0, wall ? 0.75 : 0.6, wall ? 0.75 : 0.6); const up = k === 6 ? [6, 0] : k === 0 ? [0, 6] : [v, v + dl]; const A = [x0, y0 + h0, z0], B = [x1, y1 + h0, z0], C = [x1, y1 + h1, z1], D = [x0, y0 + h1, z1]; sg > 0 ? b.quad(...A, ...B, ...C, ...D, x0, up[0], x1, up[1]) : b.quad(...B, ...A, ...D, ...C, -x1, up[0], -x0, up[1]); v += dl; }
       for (const d of [4.4, 10.8]) { const y = surf(x0 + 5, Z + sg * d) + (d < 5 ? 6.98 : 7.0), z = Z + sg * d; b.glow = 1; b.mat(T.plain, 0xffe8c4); b.quad(x0 + 2, y, z - 0.22, x0 + 9, y, z - 0.22, x0 + 9, y, z + 0.22, x0 + 2, y, z + 0.22); b.glow = 0; }
       { const y = surf(x0 + 6, Z + sg * 2) + 5.9; b.mat(T.metal, 0x8a8c90); for (const d of [2.3, 12.9]) b.box(x0 + 6, y, Z + sg * d, 12, 0.12, 0.5, 'nsb'); } // cable trays
@@ -114,8 +121,10 @@ function* woods(W) {
     else if (px < -430 && px > -800 && pz > -262 && pz < -110) dens = pz < -232 ? 0.12 : 0.34; // slope below the castle: orchards and gardens
     else if (px > -900 && px < 520 && pz < -400 && pz > -1100) dens = 0.30 + (s < 14 ? 0.15 : 0); // Letná
     else if (px < -780) dens = 0.26; else if (pz > 700 || px > 700 || pz < -500) dens = 0.17; else if (px < -470 && pz > 230) dens = 0.14; else if (s > 17 && px < 700) dens = 0.16; // courtyards
-    if (far > 1100) dens *= 0.8; const patch = noise(px / 70 + 3, pz / 70 + 9); dens *= 0.35 + patch * 1.5; if (px > -776 && px < -560 && pz > -212 && pz < -72) dens *= 0.10; if (r > dens) continue; // keep the view from the castle open if (RESERVED.some(o2 => inBox(o2, px, pz, 5)) || castleBox(px, pz)) continue; if (Math.abs(pz + 1130) < 34 && Math.abs(px) > 430 && Math.abs(px) < 480) continue;
-    if (W.lotAt(px, pz)) continue; const y = terrain(px, pz), slope = Math.abs(terrain(px + 3, pz) - y) + Math.abs(terrain(px, pz + 3) - y); if (slope > 5 || y < 1) continue; const L = W.leaf(px, pz), near = s < 24;
+    if (far > 1100) dens *= 0.8; const patch = noise(px / 70 + 3, pz / 70 + 9); dens *= 0.35 + patch * 1.5; if (px > -776 && px < -560 && pz > -212 && pz < -72) dens *= 0.10; if (r > dens) continue; // keep the view from the castle open
+    if (RESERVED.some(o2 => inBox(o2, px, pz, 5)) || castleBox(px, pz)) continue; if (Math.abs(pz + 1130) < 34 && Math.abs(px) > 430 && Math.abs(px) < 480) continue;
+    if (W.lotAt(px, pz)) continue; const y = terrainHeight(W, px, pz), slope = Math.abs(terrainHeight(W, px + 3, pz) - y) + Math.abs(terrainHeight(W, px, pz + 3) - y); if (slope > 5 || y < 1) continue; const L = W.leaf(px, pz), near = s < 24;
+    W.obs.circle(px, pz, 0.19);
     const round = s < 13; if (r2 < 0.1) tall(L, round, px, y, pz, 10 + R() * 6, 2.3, R, true); else if (r2 < 0.15) tall(L, round, px, y, pz, 12 + R() * 5, 1.5, R, false); else { const h = 6.5 + R() * 5.5; tree(L, round, px, y, pz, h, h * (0.36 + R() * 0.08), R, near ? 1 : 0); } n++;
   } if ((z / G | 0) % 8 === 0) yield (z + 1300) / 2600; }
   // St Wenceslas vineyard on the slope below the castle: low rows that keep the view open

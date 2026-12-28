@@ -1,5 +1,6 @@
 // Builds the whole city step by step and keeps what the running game needs from it.
 import * as THREE from 'three';
+import { terrainHeight, landmarkWalls } from './ground.js';
 import { Builder } from './geo.js';
 import { T, LAYERS } from './layers.js';
 import * as R from './roads.js';
@@ -14,11 +15,13 @@ import { buildFrontage, buildProps } from './props.js';
 import { buildLandmarks, RESERVED } from './landmarks.js';
 import { buildBridges } from './bridges.js';
 
-const BIG = 264, SMALL = 132, HUGE = 440;
+const BIG = 264, SMALL = 132, HUGE = 264;
 export class World {
   constructor() {
     this.tiles = { shell: new Map(), mid: new Map(), detail: new Map(), props: new Map(), leaf: new Map() };
-    this.obs = new ObstacleGrid(); this.group = new THREE.Group(); this.near = []; this.mirror = []; this.shells = []; this.farScale = 1; this.q = {}; this.count = null;
+    this.frustum = new THREE.Frustum();
+    this.projection = new THREE.Matrix4();
+    this.freeRoam = true; this.obs = new ObstacleGrid(); this.group = new THREE.Group(); this.near = []; this.mirror = []; this.shells = []; this.farScale = 0.68; this.q = {}; this.count = null;
   }
   tile(kind, x, z, size) { const a = Math.floor((x + 1320) / size), b = Math.floor((z + 1320) / size), k = a * 100 + b, m = this.tiles[kind]; let t = m.get(k); if (!t) m.set(k, t = new Builder(1024)); return t.frame(0, 0, 0, 0, 1); }
   shell(x, z) { const t = this.tile('shell', x, z, BIG); if (!t.keep !== !this.keep) { (t.marks ||= []).push(t.m); t.keep = this.keep; } return t; }
@@ -31,7 +34,19 @@ export class World {
   // ---- what the physics needs
   query(x, z, q) { R.query(x, z, q); const e = q.edge >= 0 ? R.edges[q.edge] : null; q.cobble = q.plaza || (e && (e.k === 'cobble' || e.k === 'bridge')); return q; }
   height(x, z, q) {
-    R.query(x, z, q); if (q.sd > 900) return 0; let s = q.rsd; if (s <= 0 || q.plaza || (q.edge >= 0 && (R.edges[q.edge].ring || R.edges[q.edge].flush))) return q.y;
+    R.query(x, z, q);
+    if (q.sd > 0) {
+      const ground = terrainHeight(this, x, z);
+      if (q.sd >= 2) return ground;
+      const road = q.y + (q.plaza || R.edges[q.edge]?.flush ? 0 : KERB);
+      return road + (ground - road) * q.sd / 2;
+    }
+    const hole = this.holes[q.edge];
+    if (hole && Math.abs(x - hole.x) < hole.radius) {
+      const d = ((x - hole.x)**2 + (z - hole.z)**2) / (hole.radius**2);
+      if (d < 1) return q.y - hole.depth * (1 - d)**2;
+    }
+    let s = q.rsd; if (s <= 0 || q.plaza || (q.edge >= 0 && (R.edges[q.edge].ring || R.edges[q.edge].flush))) return q.y;
     const f = 3.5, b = q.rsd2; if (s < f && b < f && b > 0) s = Math.min(s, f - Math.hypot(f - s, f - b)); return s <= 0 ? q.y : q.y + KERB * Math.min(1, s * 4);
   }
   /** is the line between two points blocked by houses or hills? */
@@ -50,11 +65,13 @@ export class World {
     for (const p of this.terrain()) yield [0.33 + p * 0.10, 'Raising the hills'];
     const { lots, gaps } = makeLots(this.blocks, RESERVED); this.lots = lots; this.gaps = gaps; yield [0.45, 'Building houses'];
     for (const p of buildHouses(this, lots)) yield [0.45 + p * 0.16, 'Building houses'];
+    const starts = new Map(Array.from(this.tiles.shell.values(), b => [b, b.m]));
     this.keep = true; for (const p of buildLandmarks(this)) yield [0.61 + p * 0.08, 'Raising the towers'];
+    landmarkWalls(this, starts);
     buildBridges(this); this.keep = false; yield [0.70, 'Spanning the river'];
     for (const p of buildFrontage(this)) yield [0.70 + p * 0.04, 'Lighting the lamps'];
     for (const p of buildProps(this)) yield [0.74 + p * 0.06, 'Planting trees'];
-    for (const p of this.bakeSun()) yield [0.80 + p * 0.07, 'Waiting for golden hour'];
+    for (const p of this.bakeSun()) yield [0.80 + p * 0.07, 'Casting the shadows'];
     let clouds; { const it = cloudTexture(); let r = it.next(); while (!r.done) { yield [0.87 + r.value * 0.05, 'Painting the sky']; r = it.next(); } clouds = r.value; }
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(100, 32, 24), skyMaterial(clouds)); this.sky.frustumCulled = false; this.sky.renderOrder = 10; this.sky.layers.enable(1); this.sky.layers.enable(2);
     this.water(); yield [0.93, 'Filling the river'];
@@ -66,7 +83,7 @@ export class World {
     for (let j = 0; j <= n; j++) { for (let i = 0; i <= n; i++) H[j * (n + 1) + i] = R.terrain(o + i * C, o + j * C); if (j % 16 === 0) yield j / n * 0.8; }
     this.H = H; this.Hn = n; this.Hc = C;
     // where the ground is smooth and far from any road, four cells become one
-    const big = new Uint8Array(n * n), at = (i, j) => H[j * (n + 1) + i]; for (let j = 0; j < n; j += 2) for (let i = 0; i < n; i += 2) { const x = o + (i + 1) * C, z = o + (j + 1) * C; const sd = sdAt(x, z); if (sd < 19 || Math.abs(z + 1130) < 60) continue; const tol = sd < 30 ? 0.2 : 1.1; const a = at(i, j), b = at(i + 2, j), c = at(i + 2, j + 2), d = at(i, j + 2); if (Math.min(a, b, c, d) < 1.5) continue; if (Math.max(Math.abs(at(i + 1, j) - (a + b) / 2), Math.abs(at(i + 2, j + 1) - (b + c) / 2), Math.abs(at(i + 1, j + 2) - (c + d) / 2), Math.abs(at(i, j + 1) - (a + d) / 2), Math.abs(at(i + 1, j + 1) - (a + b + c + d) / 4)) < tol) big[j * n + i] = 1; }
+    const big = this.coarse = new Uint8Array(n * n), at = (i, j) => H[j * (n + 1) + i]; for (let j = 0; j < n; j += 2) for (let i = 0; i < n; i += 2) { const x = o + (i + 1) * C, z = o + (j + 1) * C; const sd = sdAt(x, z); if (sd < 19 || Math.abs(z + 1130) < 60) continue; const tol = sd < 30 ? 0.2 : 1.1; const a = at(i, j), b = at(i + 2, j), c = at(i + 2, j + 2), d = at(i, j + 2); if (Math.min(a, b, c, d) < 1.5) continue; if (Math.max(Math.abs(at(i + 1, j) - (a + b) / 2), Math.abs(at(i + 2, j + 1) - (b + c) / 2), Math.abs(at(i + 1, j + 2) - (c + d) / 2), Math.abs(at(i, j + 1) - (a + d) / 2), Math.abs(at(i + 1, j + 1) - (a + b + c + d) / 4)) < tol) big[j * n + i] = 1; }
     for (let j = 0; j < n; j += 2) for (let i = 0; i < n; i += 2) if (big[j * n + i]) { const k = j * (n + 1) + i, w = n + 1; H[k + 1] = (H[k] + H[k + 2]) / 2; H[k + 2 * w + 1] = (H[k + 2 * w] + H[k + 2 * w + 2]) / 2; H[k + w] = (H[k] + H[k + 2 * w]) / 2; H[k + w + 2] = (H[k + 2] + H[k + 2 * w + 2]) / 2; }
     const nrm = (i, j) => { const a = H[j * (n + 1) + Math.max(0, i - 1)], b = H[j * (n + 1) + Math.min(n, i + 1)], c = H[Math.max(0, j - 1) * (n + 1) + i], d = H[Math.min(n, j + 1) * (n + 1) + i]; const x = (a - b) / (2 * C), z = (c - d) / (2 * C), l = Math.hypot(x, 1, z); return [x / l, 1 / l, z / l]; };
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -134,30 +151,54 @@ export class World {
     const mats = { shell: worldMaterial(), leaf: foliageMaterial() }; mats.mid = mats.detail = mats.props = mats.shell; this.mats = mats; let i = 0; const total = this.tiles.shell.size + this.tiles.mid.size + this.tiles.detail.size + this.tiles.props.size + this.tiles.leaf.size;
     const add = (b, kind) => { if (!b.m) return; if (this.count) for (let q = 0; q < b.m; q += 3) { const k = kind + ':' + LAYERS[b.L[b.idx[q] * 4]]; this.count[k] = (this.count[k] || 0) + 1; if (kind === 'shell') { const T = this.byTile ||= new Map(), o = T.get(b) || {}; o[k] = (o[k] || 0) + 1; T.set(b, o); } } const coarse = kind === 'shell' && b !== this.outer ? b.sortFine() : 0, g = b.geometry(), m = new THREE.Mesh(g, mats[kind]); if (coarse) { m.userData.coarse = coarse; this.shells.push(m); } m.matrixAutoUpdate = false; const s = g.boundingSphere; Object.assign(m.userData, { x: s.center.x, z: s.center.z, r: s.radius }); if (this.byTile) m.userData.lay = this.byTile.get(b);
       if ((kind === 'shell' || kind === 'leaf') && nearRiver(s.center.x, s.center.z, kind === 'shell' ? BIG / 2 : HUGE / 2)) { m.layers.enable(1); const c = s.center; m.userData.mir = { x: c.x, z: c.z, r: s.radius, leaf: kind === 'leaf', far: kind === 'shell' && Math.abs(c.x + 590) < 160 && Math.abs(c.z + 290) < 130 }; this.mirror.push(m); } m.receiveShadow = true; if (kind === 'props' || kind === 'leaf') { m.castShadow = true; if (kind === 'leaf') m.customDepthMaterial = this.leafDepth ||= leafDepthMaterial(); }
-      if (kind === 'detail' || kind === 'props' || kind === 'mid') { m.userData.far = kind === 'mid' ? 270 : kind === 'detail' ? 150 : 165; this.near.push(m); } else if (kind === 'leaf') { m.userData.leaf = true; this.near.push(m); } this.group.add(m); };
+      if (kind === 'detail' || kind === 'props' || kind === 'mid') { m.userData.far = kind === 'mid' ? 244 : kind === 'detail' ? 130 : 148; this.near.push(m); } else if (kind === 'leaf') { m.userData.leaf = true; this.near.push(m); } this.group.add(m); };
     this.join(); add(this.outer, 'shell');
     for (const kind of ['shell', 'mid', 'detail', 'props', 'leaf']) for (const b of this.tiles[kind].values()) { add(b, kind); if (++i % 10 === 0) yield i / total; }
     this.tiles = null; this.group.add(this.sky);
-    const sun = new THREE.DirectionalLight(0xffbd7a, 7.0); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const c = sun.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 10; c.far = 220; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.2; sun.layers.enable(1); this.sun = sun; this.group.add(sun, sun.target);
+    const sun = new THREE.DirectionalLight(0xfff0d7, 4.65); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const c = sun.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 10; c.far = 220; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.2; sun.layers.enable(1); this.sun = sun; this.group.add(sun, sun.target);
   }
   /** Per frame: hide fine detail far away, move the shadow box with the car. */
   update(cam, fx, fy, fz) {
     this.fx = fx; this.fy = fy; this.fz = fz;
-    const x = cam.position.x, z = cam.position.z; for (let i = 0; i < this.near.length; i++) { const m = this.near[i], u = m.userData; m.visible = Math.hypot(u.x - x, u.z - z) - u.r * 0.72 < (u.leaf ? 330 + 950 * this.farScale : u.far * this.farScale); }
-    const near = 300 * Math.max(0.6, this.farScale); for (let i = 0; i < this.shells.length; i++) { const m = this.shells[i], u = m.userData; m.geometry.setDrawRange(0, Math.hypot(u.x - x, u.z - z) - u.r * 0.7 > near ? u.coarse : Infinity); }
+    const x = cam.position.x, z = cam.position.z; for (let i = 0; i < this.near.length; i++) { const m = this.near[i], u = m.userData; m.visible = Math.hypot(u.x - x, u.z - z) - u.r * 0.72 < (u.leaf ? 225 + 670 * this.farScale : u.far * this.farScale); }
+    const near = 265 * Math.max(0.6, this.farScale); for (let i = 0; i < this.shells.length; i++) { const m = this.shells[i], u = m.userData; m.geometry.setDrawRange(0, Math.hypot(u.x - x, u.z - z) - u.r * 0.7 > near ? u.coarse : Infinity); }
+    // Long, flat tiles have oversized bounding spheres. Test their tighter
+    // world-space boxes too, preserving nearby offscreen shadow casters.
+    cam.updateMatrixWorld();
+    this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    for (const mesh of this.shells) {
+      mesh.visible = this.frustum.intersectsBox(mesh.geometry.boundingBox);
+    }
+    for (const mesh of this.near) {
+      if (!mesh.visible) continue;
+      const box = mesh.geometry.boundingBox;
+      mesh.visible = this.frustum.intersectsBox(box) ||
+        (mesh.castShadow && box.distanceToPoint(cam.position) < 70);
+    }
     // snap to whole shadow texels so that edges do not shimmer
     const s = this.sun, k = 68 / s.shadow.mapSize.x; fx = Math.round(fx / k) * k; fz = Math.round(fz / k) * k; s.target.position.set(fx, fy, fz); s.position.set(fx + SUN.x * 110, fy + SUN.y * 110, fz + SUN.z * 110); this.sky.position.copy(cam.position);
   }
   riverNear(x, z) { return R.riverSd(x, z); }
   renderReflection(renderer, scene, cam) {
-    const v = this.rcam, M = this.rm; if (cam.position.y > 38) { v.layers.set(2); } else v.layers.set(1); // from the hills the river only mirrors the sky v.fov = cam.fov; v.aspect = cam.aspect; v.near = cam.near; v.far = cam.far;
+    const v = this.rcam, M = this.rm; if (cam.position.y > 38 || R.riverSd(cam.position.x, cam.position.z) > 110) { v.layers.set(2); } else v.layers.set(1); // from the hills the river only mirrors the sky v.fov = cam.fov; v.aspect = cam.aspect; v.near = cam.near; v.far = cam.far;
     // mirror the camera in the water plane y = 0
     cam.updateMatrixWorld(); const e = cam.matrixWorld.elements; v.position.set(cam.position.x, -cam.position.y, cam.position.z); D1.set(-e[8], e[9], -e[10]); U1.set(e[4], -e[5], e[6]); v.up.copy(U1).negate(); v.lookAt(D1.add(v.position)); v.projectionMatrix.copy(cam.projectionMatrix); v.updateMatrixWorld(); v.matrixWorldInverse.copy(v.matrixWorld).invert();
     M.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1); M.multiply(v.projectionMatrix); M.multiply(v.matrixWorldInverse);
     // clip everything below the water
     PL.setFromNormalAndCoplanarPoint(UP, ZERO); PL.applyMatrix4(v.matrixWorldInverse); CP.set(PL.normal.x, PL.normal.y, PL.normal.z, PL.constant); const p = v.projectionMatrix.elements; QV.set((Math.sign(CP.x) + p[8]) / p[0], (Math.sign(CP.y) + p[9]) / p[5], -1, (1 + p[10]) / p[14]); CP.multiplyScalar(2 / CP.dot(QV)); p[2] = CP.x; p[6] = CP.y; p[10] = CP.z + 1; p[14] = CP.w;
     v.projectionMatrixInverse.copy(v.projectionMatrix).invert();
-    for (const m of this.mirror) { const u = m.userData.mir; m.visible = u.far || Math.hypot(u.x - cam.position.x, u.z - cam.position.z) - u.r * 0.6 < (u.leaf ? 260 : 520) * this.farScale; if (m.userData.coarse) m.geometry.setDrawRange(0, m.userData.coarse); }
+    this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(v.projectionMatrix, v.matrixWorldInverse));
+    // A wide, fast chase view sees both banks at once. Keep the castle
+    // and nearby facades, but omit distant foliage from the mirror pass.
+    const wide = cam.fov * cam.aspect > 146;
+    for (const m of this.mirror) {
+      const u = m.userData.mir;
+      const distance = Math.hypot(u.x - cam.position.x, u.z - cam.position.z) - u.r * 0.6;
+      const range = u.leaf ? (wide ? 0 : 112) : (wide ? 190 : 255);
+      m.visible = this.frustum.intersectsBox(m.geometry.boundingBox) &&
+        (u.far || distance < range * this.farScale);
+      if (m.userData.coarse) m.geometry.setDrawRange(0, m.userData.coarse);
+    }
     const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; U.uCam.value.copy(v.position); this.sky.position.copy(v.position); this.waterMesh.visible = false; renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(scene, v); renderer.setRenderTarget(null); for (const m of this.mirror) m.visible = true; this.update(cam, this.fx, this.fy, this.fz); this.waterMesh.visible = true; renderer.shadowMap.autoUpdate = au; this.sky.position.copy(cam.position);
   }
 }

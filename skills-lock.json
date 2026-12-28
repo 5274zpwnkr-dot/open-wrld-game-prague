@@ -1,0 +1,26 @@
+{
+  "skills": {
+    "find-skills": {
+      "commit": "cf40f6eb937e8ec9212250622e95d59b276f6802",
+      "computedHash": "049631f8f56e3cab50f24a50e0f05aaa2ba8f0181e68e15b4566dad0e5c03883",
+      "skillPath": "skills/find-skills/SKILL.md",
+      "source": "vercel-labs/skills",
+      "sourceType": "github"
+    },
+    "performance": {
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "computedHash": "06902ebc4a8b91bfb8d1a99a03f186f0535b03d1a776ef751206104ef9b86c4c",
+      "skillPath": "skills/performance/SKILL.md",
+      "source": "addyosmani/web-quality-skills",
+      "sourceType": "github"
+    },
+    "webapp-testing": {
+      "commit": "719bc4d770751e89b8937629f83a2f87bcdef070",
+      "computedHash": "48cd9a742a59250edec6db89cf081ef5465f365e2133f6d6c5e29c380b754b7d",
+      "skillPath": "skills/webapp-testing/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

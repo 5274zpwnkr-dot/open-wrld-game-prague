@@ -1,10 +1,11 @@
 // The start screen's round stage, floating on the Vltava with the castle and Charles Bridge behind it.
 import * as THREE from 'three';
+import { city } from './mapdata.js';
 import { patch } from './shaders.js';
 
-export const STAGE = { x: -128, y: 0.8, z: 163, r: 3.75 };
+export const STAGE = city ? { x: 110, y: .8, z: -175, r: 3.75 } : { x: -128, y: 0.8, z: 163, r: 3.75 };
 /** direction from the camera to the stage: straight at the castle */
-const DIR = Math.atan2(-600 - STAGE.x, -(-262 - STAGE.z)), FX = Math.sin(DIR), FZ = -Math.cos(DIR);
+const DIR = Math.atan2(-600 - STAGE.x, -((city ? -866 : -262) - STAGE.z)), FX = Math.sin(DIR), FZ = -Math.cos(DIR);
 
 function deck() {
   const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#5b4030'; g.fillRect(0, 0, 512, 512); let s = 3; const R = () => (s = s * 16807 % 2147483647) / 2147483647;

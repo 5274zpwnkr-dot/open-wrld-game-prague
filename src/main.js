@@ -25,10 +25,16 @@ function resize() { const w = innerWidth, h = innerHeight; if (w === vw && h ===
 addEventListener('resize', resize); window.visualViewport?.addEventListener('resize', resize); resize();
 
 const car = new Car(SPECS[saved.car]), sound = new Sound(); let traffic = null, cars = null, dash = null, tilting = false, model = null, camMode = saved.cam ? 1 : 0, stage = null, garage = false, garageUI = null, blip = 0;
-const START = { edge: 'Smetanovo nábřeží', x: -86, z: 190, dir: 1 };
+const START = R.city ? { x: 245, z: -101, h: 0 } : { x: 1122, z: -196, h: Math.PI };
 const q = {}, e1 = {};
 /** Put the car on the right-hand lane of the nearest road. dir: 1 along the road, -1 against it */
 function putOnRoad(x, z, h) {
+  if (R.city) {
+    R.closest(x, z, h, e1);
+    car.place(e1.x, e1.z, e1.h, world);
+    cam.snap = true;
+    return;
+  }
   let best = 1e9, bi = null; for (const e of R.edges) for (let i = 0; i < e.n; i++) { const d = (e.x[i] - x) ** 2 + (e.z[i] - z) ** 2; if (d < best) { best = d; bi = [e, i]; } }
   const [e, i] = bi, eh = Math.atan2(e.tx[i], -e.tz[i]), dir = Math.cos(eh - h) >= 0 ? 1 : -1; let s = Math.min(e.len - 8, Math.max(8, i * e.step)); R.edgeAt(e, s, e1);
   const off = (e.ring ? 6.7 : e.road.wide ? 6.4 : e.w / 4) * dir; car.place(e1.x - e1.tz * off, e1.z + e1.tx * off, eh + (dir < 0 ? Math.PI : 0), world);
@@ -131,7 +137,8 @@ async function boot() {
   const fill = $('fill'), step = $('step'); let t = performance.now(); const next = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; requestAnimationFrame(() => c.port2.postMessage(0)); setTimeout(r, 120); });
   for (const [p, label] of world.build(renderer)) if (performance.now() - t > 28) { fill.style.transform = `scaleX(${p})`; step.textContent = label; await next(); t = performance.now(); }
   scene.add(world.group); setCar(saved.car, saved.paint[saved.car]); stage = new Stage(); scene.add(stage.group); traffic = new Traffic(world); traffic.on = !P.has('quiet'); cars = new TrafficView(traffic); scene.add(cars.group); dash = new Hud();
-  let sx = START.x, sz = START.z, sh = 0; const at = P.get('at'); if (at) { const a = at.split(',').map(Number); sx = a[0]; sz = a[1]; sh = (a[2] || 0) * Math.PI / 180; } putOnRoad(sx, sz, sh);
+  let sx = START.x, sz = START.z, sh = START.h; const at = P.get('at'); if (at) { const a = at.split(',').map(Number); sx = a[0]; sz = a[1]; sh = (a[2] || 0) * Math.PI / 180; } putOnRoad(sx, sz, sh);
+  if (world.stream) await world.stream.prime(view ? view[0] : car.x, view ? view[2] : car.z);
   fill.style.transform = 'scaleX(1)'; await next(); initControls(); on('reset', reset); on('camera', swapCamera); $('b-reset').onclick = reset; $('b-cam').onclick = swapCamera;
   sound.on = saved.sound; toggle('b-sound', saved.sound); $('b-sound').onclick = () => { saved.sound = !saved.sound; save(); toggle('b-sound', saved.sound); sound.setOn(saved.sound); }; $('b-garage').onclick = openGarage; for (const t of ['touchend', 'click', 'keydown']) addEventListener(t, () => sound.start(), { passive: true });
   $('b-tilt').onclick = () => setTilt(!tilting); $('b-centre').onclick = () => { centreTilt(); note('Straight ahead is set to how you hold the phone now.', 1.8); };

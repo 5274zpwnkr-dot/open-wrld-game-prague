@@ -14,6 +14,9 @@ export const save = () => { try { localStorage.setItem('prague-drive', JSON.stri
 
 /** cb: pick(car, paint) when something else is chosen, drive() for the big button */
 export function initGarage(cb) {
+  const settings = $('settings');
+  $('g-settings').onclick = () => settings.showModal();
+  $('settings-close').onclick = () => settings.close();
   const tabs = $('g-tabs'), paints = $('g-paints'), fig = $('g-fig');
   for (const id in INFO) { const b = document.createElement('button'); b.textContent = INFO[id].tab; b.dataset.id = id; b.onclick = () => { if (saved.car === id) return; saved.car = id; save(); show(); cb.pick(id, saved.paint[id]); }; tabs.append(b); }
   const show = () => {

@@ -1,3 +1,6 @@
 #!/bin/sh
-# Syntax check of every module.
-for f in "$(dirname "$0")"/../src/*.js; do node --input-type=module --check < "$f" >/tmp/chk 2>&1 || { echo "BAD $f"; head -5 /tmp/chk; }; done
+# Check every module without writing any files. Stop on the first failure.
+set -eu
+for f in "$(dirname "$0")"/../src/*.js "$(dirname "$0")"/*.js "$(dirname "$0")"/*.mjs; do
+  node --input-type=module --check < "$f" || { echo "BAD $f"; exit 1; }
+done

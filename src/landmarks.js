@@ -1,10 +1,27 @@
 // The sights of Prague: where they stand and how they are built.
 import { T } from './layers.js';
-import { terrain, edges, edgeAt } from './roads.js';
+import { city, terrain, edges, edgeAt } from './roads.js';
 import { tube, disc } from './kit.js';
 const PI = Math.PI;
 // id: [x, z, heading, name on the map]
-export const SITES = {
+export const SITES = city ? {
+  basilica: [-531.6, -912.9, -.335, 'Bazilika svatého Jiří'],
+  black: [-356, -991.9, -.335, 'Černá věž'],
+  daliborka: [-363.1, -1037.4, -.335, 'Daliborka'],
+  vitus: [-675.3, -874.2, -.356, 'Katedrála sv. Víta'],
+  castle: [-600, -820, -.335, 'Pražský hrad'],
+  nicholas: [-486.6, -553.3, .009, 'Sv. Mikuláš'],
+  petrin: [-1066.7, -56.5, 0, 'Petřínská rozhledna'],
+  theatre: [255.7, 235.5, 1.46, 'Národní divadlo'],
+  dancing: [298, 844, -.026, 'Tančící dům'],
+  tyn: [910.5, -524.3, -.313, 'Týnský chrám'],
+  hall: [764, -449, -.415, 'Orloj'],
+  powder: [1270.9, -472.2, 1.74, 'Prašná brána'],
+  museum: [1498, 454.7, -.729, 'Národní muzeum'],
+  horse: [1412, 358, -.729, 'Sv. Václav'],
+  rudolfinum: [390.8, -770.9, -1.302, 'Rudolfinum'],
+  bridge: [40, -400, .221, 'Karlův most'],
+} : {
   vitus: [-606, -320, 0.10, 'Katedrála sv. Víta'], castle: [-590, -280, 0.10, 'Pražský hrad'], nicholas: [-452, -132, 0.12, 'Sv. Mikuláš'], petrin: [-738, 126, 0, 'Petřínská rozhledna'],
   theatre: [-32, 321, -0.36, 'Národní divadlo'], dancing: [8, 666, -0.10, 'Tančící dům'], tyn: [338, -119, 0.05, 'Týnský chrám'], hall: [184, -106, -0.12, 'Orloj'],
   powder: [456, -81, 0, 'Prašná brána'], museum: [628, 480, -0.668, 'Národní muzeum'], horse: [570, 406.5, -0.668, 'Sv. Václav'], tower: [884, 172, 0.3, 'Žižkovská věž'], vysehrad: [62, 800, 0.05, 'Vyšehrad'], bridge: [-161, -32, 0, 'Karlův most'],
@@ -41,7 +58,7 @@ const G = (W, id, dy = 0, k = 1) => { const [x, z, a] = SITES[id], y = terrain(x
 
 // ---------------------------------------------------------------- St. Vitus Cathedral
 function vitus(W) {
-  const b = G(W, 'vitus', -0.5, 1.2), S = 0xeedcc0;
+  const b = G(W, 'vitus', -0.5, city ? 1.32 : 1.2), S = 0xeedcc0;
   b.ao0 = 0.55; b.mat(T.dark, S, 0.5, 0.9); b.box(-4, 0, 0, 66, 3, 34, 'nsew');
   for (const s of [-1, 1]) { // aisles, buttresses and flying arches
     b.ao0 = 0.6; s > 0 ? lancets(b, -36, 15, 30, 15, 2, 16, 9, S) : lancets(b, 30, -15, -36, -15, 2, 16, 9, S); b.rb = 0.3; b.mat(T.slate, 0x8f98a0); s > 0 ? b.quad(-36, 16, 15.6, 32, 16, 15.6, 32, 20, 7, -36, 20, 7) : b.quad(32, 16, -15.6, -36, 16, -15.6, -36, 20, -7, 32, 20, -7); b.rb = 0;
@@ -76,7 +93,7 @@ function castle(W) {
   // [from, to, floors, depth, set-back, tint, roof height]
   const P = [[-168, -146, 3, 26, 4, 0xfbf0d8, 6.5], [-146, -98, 4, 15, 0, 0xfaf0dc, 6], [-98, -62, 4, 16, 2.4, 0xf8ead0, 6.5], [-62, -8, 4, 15, 0, 0xfcf3e2, 6], [-8, 34, 5, 16, 1.6, 0xfaf0da, 5.5], [34, 58, 4, 15, 0, 0xf6e6c8, 6], [58, 92, 5, 18, 3, 0xf0dab4, 13], [92, 126, 3, 14, 0.6, 0xf9ecd4, 6], [126, 150, 4, 16, 2, 0xf3d9b8, 7], [150, 176, 3, 15, 0, 0xf7e8cc, 6]];
   for (const [x0, x1, n, d, sb, tint, rh] of P) {
-    const m = (x0 + x1) / 2, wx = cx + m * ca, wz = cz + m * sa, b = W.shell(wx, wz), y = 60.5 - Math.max(0, m - 60) * 0.045, w = x1 - x0, h = n * 4.7 + 1.6, nb = Math.round(w / 4); b.frame(wx, y, wz, a); const f = 7 - sb, k = f - d;
+    const m = (x0 + x1) / 2, wx = cx + m * ca, wz = cz + m * sa, b = W.shell(wx, wz), y = city ? terrain(wx,wz) : 60.5 - Math.max(0, m - 60) * 0.045, w = x1 - x0, h = n * 4.7 + 1.6, nb = Math.round(w / 4); b.frame(wx, y, wz, a); const f = 7 - sb, k = f - d;
     b.mat(T.quay, 0xf4dcb8, 0.75, 0.9); b.wall(-w / 2, f + 1.4, w / 2, f + 1.4, -16, 0.2); b.wall(-w / 2, k, -w / 2, f + 1.4, -16, 0.2); b.wall(w / 2, f + 1.4, w / 2, k, -16, 0.2); b.cap2([[-w / 2, k], [w / 2, k], [w / 2, f + 1.4], [-w / 2, f + 1.4]], 0.2);
     b.mat(T.castle, tint, 0.9, 1); const V = n * 4 / 8 * SIZE8; b.quad(-w / 2, 0.2, f, w / 2, 0.2, f, w / 2, h, f, -w / 2, h, f, 0, 0, nb * 4, n * 4); b.quad(w / 2, 0.2, k, -w / 2, 0.2, k, -w / 2, h, k, w / 2, h, k, 0, 0, nb * 4, n * 4); const s = Math.round(d / 4) * 4; b.quad(w / 2, 0.2, f, w / 2, 0.2, k, w / 2, h, k, w / 2, h, f, 0, 0, s, n * 4); b.quad(-w / 2, 0.2, k, -w / 2, 0.2, f, -w / 2, h, f, -w / 2, h, k, 0, 0, s, n * 4);
     cornice(b, 0, h - 0.2, (f + k) / 2, w, d, 0.6, 0.35, 0xfff6e6); b.rb = 0.3; b.mat(T.tiles, rh > 10 ? 0xc89884 : TILE, 0.92, 1); b.hip(0, h + 0.4, (f + k) / 2, w, d, rh, 0.5); b.rb = 0;
@@ -84,9 +101,9 @@ function castle(W) {
     if (n === 5 && rh < 10) { b.mat(T.sand, CREAM); b.box(0, h - 0.2, f - 0.2, 14, 1.2, 1, 'nsewt'); b.tri3(-7, h + 1, f + 0.3, 7, h + 1, f + 0.3, 0, h + 4.4, f + 0.3); b.mat(T.sand, CREAM); for (let i = 0; i < 6; i++) b.box(-6 + i * 2.4, 5, f + 0.35, 0.7, h - 5.4, 0.7, 'sew'); b.box(0, 4.2, f + 0.7, 14, 0.7, 1.6, 'sewtb'); }
   }
   // St. George's red basilica with two white towers, and the round Daliborka and Black towers at the eastern tip
-  const at = (x, z) => { const wx = cx + x * ca - z * sa, wz = cz + x * sa + z * ca, b = W.shell(wx, wz); b.frame(wx, Math.min(60.5, terrain(wx, wz)) - 0.5, wz, a); b.ao0 = 0.7; b.ao1 = 1; return b; };
-  let b = at(74, -34); b.mat(T.plaster, 0xd98c70); b.box(0, 0, 0, 30, 14, 13, 'nsew'); b.rb = 0.3; b.mat(T.tiles, TILE); b.push(0, 14, 0, PI / 2); b.gable(0, 0, 0, 13, 30, 6, 0.4, T.plaster); b.pop(); b.rb = 0; for (const z of [-5, 5]) { b.mat(T.sand, 0xfff2dc); b.box(13, 0, z, 5.4, 31, 5.4, 'nsew'); b.mat(T.metal, 0x3a3430); for (const y of [17, 21.5, 26]) for (const i of [-1, 1]) { b.box(13 + i * 1.1, y, z + 2.72, 0.9, 2.4, 0.06, 's'); b.box(15.72, y, z + i * 1.1, 0.06, 2.4, 0.9, 'e'); } b.rb = 0.3; b.mat(T.slate, 0xd8d0c8); b.spire(13, 31, z, 3.9, 10, 4); b.rb = 0; finial(b, 13, 40.5, z, 2); }
-  b = at(184, 2); b.mat(T.dark, STONE); b.box(0, -12, 0, 8, 32, 8, 'nsew'); b.rb = 0.3; b.mat(T.tiles, TILE); b.spire(0, 20, 0, 6.3, 9, 4); b.rb = 0; b = at(176, -26); b.mat(T.dark, STONE); b.lathe(0, 0, [[5.5, -12], [5.2, 13]], 12); b.rb = 0.3; b.mat(T.tiles, TILE); b.lathe(0, 0, [[6, 13], [0.05, 21]], 12); b.rb = 0;
+  const at = (x, z) => { const wx = cx + x * ca - z * sa, wz = cz + x * sa + z * ca, b = W.shell(wx, wz); b.frame(wx, Math.min(city ? Infinity : 60.5, terrain(wx, wz)) - 0.5, wz, a); b.ao0 = 0.7; b.ao1 = 1; return b; };
+  let b = city ? G(W, 'basilica') : at(74, -34); b.mat(T.plaster, 0xd98c70); b.box(0, 0, 0, 30, 14, 13, 'nsew'); b.rb = 0.3; b.mat(T.tiles, TILE); b.push(0, 14, 0, PI / 2); b.gable(0, 0, 0, 13, 30, 6, 0.4, T.plaster); b.pop(); b.rb = 0; for (const z of [-5, 5]) { b.mat(T.sand, 0xfff2dc); b.box(13, 0, z, 5.4, 31, 5.4, 'nsew'); b.mat(T.metal, 0x3a3430); for (const y of [17, 21.5, 26]) for (const i of [-1, 1]) { b.box(13 + i * 1.1, y, z + 2.72, 0.9, 2.4, 0.06, 's'); b.box(15.72, y, z + i * 1.1, 0.06, 2.4, 0.9, 'e'); } b.rb = 0.3; b.mat(T.slate, 0xd8d0c8); b.spire(13, 31, z, 3.9, 10, 4); b.rb = 0; finial(b, 13, 40.5, z, 2); }
+  b = city ? G(W, 'black') : at(184, 2); b.mat(T.dark, STONE); b.box(0, -12, 0, 8, 32, 8, 'nsew'); b.rb = 0.3; b.mat(T.tiles, TILE); b.spire(0, 20, 0, 6.3, 9, 4); b.rb = 0; b = city ? G(W, 'daliborka') : at(176, -26); b.mat(T.dark, STONE); b.lathe(0, 0, [[5.5, -12], [5.2, 13]], 12); b.rb = 0.3; b.mat(T.tiles, TILE); b.lathe(0, 0, [[6, 13], [0.05, 21]], 12); b.rb = 0;
   // courtyard wings on the north side
   for (const [x, z, w, d, h] of [[-130, -30, 14, 42, 15], [-60, -34, 60, 13, 14], [-96, -52, 74, 13, 15]]) { b = at(x, z); b.mat(T.castle, 0xf8ecd4, 0.7, 1); b.box(0, 0, 0, w, h, d, 'nsew'); b.rb = 0.3; b.mat(T.tiles, TILE); b.hip(0, h, 0, w, d, 5.5, 0.5); b.rb = 0; }
 }
@@ -124,7 +141,7 @@ function petrin(W) {
 
 // ---------------------------------------------------------------- National Theatre: blue roof, golden edges
 function theatre(W) {
-  const b = G(W, 'theatre', -0.4), C = 0xf6deb4, w = 52, d = 33; b.ao0 = 0.6;
+  const b = G(W, 'theatre', city ? -1.2 : -.4), C = 0xf6deb4, w = 52, d = 33; b.ao0 = 0.6;
   b.mat(T.rustic, C, 0.55, 1); b.box(0, 0, 0, w, 7, d, 'nsew'); cornice(b, 0, 7, 0, w, d, 0.6, 0.4, 0xfceacb);
   b.mat(T.sand, C, 0.9, 1); b.box(0, 7.6, 0, w - 0.6, 12, d - 0.6, 'nsew');
   const arches = (n, len, fx) => { for (let i = 0; i < n; i++) { const x = -len / 2 + (i + 0.5) * len / n; fx(() => { b.mat(T.shopA, 0xffeccc); b.quad(x - 1.7, 8.6, 0.12, x + 1.7, 8.6, 0.12, x + 1.7, 14.6, 0.12, x - 1.7, 14.6, 0.12, 4.2 + 0.66, 0.62, 8.4 - 0.66, 3.62); b.mat(T.metal, 0x504640); b.quad(x - 1, 1, 0.42, x + 1, 1, 0.42, x + 1, 4.6, 0.42, x - 1, 4.6, 0.42); disc(b, x, 4.6, 0.41, 1, 10); b.mat(T.sand, 0xffefd2); for (const s of [-1, 1]) b.lathe(x + s * len / n / 2, 0.55, [[0.55, 7.7], [0.46, 8.4], [0.42, 16.6], [0.7, 17.2], [0.7, 17.6]], 7); b.mat(T.sand, 0xffe9c6); b.box(x, 15.4, 0.2, 2.6, 1.5, 0.3, 'sew'); }); } };
@@ -180,13 +197,14 @@ function tyn(W) {
 }
 // ---------------------------------------------------------------- Old Town Hall with the Astronomical Clock
 function hall(W) {
-  let b = G(W, 'hall', 0); b.frame(SITES.hall[0], 7, SITES.hall[1], SITES.hall[2]); const S = 0xe8d6b8; b.ao0 = 0.6;
+  let b = G(W, 'hall', 0); if (!city) b.frame(SITES.hall[0], 7, SITES.hall[1], SITES.hall[2]); const S = 0xe8d6b8; b.ao0 = 0.6;
   b.mat(T.dark, S, 0.6, 1); b.box(0, 0, 0, 9.4, 40, 9.4, 'nsew'); for (const y of [13, 26, 39.4]) cornice(b, 0, y, 0, 9.4, 9.4, 0.5, 0.3, S); b.ao0 = 1; for (const [dx, dz, h] of [[0, 1, 0], [1, 0, -PI / 2], [-1, 0, PI / 2], [0, -1, PI]]) { b.push(dx * 4.75, 0, dz * 4.75, h); lancets(b, -2.2, 0, 2.2, 0, 27.5, 38, 1, S); b.mat(T.clock, 0xffffff); b.quad(-1.9, 20.4, 0.06, 1.9, 20.4, 0.06, 1.9, 24.2, 0.06, -1.9, 24.2, 0.06, 0.01, 0.26, 0.49, 0.74); b.pop(); }
   b.mat(T.dark, S); b.box(0, 39.9, 0, 11, 1.4, 11, 'nsewtb'); crenels(b, 0, 41.3, 0, 10.6, 10.6); b.mat(T.dark, S); b.box(0, 41.3, 0, 7.6, 4.4, 7.6, 'nsew'); wedgeRoof(b, 0, 45.7, 0, 9.4, 9.4, 10.5, 2.4, 0); for (const i of [-1, 1]) for (const k of [-1, 1]) turret(b, i * 4.9, 41, k * 4.9, 0.9, 2.8, 4.4); b.mat(T.copper, COPPER); b.lathe(0, 0, [[1.3, 55], [1.3, 58], [1.7, 58.4], [0.1, 63]], 8, true); finial(b, 0, 62.6, 0, 3);
   // the Orloj on the south side, in its own stone frame, and once more towards the square
   for (const h of [0, -PI / 2]) { b.push(0, 0, 0, h); b.mat(T.sand, 0xd8bc90, 0.7, 1); b.box(0, 0, 5.0, 6.4, 12.2, 1.2, 'sewt'); b.mat(T.dark, 0xc8ac84); for (const s of [-1, 1]) { b.box(s * 3.3, 0, 5.3, 0.8, 12.6, 1.6, 'sew'); pinnacle(b, s * 3.3, 12.6, 5.3, 0.9, 4); } b.rb = 0.3; b.mat(T.slate, 0x8a7a6a); b.quad(-3.9, 12.2, 6.5, 3.9, 12.2, 6.5, 0.01, 15.4, 4.7, -0.01, 15.4, 4.7); b.rb = 0; b.mat(T.clock, 0xffffff); b.quad(-2.5, 5.2, 5.66, 2.5, 5.2, 5.66, 2.5, 10.2, 5.66, -2.5, 10.2, 5.66, 0.005, 0.255, 0.495, 0.745); b.quad(-1.8, 1.2, 5.66, 1.8, 1.2, 5.66, 1.8, 4.8, 5.66, -1.8, 4.8, 5.66, 0.505, 0.255, 0.995, 0.745); b.mat(T.sand, 0xe8cfa2); ring(b, 0, 7.7, 5.72, 2.4, 2.75, 24); ring(b, 0, 3.0, 5.72, 1.72, 2.0, 20); for (const s of [-1, 1]) { b.mat(T.metal, 0x2c3a50); b.quad(s * 1.1 - 0.6, 10.5, 5.67, s * 1.1 + 0.6, 10.5, 5.67, s * 1.1 + 0.6, 11.7, 5.67, s * 1.1 - 0.6, 11.7, 5.67); for (const y of [2.4, 5.6]) { b.mat(T.gold, 0xe0b080); tube(b, [[s * 2.85, y, 5.9, 0.2], [s * 2.85, y + 0.8, 5.9, 0.24], [s * 2.85, y + 1.2, 5.9, 0.1], [s * 2.85, y + 1.45, 5.9, 0.15]], 5); } } b.pop(); }
   // the town hall wing behind: rows of houses with sgraffito and a rosy front
-  b = W.shell(158, -108); b.frame(158, 7, -108, SITES.hall[2]); for (const [z, w, tint, L, h] of [[-7, 13, 0xf0b8a0, 'f3', 15], [6.6, 13.4, 0xf4e6c8, 'f1', 16.5]]) { b.mat(T.shopB, 0xf6e2c4, 0.6, 1); b.box(0, 0, z, 34, 4.3, w, 'nsew'); b.mat(T[L], tint); b.box(0, 4.3, z, 34, h - 4.3, w, 'nsew'); cornice(b, 0, h, z, 34, w, 0.5, 0.4); b.rb = 0.3; b.mat(T.tiles, TILE); b.push(0, h + 0.5, z, PI / 2); b.gable(0, 0, 0, w, 34, 6, 0.3, T.plaster); b.pop(); b.rb = 0; }
+  const ax = city ? 739 : 158, az = city ? -441 : -108;
+  b = W.shell(ax, az); b.frame(ax, city ? terrain(ax,az) : 7, az, SITES.hall[2]); for (const [z, w, tint, L, h] of [[-7, 13, 0xf0b8a0, 'f3', 15], [6.6, 13.4, 0xf4e6c8, 'f1', 16.5]]) { b.mat(T.shopB, 0xf6e2c4, 0.6, 1); b.box(0, 0, z, 34, 4.3, w, 'nsew'); b.mat(T[L], tint); b.box(0, 4.3, z, 34, h - 4.3, w, 'nsew'); cornice(b, 0, h, z, 34, w, 0.5, 0.4); b.rb = 0.3; b.mat(T.tiles, TILE); b.push(0, h + 0.5, z, PI / 2); b.gable(0, 0, 0, w, 34, 6, 0.3, T.plaster); b.pop(); b.rb = 0; }
 }
 // ---------------------------------------------------------------- Powder Tower
 function gateFrame(W, e, s, dy = 0) { const o = edgeAt(e, s, {}); const b = W.shell(o.x, o.z); b.frame(o.x, o.y + dy, o.z, Math.atan2(o.tx, -o.tz)); return b; } // local -z along the road
@@ -198,10 +216,10 @@ export function bridgeTower(b, { w, d, gate, h, roof, ridge, aw, tint: S }) {
   for (const k of [-1, 1]) { for (const [x, y] of [[-w * 0.3, gate + 1.6], [w * 0.3, gate + 1.6], [0, gate + 2.6], [-w * 0.24, m + 1.4], [w * 0.24, m + 1.4]]) { const z = k * (d / 2 + 0.1); b.mat(T.sand, 0xe6cfa6); tube(b, [[x, y, z, 0.42], [x, y + 1.5, z, 0.38], [x, y + 2.2, z, 0.14], [x, y + 2.7, z, 0.26], [x, y + 2.95, z, 0.06]], 6); pinnacle(b, x, y + 3.4, z, 0.8, 2.2, S); } const c = [0xc85040, 0xe8c050, 0x5878a0]; for (let i = -3; i <= 3; i++) { b.mat(T.plain, c[(i + 3) % 3]); b.box(i * aw * 0.125, gate - 1.3, k * (d / 2 + 0.12), 0.8, 1, 0.24, 'nsewtb'); } }
   wedgeRoof(b, 0, h + 1.4, 0, w - 1.4, d - 1.4, roof, ridge, 0); for (const i of [-1, 1]) for (const k of [-1, 1]) turret(b, i * (w / 2 - 0.2), h, k * (d / 2 - 0.2), 1.35, 3.8, 7.6, 8, S);
 }
-function powder(W) { const e = edges.find(q => q.name === 'Celetná'); let s = 0, o = {}; for (; s < e.len; s++) if (edgeAt(e, s, o).x > SITES.powder[0]) break; bridgeTower(gateFrame(W, e, s), { w: 18, d: 12, gate: 13.4, h: 34, roof: 17, ridge: 7, aw: 11.7, tint: 0xd2bb9c }); }
+function powder(W) { const e = edges.find(q => q.name === 'Celetná'); let s = 0, o = {}; for (; !city && s < e.len; s++) if (edgeAt(e, s, o).x > SITES.powder[0]) break; bridgeTower(city ? G(W, 'powder') : gateFrame(W, e, s), { w: 18, d: 12, gate: 13.4, h: 34, roof: 17, ridge: 7, aw: 11.7, tint: 0xd2bb9c }); }
 // ---------------------------------------------------------------- National Museum
 function museum(W) {
-  const [x, z, a] = SITES.museum, b = W.shell(x, z); b.frame(x, 21, z, a); const C = 0xf6e2bc, w = 92, d = 30; b.ao0 = 0.6; b.mat(T.quay, C, 0.6, 1); b.box(0, -8, 0, w + 6, 10.5, d + 8, 'nsewt'); b.push(0, 2.5, 0);
+  const [x, z, a] = SITES.museum, b = W.shell(x, z); b.frame(x, city ? terrain(x,z) : 21, z, a); const C = 0xf6e2bc, w = 92, d = 30; b.ao0 = 0.6; b.mat(T.quay, C, 0.6, 1); b.box(0, -8, 0, w + 6, 10.5, d + 8, 'nsewt'); b.push(0, 2.5, 0);
   b.mat(T.rustic, C, 0.6, 1); b.box(0, 0, 0, w, 5.6, d, 'nsew'); cornice(b, 0, 5.6, 0, w, d, 0.5, 0.35, 0xfff0d2); b.mat(T.f2, C, 0.9, 1); b.box(0, 6.1, 0, w - 0.6, 13, d - 0.6, 'nsew'); cornice(b, 0, 19, 0, w, d, 1.2, 0.9, 0xfff0d2); b.mat(T.sand, C); b.box(0, 20.2, 0, w - 2, 1.6, d - 2, 'nsewt');
   for (let i = 0; i < 24; i++) { const X = -w / 2 + 2 + i * (w - 4) / 23; if (Math.abs(X) < 11) continue; b.mat(T.sand, 0xfff0d4); b.lathe(X, -d / 2 - 0.35, [[0.52, 6], [0.44, 17.6], [0.75, 18.4]], 6); }
   // corner pavilions with small domes
@@ -218,7 +236,7 @@ function museum(W) {
 }
 // ---------------------------------------------------------------- St. Wenceslas on his horse
 function wenceslas(W) {
-  const [x, z, a] = SITES.horse, b = W.props(x, z); b.frame(x, 18.9, z, a); b.mat(T.sand, 0xd8c8b4, 0.7, 1); b.box(0, 0, 0, 5.4, 0.5, 7.4); b.box(0, 0.5, 0, 4.4, 0.5, 6.2); b.mat(T.dark, 0xd8c4ac, 0.7, 1); b.box(0, 1, 0, 2.4, 3.6, 4.2); b.mat(T.sand, 0xe0ccb0); b.box(0, 4.6, 0, 3, 0.4, 4.8, 'nsewtb'); const M = 0x66705c;
+  const [x, z, a] = SITES.horse, b = city ? W.shell(x,z) : W.props(x, z); b.frame(x, city ? terrain(x,z) : 18.9, z, a); b.mat(T.sand, 0xd8c8b4, 0.7, 1); b.box(0, 0, 0, 5.4, 0.5, 7.4); b.box(0, 0.5, 0, 4.4, 0.5, 6.2); b.mat(T.dark, 0xd8c4ac, 0.7, 1); b.box(0, 1, 0, 2.4, 3.6, 4.2); b.mat(T.sand, 0xe0ccb0); b.box(0, 4.6, 0, 3, 0.4, 4.8, 'nsewtb'); const M = 0x66705c;
   b.mat(T.copper, M, 1, 1); horse(b, 0, 5, 0.1, 1.55); tube(b, [[0, 7.7, 0.1, 0.62], [0, 8.8, 0.05, 0.55], [0, 9.6, 0, 0.42], [0, 9.9, 0, 0.18], [0, 10.4, 0, 0.32], [0, 10.9, 0, 0.12]], 7); for (const s of [-1, 1]) { tube(b, [[s * 0.55, 8, 0, 0.3], [s * 0.86, 7, -0.4, 0.22], [s * 0.86, 5.9, -0.1, 0.16]], 5); tube(b, [[s * 0.5, 9.5, 0, 0.2], [s * 0.86, 8.9, -0.3, 0.15], [s * 0.7, 8.8, -0.9, 0.12]], 5); } b.beam(0.86, 6.6, -0.9, 0.86, 13.4, -0.9, 0.12); b.beam(0.86, 12.6, -0.9, 0.86, 12.4, 0.7, 0.05, 0.9);
   for (const i of [-1, 1]) for (const k of [-1, 1]) { b.mat(T.sand, 0xd8c8b0); b.box(i * 2.0, 1, k * 2.7, 1, 1.3, 1); b.mat(T.copper, M); tube(b, [[i * 2, 2.3, k * 2.7, 0.42], [i * 2, 3.5, k * 2.7, 0.36], [i * 2, 4.0, k * 2.7, 0.14], [i * 2, 4.4, k * 2.7, 0.22], [i * 2, 4.65, k * 2.7, 0.05]], 6); }
   W.obs.box(x, z, 2.9, 3.9, a);
@@ -236,5 +254,5 @@ function vysehrad(W) { // St. Peter and Paul with its two dark filigree spires, 
   const b = G(W, 'vysehrad', -0.4), S = 0xe6d0ae; b.ao0 = 0.6; lancetBox(b, 5, 0, 0, 34, 17, 16, 6, 2, S); b.rb = 0.3; b.mat(T.slate, 0x9a9aa0); b.push(5, 17, 0, PI / 2); b.gable(0, 0, 0, 16, 34, 10, 0.4, T.dark); b.pop(); b.rb = 0; b.mat(T.dark, S, 0.6, 1); b.box(-14, 0, 0, 5, 22, 7, 'w'); b.tri3(-16.5, 22, -3.6, -16.5, 22, 3.6, -16.5, 31, 0); for (const s of [-1, 1]) { b.ao0 = 0.6; lancetBox(b, -14, 0, s * 7.2, 7, 16, 7, 1, 1, S); b.ao0 = 1; lancetBox(b, -14, 16, s * 7.2, 6.4, 14, 6.4, 1, 1, S); cornice(b, -14, 30, s * 7.2, 6.4, 6.4, 0.6, 0.4, S); for (const i of [-1, 1]) for (const k of [-1, 1]) pinnacle(b, -14 + i * 3, 30, s * 7.2 + k * 3, 1, 7, S); b.rb = 0.3; b.mat(T.dark, 0xb8a48c); b.lathe(-14, s * 7.2, [[3, 30.6], [1.5, 42], [0.06, 52]], 8, true); b.rb = 0; finial(b, -14, 51.6, s * 7.2, 3); }
 }
 export function* buildLandmarks(W) {
-  const F = [vitus, castle, nicholas, petrin, theatre, dancing, tyn, hall, powder, museum, wenceslas, zizkov, vysehrad]; let i = 0; for (const f of F) { f(W); yield ++i / F.length; } W.obs.box(SITES.hall[0], SITES.hall[1], 5.6, 5.9, SITES.hall[2]);
+  const F = [vitus, castle, nicholas, petrin, theatre, dancing, tyn, hall, powder, museum, wenceslas]; if (!city) F.push(zizkov, vysehrad); let i = 0; for (const f of F) { f(W); yield ++i / F.length; } W.obs.box(SITES.hall[0], SITES.hall[1], 5.6, 5.9, SITES.hall[2]);
 }

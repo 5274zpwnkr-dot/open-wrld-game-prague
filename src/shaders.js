@@ -1,11 +1,12 @@
 // Light, haze and sky shared by every material, so the whole city sits in the same golden hour.
 import * as THREE from 'three';
+import { city } from './mapdata.js';
 import { T } from './layers.js';
 
 const AZ = 247 * Math.PI / 180, EL = 22 * Math.PI / 180;
 export const SUN = new THREE.Vector3(Math.sin(AZ) * Math.cos(EL), Math.sin(EL), -Math.cos(AZ) * Math.cos(EL));
 export const SUN_TAN = Math.tan(EL), SUN_H = [Math.sin(AZ), -Math.cos(AZ)];
-export const FIELD_SIZE = 2640;
+export const FIELD_SIZE = city ? 4224 : 2640;
 
 export const U = {
   uSun: { value: SUN }, uField: { value: null }, uBlur: { value: null }, uLayers: { value: null }, uTime: { value: 0 }, uTunnel: { value: 0 },
@@ -48,7 +49,7 @@ vec3 ambientLight( vec3 n, vec3 wp, float ao ) {
   vec3 sky = vec3( 0.54, 0.60, 0.79 ), gr = vec3( 0.50, 0.37, 0.27 ), warm = vec3( 0.62, 0.40, 0.22 );
   vec3 a = mix( gr, sky, up ) + warm * w * 0.55 + vec3( 0.16, 0.10, 0.09 ) * ( 1.0 - w );
   // the tunnel has its own warm lamps
-  float tun = step( abs( wp.x ), 455.0 ) * step( abs( wp.z + 1130.0 ), 15.0 ) * step( wp.y, 23.0 ); if ( tun > 0.5 ) { float k = 0.72 + 0.28 * cos( ( wp.x + 450.0 ) * 0.5236 ); return vec3( 2.5, 1.85, 1.2 ) * ao * ( 0.62 + 0.38 * n.y * n.y ) * mix( 1.0, k, 0.55 ) + vec3( 2.2, 1.7, 1.2 ) * exp( - ( 456.0 - abs( wp.x ) ) * 0.05 ); }
+  float tun = ${city ? '0.0' : '1.0'} * step( abs( wp.x ), 455.0 ) * step( abs( wp.z + 1130.0 ), 15.0 ) * step( wp.y, 23.0 ); if ( tun > 0.5 ) { float k = 0.72 + 0.28 * cos( ( wp.x + 450.0 ) * 0.5236 ); return vec3( 2.5, 1.85, 1.2 ) * ao * ( 0.62 + 0.38 * n.y * n.y ) * mix( 1.0, k, 0.55 ) + vec3( 2.2, 1.7, 1.2 ) * exp( - ( 456.0 - abs( wp.x ) ) * 0.05 ); }
   float f = fieldAO( wp, n ) * ao; return a * f * 2.35 * ( vec3( 1.0 ) + ( 1.0 - f ) * vec3( 0.10, 0.0, - 0.06 ) );
 }
 `;

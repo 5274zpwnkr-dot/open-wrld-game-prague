@@ -10,6 +10,26 @@ No build step: plain ES modules, Three.js 0.187.0 from a CDN, everything else ge
 - `?debug=1` frame rate, draw calls, triangles, textures
 - `tools/` holds the automated checks (Node); the game itself does not need them
 
+## Update 5
+
+Tap the camera button to cycle through chase, bonnet and cockpit views.
+The game remembers your choice. Each car has its own dashboard, rotating
+steering wheel, live instruments and a second speed and gear display that
+stays visible through turns. The interiors are stylised.
+
+- Front and rear tyres respond separately to loose ground, cobbles and
+  loss of contact. The two turbo engines build boost under load. Gear
+  changes briefly ease the drive torque.
+- The sound follows engine speed, boost and shifts. Listen for changes
+  between the cabin and outside, and between cobbles and loose ground.
+- Impacts dent and scuff the body where the car made contact. The damage
+  is cosmetic. It stays with each car across paint and car changes in
+  the current session. **Reset** repairs the current car and returns it
+  to the road. Automatic recovery also repairs it.
+
+Run `node tools/test-cars.mjs` to check tyre contact, turbo response,
+local damage, repairs and engine waveforms for all three cars.
+
 ## Update 4
 
 Choose **Traffic** in the garage to cycle through Light, Normal and Busy.

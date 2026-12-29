@@ -2,6 +2,7 @@
 // lamps are painted from four sides, and one glossy material reflects the evening sky.
 import * as THREE from 'three';
 import { patch } from './shaders.js';
+import { bodyDamage } from './damage.js';
 import { paintCar } from './carpaint.js';
 
 const PI = Math.PI, lerp = (a, b, t) => a + (b - a) * t;
@@ -67,12 +68,13 @@ class Mesh {
     const map = new Map(); for (let i = 0; i < n; i++) if (this.k[i] === 0) { const k = `${Math.round(P[i * 3] * 2000)},${Math.round(P[i * 3 + 1] * 2000)},${Math.round(P[i * 3 + 2] * 2000)}`; const l = map.get(k); l ? l.push(i) : map.set(k, [i]); }
     for (const l of map.values()) if (l.length > 1) { let x = 0, y = 0, z = 0; for (const i of l) { x += N[i * 3]; y += N[i * 3 + 1]; z += N[i * 3 + 2]; } for (const i of l) { N[i * 3] = x; N[i * 3 + 1] = y; N[i * 3 + 2] = z; } }
     for (let i = 0; i < n; i++) { const l = Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1; N[i * 3] /= l; N[i * 3 + 1] /= l; N[i * 3 + 2] /= l; }
+    g.setAttribute('aDent', new THREE.BufferAttribute(new Float32Array(4*n),4));
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('aCol', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('aKind', new THREE.Float32BufferAttribute(this.k, 1)); g.setAttribute('aSide', new THREE.Float32BufferAttribute(this.s, 1)); g.setIndex(I); g.computeBoundingSphere(); return g;
   }
 }
 // ---------------------------------------------------------------- material
-const VERT = 'attribute vec3 aCol; attribute float aKind; attribute float aSide; varying float vSide; varying vec3 vCol; flat varying float vKind; varying vec3 vLP; varying vec3 vLN;';
-const FRAG = /* glsl */`varying float vSide; varying vec3 vCol; flat varying float vKind; varying vec3 vLP; varying vec3 vLN; uniform sampler2D tOv; uniform vec3 uPaint; uniform float uMetal; uniform float uBrake; uniform vec4 uW; uniform vec4 uDim;
+const VERT = 'attribute vec4 aDent; varying float vWear; attribute vec3 aCol; attribute float aKind; attribute float aSide; varying float vSide; varying vec3 vCol; flat varying float vKind; varying vec3 vLP; varying vec3 vLN;';
+const FRAG = /* glsl */`varying float vSide; varying vec3 vCol; flat varying float vKind; varying vec3 vLP; varying vec3 vLN; uniform sampler2D tOv; uniform vec3 uPaint; uniform float uMetal; uniform float uBrake; uniform float uReverse; varying float vWear; uniform vec4 uW; uniform vec4 uDim;
 // what the paint mirrors: sky above, a hazy skyline all around, dark road below
 vec3 mirror( vec3 d ) {
   float tun = step( abs( vWP.x ), 455.0 ) * step( abs( vWP.z + 1130.0 ), 15.0 ); if ( tun > 0.5 ) { float l = smoothstep( 0.55, 0.7, d.y ) * smoothstep( 0.2, 0.0, abs( abs( d.z ) - 0.45 ) ) * step( 0.42, fract( ( vWP.x + d.x / max( d.y, 0.2 ) * 6.0 ) / 12.0 ) ); return mix( vec3( 0.10, 0.08, 0.06 ), vec3( 0.42, 0.32, 0.22 ), smoothstep( -0.2, 0.3, d.y ) ) + vec3( 5.0, 4.0, 2.8 ) * l; }
@@ -94,6 +96,20 @@ const PRE = /* glsl */`
     if ( side > 0.5 || ln.y < 0.8 ) { float red = ov.a * smoothstep( 0.55, 0.8, oc.r ) * smoothstep( 0.30, 0.12, oc.g ) * step( uDim.w * 0.72, s ); glow += vec3( 1.0, 0.035, 0.015 ) * red * uBrake; }
     if ( s < uDim.w * 0.25 ) glow += vec3( 2.4, 2.3, 2.1 ) * ov.a * smoothstep( 0.95, 0.99, min( oc.r, min( oc.g, oc.b ) ) );
   } else if ( kind < 1.5 ) gloss = 0.08; else if ( kind < 2.5 ) { gloss = 0.55; metal = 0.7; } else if ( kind < 3.5 ) glow = vec3( 1.0, 0.035, 0.015 ) * uBrake; else if ( kind > 4.5 && kind < 5.5 ) glow = vec3( 2.6, 2.5, 2.3 ); else if ( kind > 5.5 ) gloss = 1.0;
+  if (kind > 6.5) glow=vec3(2.4,2.4,1.9)*uReverse;
+  if (vWear > .015) {
+    // Layer scratches across the dent on the original, undeformed surface.
+    float along = vLP.x + vLP.z*.83;
+    float grain = sin(49.0*along + 5.0*sin(28.0*vLP.y));
+    float stripe = sin(vLP.y*104.0 + along*9.0 + .6*sin(14.0*along));
+    float scratch = smoothstep(.84,1.1,stripe+.24*grain)*smoothstep(.11,.64,vWear);
+    float broken = smoothstep(.23,.72,vWear+.07*grain);
+    base = mix(base,vec3(.039,.032,.030),broken*.59);
+    base = mix(base,vec3(.27,.26,.24),scratch*.54);
+    gloss *= 1.0-.85*vWear;
+    metal *= 1.0-vWear;
+    glow *= 1.0-broken;
+  }
   diffuseColor.rgb = base * ( 1.0 - 0.55 * metal );
 `;
 const POST = /* glsl */`
@@ -104,7 +120,7 @@ const POST = /* glsl */`
 function carMaterial(u) {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff }); m.userData.tweak = sh => { Object.assign(sh.uniforms, u); };
   // the detail lookup has to run before lighting, so it takes the place of the colour map
-  const orig = patch(m, { key: 'car', ao: '1.0', bias: '1.2', vert: VERT, vertMain: 'vCol = aCol; vKind = aKind; vSide = aSide; vLP = position; vLN = normal;', frag: FRAG, post: POST }), f = orig.onBeforeCompile; m.onBeforeCompile = sh => { f(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', PRE); }; return m;
+  const orig = patch(m, { key: 'car', ao: '1.0', bias: '1.2', vert: VERT, vertMain: 'vCol = aCol; vKind = aKind; vSide = aSide; vWear = aDent.w; vLP = position - aDent.xyz; vLN = normal;', frag: FRAG, post: POST }), f = orig.onBeforeCompile; m.onBeforeCompile = sh => { f(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', PRE); }; return m;
 }
 // ---------------------------------------------------------------- body
 function buildBody(id, spec) {
@@ -136,6 +152,24 @@ function buildBody(id, spec) {
   { const [ms, y, x] = S.mirror; for (const k of [-1, 1]) { const z = zf + ms, X = k * (x + 0.055), n = 12, circ = (r, o, w = 0.108, h = 0.07) => Array.from({ length: n + 1 }, (_, j) => { const a = j / n * PI * 2, c = Math.cos(a), q = Math.sin(a); return [X + Math.sign(c) * Math.pow(Math.abs(c), 0.8) * w * r, y + 0.03 + Math.sign(q) * Math.pow(Math.abs(q), 0.8) * h * r, z + o + Math.max(0, k * c) * 0.035 * r]; });
     M.box(k * (x - 0.075), y - 0.028, z + 0.015, 0.20, 0.034, 0.075, 0x111112, 1); M.grid([circ(0, -0.085), circ(0.45, -0.078), circ(0.82, -0.05), circ(1, 0), circ(0.97, 0.05), circ(0.9, 0.06)], 0xffffff, 4, false); M.grid([circ(0.9, 0.06), circ(0.86, 0.052)], 0x0c0c0c, 1); M.grid([circ(0.86, 0.052), circ(0, 0.052)], 0x1a2632, 6); } }
   extras[id](M, S, spec, zf, len, xAt);
+  // Raised high stop light, recessed reversing lenses and rear diffuser.
+  const gt=id==='gt3', golf=id==='golf';
+  const rim=zf+(gt?4.475:golf?4.049:4.632);
+  const height=gt?1.179:golf?1.383:1.393;
+  M.box(0,height,rim,.43,.042,.055,0x231417,1);
+  for(let i=-5;i<=5;i++) M.box(i*.036,height,rim+.03,.032,.021,.01,0xbb1521,3);
+  for(const k of [-1,1]) {
+    const x=k*(gt?.535:golf?.48:.565), z=zf+len-S.bowR*(x/W)**2;
+    M.box(x,gt?.472:.527,z,.14,.044,.032,0x1b1b1c,1);
+    M.box(x,gt?.472:.527,z+.019,.116,.028,.012,0xafb8ba,7);
+    if (!gt) for(const offset of [.17,.31]) {
+      M.box(k*offset,.236,zf+len-.04,.015,.072,.126,0x121417,1);
+    }
+  }
+  if(!gt) {
+    const pos=golf?3.47:4.02;
+    M.box(0,curve(S.cab.y,pos)+.026,zf+pos,.06,.085,.179,0x17191e,6,.45,.26);
+  }
   return { geo: M.geometry(), zf, sF, sR, wy, Ra };
 }
 /** thin blade along the bumper: end 0 front / 1 rear, half width, height, thickness, how far it sticks out, depth */
@@ -180,9 +214,10 @@ export function blobTexture() { if (blobTex) return blobTex; const c = document.
 
 export function buildCar(spec, paintIndex = 0) {
   const id = spec.id, B = buildBody(id, spec), paint = PAINTS[id][paintIndex] || PAINTS[id][0], tex = new THREE.CanvasTexture(paintCar(id)); tex.anisotropy = 4; tex.colorSpace = THREE.NoColorSpace; tex.premultiplyAlpha = true;
-  const u = { tOv: { value: tex }, uPaint: { value: new THREE.Color(paint.color) }, uMetal: { value: paint.metal }, uBrake: { value: 0.35 }, uW: { value: new THREE.Vector4(B.sF, B.sR, B.wy, B.Ra) }, uDim: { value: new THREE.Vector4(B.zf, 0, SHAPES[id].W, spec.len) } };
+  const updateDamage=bodyDamage(B.geo);
+  const u = { uReverse:{value:0}, tOv: { value: tex }, uPaint: { value: new THREE.Color(paint.color) }, uMetal: { value: paint.metal }, uBrake: { value: 0.35 }, uW: { value: new THREE.Vector4(B.sF, B.sR, B.wy, B.Ra) }, uDim: { value: new THREE.Vector4(B.zf, 0, SHAPES[id].W, spec.len) } };
   const mat = carMaterial(u), group = new THREE.Group(), body = new THREE.Group(), mesh = new THREE.Mesh(B.geo, mat); mesh.castShadow = mesh.receiveShadow = true; body.add(mesh); group.add(body); const wg = buildWheel(id, spec), wheels = [], W = SHAPES[id].W, T = SHAPES[id].tyre;
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = new THREE.Group(), s = new THREE.Group(), w = new THREE.Mesh(wg, mat); w.castShadow = true; if (x < 0) w.rotation.y = PI; s.add(w); p.add(s); p.position.set(x * (W - T / 2 - 0.022), spec.wheelR, z * spec.L / 2); group.add(p); wheels.push({ pivot: p, spin: s, y: spec.wheelR }); }
   const bg = new THREE.PlaneGeometry(spec.wid * 1.28, spec.len * 1.12), bm = new THREE.MeshBasicMaterial({ map: blobTexture(), color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), blob = new THREE.Mesh(bg, bm); blob.rotation.x = -PI / 2; blob.position.set(0, 0.03, B.zf + spec.len / 2); blob.renderOrder = 2; group.add(blob);
-  return { group, body, wheels, id, paint: paintIndex, setPaint(i) { const p = PAINTS[id][i] || PAINTS[id][0]; u.uPaint.value.set(p.color); u.uMetal.value = p.metal; this.paint = i; }, setBrake(b) { u.uBrake.value += ((b ? 3.4 : 0.42) - u.uBrake.value) * 0.45; }, dispose() { B.geo.dispose(); wg.dispose(); bg.dispose(); bm.dispose(); tex.dispose(); mat.dispose(); } };
+  return { group, body, wheels, id, updateDamage, paint: paintIndex, setPaint(i) { const p = PAINTS[id][i] || PAINTS[id][0]; u.uPaint.value.set(p.color); u.uMetal.value = p.metal; this.paint = i; }, setBrake(b,reverse=false) { u.uReverse.value=reverse?1:0; u.uBrake.value += ((b ? 3.4 : 0.42) - u.uBrake.value) * 0.45; }, dispose() { B.geo.dispose(); wg.dispose(); bg.dispose(); bm.dispose(); tex.dispose(); mat.dispose(); } };
 }

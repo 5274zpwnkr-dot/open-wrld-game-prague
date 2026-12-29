@@ -59,7 +59,7 @@ export class Hud {
   update(dt, car, heading, cars) {
     const speed = Math.round(car.kmh), gear = car.reverse ? 'R' : speed < 1 ? 'N' : String(car.gear);
     const rev = Math.round(car.rpm/25)*25;
-    if (this.spec !== car.s || speed !== this.k || gear !== this.gear || rev !== this.rev) {
+    if (!this.dials.canvas.hidden && (this.spec !== car.s || speed !== this.k || gear !== this.gear || rev !== this.rev)) {
       if (this.spec !== car.s) { this.face = dialFace(car.s.redline); this.spec = car.s; }
       this.k = speed; this.gear = gear; this.rev = rev;
       const g = this.dials;

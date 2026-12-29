@@ -40,15 +40,20 @@ export class World {
   mid(x, z) { return this.tile('mid', x, z, BIG); }
 
   // ---- what the physics needs
-  query(x, z, q) { R.query(x, z, q); const e = q.edge >= 0 ? R.edges[q.edge] : null; q.cobble = q.plaza ? !q.plaza.garage : (e && (e.k === 'cobble' || e.k === 'bridge'));
-    if (q.sd > 0 && onSetts(this.courts,x,z)) { q.sd = 0; q.cobble = true; }
-    return q; }
-  height(x, z, q) {
+  // The centre and every tyre must see the surface at their own position.
+  // Keep the distance to the original street for the terrain blend.
+  surfaceAt(x, z, q) {
     R.query(x, z, q);
-    if (q.sd > 0) {
+    const distance = q.sd, e = q.edge >= 0 ? R.edges[q.edge] : null;
+    q.cobble = q.plaza ? !q.plaza.garage : (e && (e.k === 'cobble' || e.k === 'bridge'));
+    if (distance > 0 && onSetts(this.courts,x,z)) { q.sd = 0; q.cobble = true; }
+    return distance;
+  }
+  query(x, z, q) { this.surfaceAt(x,z,q); return q; }
+  height(x, z, q) {
+    const distance = this.surfaceAt(x,z,q);
+    if (distance > 0) {
       const ground = terrainHeight(this, x, z);
-      const distance=q.sd;
-      if (onSetts(this.courts,x,z)) q.sd = 0;
       if (distance >= 2) return ground;
       const road = q.y + (q.plaza || R.edges[q.edge]?.flush ? 0 : KERB);
       return road + (ground - road) * distance / 2;

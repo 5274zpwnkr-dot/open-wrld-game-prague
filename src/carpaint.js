@@ -82,5 +82,20 @@ const CARS = {
 };
 export function paintCar(id) {
   const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; g = c.getContext('2d'); const A = CARS[id], view = (ox, oy, sx, sy, tx, ty, f) => { g.save(); g.beginPath(); g.rect(ox, oy, 1024, 512); g.clip(); g.setTransform(sx, 0, 0, -sy, ox + tx * sx, oy + 512 - ty * sy); f(); g.restore(); };
-  view(0, 0, 1024 / 5.2, 512 / 1.6, 0, 0, A.side); view(0, 512, 1024 / 5.2, 512 / 2.1, 0, 1.05, A.top); view(1024, 0, 1024 / 2.1, 512 / 1.6, 1.05, 0, A.front); view(1024, 512, 1024 / 2.1, 512 / 1.6, 1.05, 0, A.rear); return c;
+  function rear() {
+    A.rear();
+    if (id!=='gt3') {
+      // Heated glass traces and rubber wiper blade.
+      for(let j=0;j<7;j++) line([[-.505,1.08+j*.034],[.505,1.08+j*.034]],.0035,'rgba(188,129,84,.48)');
+      line([[0,1.05],[.16,1.094],[.395,1.117]],.017,BLACK);
+      line([[.055,1.087],[.497,1.13]],.009,'#424347');
+      circle(0,1.058,.023,BLACK);
+    }
+    for (const x of [-.64,-.33,.33,.64]) {
+      const y=id==='gt3'?.41:.47;
+      circle(x,y,.017,'rgba(0,0,0,.68)');
+      circle(x,y,.012,'#8e9296');
+    }
+  }
+  view(0, 0, 1024 / 5.2, 512 / 1.6, 0, 0, A.side); view(0, 512, 1024 / 5.2, 512 / 2.1, 0, 1.05, A.top); view(1024, 0, 1024 / 2.1, 512 / 1.6, 1.05, 0, A.front); view(1024, 512, 1024 / 2.1, 512 / 1.6, 1.05, 0, rear); return c;
 }

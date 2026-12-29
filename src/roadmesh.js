@@ -40,7 +40,10 @@ const sideOf = (a, right) => { const r = a.end ? !right : right; return r ? a.e.
 const outer = code => code === 'q' || code === 'B' ? 0 : code === 'g' ? 1.2 : 1.6;
 
 function paveLayer(b, e, code) {
-  if (code === 'g') b.mat(T.asphalt, 0xb8b6b4); else if (e.k === 'bridge') b.mat(T.sand, 0xf0dcc0); else if (code === 't' || code === 's') b.mat(T.mosaic, 0xcfcac4); else b.mat(T.mosaic, 0xf4ece2);
+  if (code === 'g') b.mat(T.asphalt, 0xb8b6b4);
+  else if (e.k === 'bridge') b.mat(T.sand, 0xf0dcc0);
+  else if (code === 't' || code === 's') b.mat(T.mosaic, 0xcfcac4);
+  else b.mat(e.road.wide || e.x[0]<-170 ? T.chevron : T.mosaic, 0xf4ece2);
 }
 // One shallow, irregular depression per selected stretch. The visible patch
 // and wheel samples share the same centre, radius and depth.
@@ -62,6 +65,15 @@ function wear(W, e, start, end) {
       b.mat(T.asphalt, scale > 1 ? 0xb5aa98 : 0x888379);
       b.cap2(outline, surf(x,z) + (scale > 1 ? 0.019 : 0.025));
     }
+  }
+  // Utility repairs, more common on the approaches than the main boulevards.
+  for(let s=start+32+e.id%19; s<end-8; s+=e.main?119:68) {
+    edgeAt(e,s,p);
+    const d=(e.w/2-1.46)*(e.id%2 ? 1 : -1), b=W.detail(p.x,p.z);
+    b.mat(T.asphalt,e.road.tr?0xb9b7b4:0xc2bdb6);
+    stripe(b,e,s-1.3,s+1.5,d,1.2,.013,1.4);
+    b.mat(T.asphalt,0x918c85);
+    for(const sign of [-1,1]) stripe(b,e,s-1.3,s+1.5,d+.6*sign,.048,.016,1.4);
   }
   // Cast-iron kerb drains. Batch them into the existing detail tiles.
   for (let at = start + 16; at < end - 6; at += 42) {
@@ -186,7 +198,10 @@ export function rails(W, e, s0, s1) {
   const a = e.t0 ? 0 : 0;
   for (let s = 0; s < e.len; s += 40) {
     const t = Math.min(e.len, s + 40); edgeAt(e, (s + t) / 2, o1); const b = W.mid(o1.x, o1.z);
-    for (const c of [-1.75, 1.75]) { b.mat(T.setts, 0xb9b2ab); stripe(b, e, s, t, c, 2.35, 0.018, 4); b.mat(T.metal, 0xb8b2ac); for (const r of [-0.72, 0.72]) stripe(b, e, s, t, c + r, 0.11, 0.036, 4); }
+    for (const c of [-1.75, 1.75]) { b.mat(T.setts, 0xb9b2ab); stripe(b, e, s, t, c, 2.35, 0.018, 4); b.mat(T.metal, 0xb8b2ac); for (const r of [-0.72, 0.72]) {
+      b.mat(T.metal,0x544d42); stripe(b,e,s,t,c+r,.16,.03,4);
+      b.mat(T.metal,0xbab9b6); stripe(b,e,s,t,c+r+Math.sign(r)*.025,.082,.038,4);
+    } }
   }
 }
 /** tram curves where lines branch at a junction */

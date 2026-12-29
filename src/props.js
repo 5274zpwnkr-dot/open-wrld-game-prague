@@ -1,13 +1,14 @@
 // Everything that lines the streets: railings, hedges, lamps, trees, tram wires, cafés, signs, boats and the tunnel.
 import { terrainHeight } from './ground.js';
+import { furnishCourts } from './courts.js';
 import { T } from './layers.js';
+import { uv } from './streetart.js';
 import { surf, edges, edgeAt, nodes, query, PLAZAS, terrain, riverSd, ISLAND, isTunnel, noise } from './roads.js';
 import { rng, inBox } from './lots.js';
 import { sdAt } from './blocks.js';
 import { inPlaza, KERB, stripe } from './roadmesh.js';
 import { RESERVED, SITES } from './landmarks.js';
-import { PLATES } from './paint.js';
-import { tube, railing, lamp, wallLamp, mast, bench, bin, umbrella, planter, signPost, shelter, softCar, stall, CARCOL, tree, tall, rowBoat, steamer } from './kit.js';
+import { tube, railing, lamp, wallLamp, mast, bench, bin, umbrella, planter, signPost, shelter, softCar, stall, CARCOL, SOFTSIZE, tree, tall, rowBoat, steamer } from './kit.js';
 const PI = Math.PI, o = {}, q = {}, IRON = 0x565250;
 
 // ---------------------------------------------------------------- along the block outlines
@@ -57,7 +58,7 @@ function alongStreets(W) {
     // lamps: lanterns on the walls of narrow lanes, posts on the kerb elsewhere
     const step = old ? 24 : r.wide ? 26 : 30, n = Math.max(1, Math.round((s1 - s0) / step)), wires = [];
     for (let i = 0; i < n; i++) { const s = s0 + (i + 0.5) * (s1 - s0) / n, sg = i & 1 ? 1 : -1;
-      if (old && side(sg) === 'b') { const p = spot(W, 'props', e, s, sg * (e.H - 0.1), { clear: 0.1 }); if (p) wallLamp(p.b); continue; }
+      if (old && side(sg) === 'b') { const p = spot(W, 'props', e, s, sg * (e.H - 0.2), { clear: 0.1 }); if (p) wallLamp(p.b); continue; }
       for (const g of r.wide || side(-1) !== side(1) || e.w >= 13 ? [-1, 1] : [sg]) { const p = spot(W, 'props', e, s, g * (w2 + (old ? 0.35 : 0.55)), { clear: 0.2 }); if (!p) continue; if (r.main && !old && side(1) === 's' || r.climb) { mast(p.b, 7.5); } else lamp(p.b, side(g) === 'q' || r.wide ? 3 : e.w >= 12 ? 2 : 1, side(g) === 'q' ? 4.6 : 4.4); W.obs.circle(p.x, p.z, 0.16); if (side(g) === 'q' && i % 2) { /* flag-free */ } }
     }
     // trees
@@ -66,15 +67,46 @@ function alongStreets(W) {
     if (r.tr) { const m = Math.max(1, Math.round(e.len / 30)); for (let i = 0; i <= m; i++) { headingAt(e, e.len * i / m); wires.push([o.x, o.y + 5.7, o.z, -o.tz, o.tx]); } for (let i = 0; i <= m; i++) { const a = wires[i], b = W.props(a[0], a[2]); b.mat(T.metal, 0x2c2a2a); if (i && i < m && !inPlaza(a[0], a[2], 0)) { const H = e.H - 0.1; b.beam(a[0] - a[3] * H, a[1] + 1.3, a[2] - a[4] * H, a[0], a[1] + 0.5, a[2], 0.028); b.beam(a[0], a[1] + 0.5, a[2], a[0] + a[3] * H, a[1] + 1.3, a[2] + a[4] * H, 0.028); for (const c of [-1.75, 1.75]) b.beam(a[0] + a[3] * c, a[1], a[2] + a[4] * c, a[0] + a[3] * c, a[1] + 0.7, a[2] + a[4] * c, 0.025); for (const g of [-1, 1]) if (side(g) !== 'b') { const x = a[0] + a[3] * g * H, z = a[2] + a[4] * g * H; b.mat(T.metal, 0x5c6a60, 0.8, 1); b.lathe(x, z, [[0.12, a[1] - 5.7], [0.08, a[1] + 1.7]], 5); W.obs.circle(x, z, 0.12); } }
       if (i < m) { const c = wires[i + 1]; b.mat(T.metal, 0x2c2a2a); for (const k of [-1.75, 1.75]) { b.beam(a[0] + a[3] * k, a[1], a[2] + a[4] * k, c[0] + c[3] * k, c[1], c[2] + c[4] * k, 0.03); } } } }
     // parked cars, half on the kerb
-    if (!r.tr && e.w >= 12 && !r.climb && e.k !== 'cobble' && side(1) !== 't' && side(1) !== 'q') for (const g of [-1, 1]) { let s = s0 + 9 + R() * 10; while (s < s1 - 12) { const run = 1 + (R() * 4 | 0); for (let k = 0; k < run && s < s1 - 12; k++) { const p = spot(W, 'props', e, s, g * (w2 + 0.42), { clear: 0.2 }); if (p) { const t = R(), y = -KERB * 0.6; p.b.frame(p.x, p.y + y, p.z, p.h + (g > 0 ? 0 : 0) + (R() - 0.5) * 0.04); softCar(p.b, t < 0.55 ? 'hatch' : t < 0.88 ? 'sedan' : 'van', CARCOL[(R() * CARCOL.length) | 0], { lite: true }); W.obs.box(p.x, p.z, 0.92, 2.25, p.h); } s += 5.7 + R() * 1.4; } s += 7 + R() * 26; } }
+    if (!r.tr && e.w >= 12 && !r.climb && e.k !== 'cobble' && side(1) !== 't' && side(1) !== 'q') {
+      for (const g of [-1,1]) {
+        let s=s0+9+R()*10;
+        while(s<s1-12) {
+          const run=1+(R()*4|0);
+          for(let k=0;k<run && s<s1-12;k++) {
+            const p=spot(W,'props',e,s,g*(w2+.42),{clear:.2});
+            if(p) {
+              const t=R(), type=t<.55?'hatch':t<.88?'sedan':'van', angle=p.h+(R()-.5)*.04;
+              p.b.frame(p.x,p.y-KERB*.6,p.z,angle);
+              softCar(p.b,type,CARCOL[(R()*CARCOL.length)|0],{lite:true});
+              W.obs.box(p.x,p.z,...SOFTSIZE[type],angle);
+              const marks=W.mid(p.x,p.z);
+              marks.mat(T.paint,0x3c88db);
+              stripe(marks,e,s-2.8,s+2.8,g*(w2-1.08),.14,.033,2.8);
+              for(const t of [s-2.74,s+2.74]) stripe(marks,e,t-.06,t+.06,g*(w2-.61),.94,.034);
+            }
+            s+=5.7+R()*1.4;
+          }
+          s+=7+R()*26;
+        }
+      }
+    }
     // benches, bins, cafés and flower boxes where the pavement is wide
     if (r.p >= 3.5 && side(1) === 'b' && !r.climb) { let s = s0 + 14; while (s < s1 - 12) { for (const g of [-1, 1]) { if (side(g) !== 'b') continue; const t = R();
       if (r.wide) { const p = spot(W, 'props', e, s, g * (w2 + 5)); if (p) { if (t < 0.4) { bench(p.b); W.obs.box(p.x, p.z, 0.3, 0.95, p.h); } else if (t < 0.7) { planter(p.b, 3.2); W.obs.box(p.x, p.z, 0.45, 1.65, p.h); } else { umbrella(p.b, [0xc84038, 0x3c7a58, 0xe8c070][(R() * 3) | 0]); W.obs.circle(p.x, p.z, 1.1); } } }
       else if (t < 0.34 && r.p >= 4) { for (let k = 0; k < 3; k++) { const p = spot(W, 'props', e, s + k * 3.9, g * (e.H - 1.55)); if (p && Math.hypot(p.x - SITES.theatre[0], p.z - SITES.theatre[1]) > 46) { umbrella(p.b, [0xc84038, 0x3c7a58, 0xe8c070][(R() * 1 + t * 6) | 0], 1.5); W.obs.circle(p.x, p.z, 1.0); } } } else if (t < 0.6) { const p = spot(W, 'props', e, s, g * (e.H - 0.8)); if (p) { bench(p.b); W.obs.box(p.x, p.z, 0.3, 0.95, p.h); } } else if (t < 0.75) { const p = spot(W, 'props', e, s, g * (w2 + 0.6)); if (p) { bin(p.b); W.obs.circle(p.x, p.z, 0.2); } } } s += (r.wide ? 9 : 17) + R() * 6; } }
-    // street-name plates at both ends, manhole covers, speed signs
-    const pl = PLATES.findIndex(t => r.n.startsWith(t.replace(/ n(ám|ábř)\.$/, ' n'))); if (pl >= 0) for (const [s, g] of [[s0 + 3, 1], [s1 - 3, -1]]) if (side(g) === 'b') { const p = spot(W, 'props', e, s, g * (e.H - 0.12), { clear: 0.1 }); if (p) { p.b.mat(T.signs, 0xffffff); p.b.quad(0, 3.0, -0.95, 0, 3.0, 0.95, 0, 3.48, 0.95, 0, 3.48, -0.95, 0.002, 1 - (pl + 1) / 16 + 0.002, 0.498, 1 - pl / 16 - 0.002); } }
-    for (let s = s0 + 8 + R() * 20; s < s1; s += 34 + R() * 26) { headingAt(e, s); const d = (R() - 0.5) * e.w * 0.5, x = o.x - o.tz * d, z = o.z + o.tx * d, b = W.detail(x, z), y = surf(x, z) + 0.026; b.mat(T.metal, 0x5a5450); const c = b.v(x, y, z, 0, 1, 0, 0, 0), k = b.n; for (let i = 0; i < 10; i++) b.v(x + Math.cos(i * PI / 5) * 0.36, y, z + Math.sin(i * PI / 5) * 0.36, 0, 1, 0, Math.cos(i * PI / 5) * 0.4, Math.sin(i * PI / 5) * 0.4); for (let i = 0; i < 10; i++) b.tri(c, k + (i + 1) % 10, k + i); }
-    if (r.main && !old && e.len > 120) for (const [s, g] of [[s0 + 9, 1], [s1 - 9, -1]]) { const p = spot(W, 'props', e, s, g * (w2 + 0.5), { clear: 0.2 }); if (p) { const t = R(); p.b.frame(p.x, p.y, p.z, p.h + (g > 0 ? 0 : 0)); if (t < 0.5) signPost(p.b, 0.502, 0.502, 0.748, 0.748, 0.62, 0.62, 2.1); else signPost(p.b, 0.502, 0.752, 0.748, 0.998, 0.6, 0.6, 2.1); W.obs.circle(p.x, p.z, 0.1); } }
+    if (!old && r.p>=3 && e.len>85 && !r.climb) {
+      const p=spot(W,'props',e,s0+6,e.H-.54);
+      if(p && !W.obs.find(p.x,p.z,.8,[],true)) {
+        const b=p.b;
+        b.mat(T.metal,0x8d948c); b.box(0,0,0,.4,1.03,1.16);
+        b.mat(T.signs,0xffffff);
+        b.quad(-.21,.04,-.54,-.21,.04,.54,-.21,.99,.54,-.21,.99,-.54,...uv(0,400,128,112));
+        W.obs.box(p.x,p.z,.2,.58,p.h);
+      }
+    }
+    // Manhole covers and speed signs
+    for (let s = s0 + 8 + R() * 20; s < s1; s += 34 + R() * 26) { headingAt(e, s); const d = (R() - 0.5) * e.w * 0.5, x = o.x - o.tz * d, z = o.z + o.tx * d, b = W.detail(x, z), y = surf(x, z) + 0.026; b.mat(T.signs,0xffffff); const c = b.v(x, y, z, 0, 1, 0, .125, .46875), k = b.n; for (let i = 0; i < 10; i++) b.v(x + Math.cos(i * PI / 5) * 0.36, y, z + Math.sin(i * PI / 5) * 0.36, 0, 1, 0,  .125+Math.cos(i * PI / 5)*.122, .46875+Math.sin(i * PI / 5)*.122); for (let i = 0; i < 10; i++) b.tri(c, k + (i + 1) % 10, k + i); }
+    if (r.main && !old && e.len > 120) for (const [s, g] of [[s0 + 9, 1], [s1 - 9, -1]]) { const p = spot(W, 'props', e, s, g * (w2 + 0.5), { clear: 0.2 }); if (p) { const t = R(); p.b.frame(p.x, p.y, p.z, p.h); if (t < 0.5) signPost(p.b, 0.502, 0.502, 0.748, 0.748, 0.62, 0.62, 2.1, true); else signPost(p.b, 0.502, 0.752, 0.748, 0.998, 0.6, 0.6, 2.1); W.obs.circle(p.x, p.z, 0.1); } }
     // tram stops
     if (r.tr && e.len > 110 && !old && r.p >= 3.4) for (const g of [-1, 1]) { const s = g > 0 ? e.len * 0.36 : e.len * 0.64, p = spot(W, 'props', e, s, g * (e.H - 1.05)); if (p) { shelter(p.b); W.obs.box(p.x + Math.cos(p.h) * 0.35, p.z + Math.sin(p.h) * 0.35, 0.45, 2.7, p.h); const t = spot(W, 'props', e, s - g * 6, g * (w2 + 0.6), { clear: 0.2 }); if (t) { signPost(t.b, 0.752, 0.752, 0.998, 0.998, 0.7, 0.7, 2.3); W.obs.circle(t.x, t.z, 0.1); } } }
   }
@@ -95,6 +127,12 @@ function ringRoad(W) {
   for (let i = 0; i < N; i++) { const x0 = X(i), x1 = X(i + 1), b = W.shell((x0 + x1) / 2, Z); for (const sg of [-1, 1]) { let v = 0; for (let k = 0; k < pr.length - 1; k++) { const [d0, h0] = pr[k], [d1, h1] = pr[k + 1], y0 = surf(x0, Z + sg * Math.min(14, d0 + 0.5)), y1 = surf(x1, Z + sg * Math.min(14, d0 + 0.5)), dl = Math.hypot(d1 - d0, h1 - h0), z0 = Z + sg * d0, z1 = Z + sg * d1; const wall = k === 0 || k === 6; b.mat(wall ? T.tunnel : T.plain, wall ? 0xffffff : 0xb4b2b0, wall ? 0.75 : 0.6, wall ? 0.75 : 0.6); const up = k === 6 ? [6, 0] : k === 0 ? [0, 6] : [v, v + dl]; const A = [x0, y0 + h0, z0], B = [x1, y1 + h0, z0], C = [x1, y1 + h1, z1], D = [x0, y0 + h1, z1]; sg > 0 ? b.quad(...A, ...B, ...C, ...D, x0, up[0], x1, up[1]) : b.quad(...B, ...A, ...D, ...C, -x1, up[0], -x0, up[1]); v += dl; }
       for (const d of [4.4, 10.8]) { const y = surf(x0 + 5, Z + sg * d) + (d < 5 ? 6.98 : 7.0), z = Z + sg * d; b.glow = 1; b.mat(T.plain, 0xffe8c4); b.quad(x0 + 2, y, z - 0.22, x0 + 9, y, z - 0.22, x0 + 9, y, z + 0.22, x0 + 2, y, z + 0.22); b.glow = 0; }
       { const y = surf(x0 + 6, Z + sg * 2) + 5.9; b.mat(T.metal, 0x8a8c90); for (const d of [2.3, 12.9]) b.box(x0 + 6, y, Z + sg * d, 12, 0.12, 0.5, 'nsb'); } // cable trays
+      if(i===1 || i===N-3) {
+        b.push(x0+6,surf(x0+6,Z+sg*14),Z+sg*14.64,sg>0?PI:0);
+        b.mat(T.signs,0xffffff);
+        b.quad(-1.32,.2,0,1.32,.2,0,1.32,2.35,0,-1.32,2.35,0,...uv(128,400,128,112));
+        b.pop();
+      }
       if (i % 5 === 2) for (const [d, f] of [[0.56, sg], [14.64, -sg]]) { const y = surf(x0 + 3, Z + sg * 2), z = Z + sg * d; b.push(x0 + 3, y, z, f > 0 ? 0 : PI); b.mat(T.plain, 0x1f8a4c); b.glow = 0.55; b.quad(-0.7, 2.1, 0, 0.7, 2.1, 0, 0.7, 2.75, 0, -0.7, 2.75, 0); b.mat(T.plain, 0xffffff); b.quad(-0.45, 2.3, 0.01, 0.15, 2.3, 0.01, 0.15, 2.55, 0.01, -0.45, 2.55, 0.01); b.tri3(0.18, 2.22, 0.01, 0.5, 2.425, 0.01, 0.18, 2.63, 0.01); b.glow = 0; b.mat(T.plain, 0x4a4e52); b.quad(-0.6, 0, 0.005, 0.6, 0, 0.005, 0.6, 2.0, 0.005, -0.6, 2.0, 0.005); b.pop(); }
       if (i % 8 === 4) { b.mat(T.metal, 0xb0b4b6); const y = surf(x0, Z) + 6.4, z = Z + sg * 7.6; for (const j of [-1.1, 1.1]) { b.push(x0 + 6, y, z + j, PI / 2); tube(b, [[0, 0, -1.6, 0.5], [0, 0, 1.6, 0.5]], 8); b.pop(); } } } }
   for (const sx of [-1, 1]) { const x = sx * 449.5, y = surf(sx * 456, Z), b = W.shell(sx * 456, Z); b.mat(T.quay, 0xeadcc6, 0.75, 1); b.box(x, y + 7.45, Z, 13.4, 3.4, 60, 'nsewt'); for (const sg of [-1, 1]) b.box(x, y - 3, Z + sg * 22.4, 13.4, 10.6, 15.3, 'nsew'); b.box(x, y - 0.5, Z, 13.4, 8, 1.0, 'ew'); b.mat(T.sand, 0xf4e2c4); b.box(x, y + 10.8, Z, 14.2, 0.6, 61, 'nsewtb');
@@ -149,4 +187,5 @@ export function* buildProps(W) {
   // quick test whether a point lies inside a house plot
   const cells = new Map(); for (const l of W.lots) { const x = (l.p[0][0] + l.p[2][0]) / 2, z = (l.p[0][1] + l.p[2][1]) / 2, k = Math.floor(x / 24) * 1000 + Math.floor(z / 24); (cells.get(k) || cells.set(k, []).get(k)).push([x, z]); } W.lotAt = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = cells.get((Math.floor(x / 24) + a) * 1000 + Math.floor(z / 24) + b); if (c) for (const p of c) if (Math.hypot(p[0] - x, p[1] - z) < 11.5) return true; } return false; };
   alongStreets(W); yield 0.3; ringRoad(W); yield 0.4; squares(W); river(W); yield 0.45; for (const p of woods(W)) yield 0.45 + p * 0.55;
+  furnishCourts(W);
 }

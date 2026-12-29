@@ -1,8 +1,10 @@
 // Prague's houses: continuous rows with shopfronts, cornices, tiled roofs, dormers, gables and corner turrets.
-import { T, SIZE } from './layers.js';
+import { T } from './layers.js';
+import { buildPassage, passageAt } from './courts.js';
+import { front, fittings, flowers, balcony, scaffold } from './frontage.js';
 import { rng } from './lots.js';
 import { sdAt } from './blocks.js';
-import { query, terrain, riverSd } from './roads.js';
+import { terrain, riverSd } from './roads.js';
 import { RESERVED } from './landmarks.js';
 import { inBox } from './lots.js';
 
@@ -20,7 +22,7 @@ export function* buildHouses(W, lots) {
 function house(W, l) {
   const [A, B, Bi, Ai] = l.p, R = rng(l.id * 2654435761 + 7), cx = (A[0] + Bi[0]) / 2, cz = (A[1] + Bi[1]) / 2, sub = l.code === 's', dist = sub ? 'sub' : district(cx, cz), old = dist === 'old';
   const b = W.shell(cx, cz), D = W.detail((A[0] + B[0]) / 2, (A[1] + B[1]) / 2), M = W.mid(cx, cz);
-  for (let i = 0; i < 4; i++) W.obs.wall(...l.p[i], ...l.p[(i+1)%4]);
+
   // seen from the street: left = B, right = A
   const ex = -l.dx, ez = -l.dz, ox = -l.nx, oz = -l.nz, w = l.w; // e: along the front to the right, o: out to the street
   const style = pick(sub ? SUB : old ? OLD : NEW, R()), layer = T[style], modern = style === 'f8', tint = style === 'f7' ? pick([0xfff0e6, 0xf6e0d0], R()) : pick(PASTEL, R()), light = mix(tint, 0.55);
@@ -29,18 +31,30 @@ function house(W, l) {
   const P = (t, out = 0) => [B[0] + ex * w * t + ox * out, B[1] + ez * w * t + oz * out];
   l.h = h; l.nb = nb; l.n = n; l.yG = yG; l.gh = gh; l.fh = fh;
   // ---- front
-  const shops = !sub && (l.edge && l.edge.main || l.plaza || old), type = R(), arc = type < 0.16 && (l.plaza || old), bay = [];
-  for (let k = 0; k < nb; k++) { const r = R(); bay.push(arc ? [T.arcade, r < 0.5 ? 0 : 1] : shops && r < 0.58 ? pick([[T.shopA, 0], [T.shopA, 1], [T.shopB, 0], [T.shopB, 1], [T.arcade, 2], [T.arcade, 3]], R()) : modern ? [T.arcade, 2] : pick([[T.shopA, 3], [T.shopB, 3], [T.shopA, 3]], R())); }
-  if (!arc) bay[(R() * nb) | 0] = R() < 0.72 ? [T.shopA, 2] : [T.shopB, 2];
-  for (let k = 0; k < nb; k++) { const p = P(k / nb), q = P((k + 1) / nb), [L, c] = bay[k], u = (c & 1) * 4.2, v = c < 2 ? 4.2 : 0; b.mat(L, light, 0.60, 1); b.quad(p[0], yG, p[1], q[0], yG, q[1], q[0], yG + gh, q[1], p[0], yG + gh, p[1], u, v, u + 4.2, v + 4.2); }
-  const L0 = P(0), R0 = P(1); b.mat(T.sand, 0xcabda8, 0.45, 0.62); b.wall(L0[0], L0[1], R0[0], R0[1], yB, yG);
+  const shops = !sub && (l.edge?.main || l.plaza || old);
+  l.entry = passageAt(l);
+  for (let i=0;i<4;i++) if (!l.entry || i%2) W.obs.wall(...l.p[i], ...l.p[(i+1)%4]);
+  const shop = front(b,l,light,shops,old);
+  const L0=P(0), R0=P(1);
+  b.mat(T.sand,0xcabda8,.45,.62);
+  if(l.entry) {
+    b.wall(...L0,...P((l.entry.mid-1)/nb),yB,yG);
+    b.wall(...P((l.entry.mid+1)/nb),...R0,yB,yG);
+    buildPassage(W,b,l,light);
+  } else b.wall(...L0,...R0,yB,yG);
   const uo = (R() * 2 | 0) * 3.2, vo = (R() * 2 | 0) * 3.2; b.mat(layer, tint, 0.93, 1); b.quad(L0[0], yG + gh, L0[1], R0[0], yG + gh, R0[1], R0[0], h, R0[1], L0[0], h, L0[1], uo, vo, uo + nb * 3.2, vo + n * 3.2 + 0.33);
   // ---- roof line
   const flat = modern && R() < 0.75, depth = Math.hypot((A[0] + B[0] - Ai[0] - Bi[0]) / 2, (A[1] + B[1] - Ai[1] - Bi[1]) / 2), rise = flat ? 0 : Math.min(8.5, depth * 0.5 * (old ? 0.98 : 0.82) * (0.92 + R() * 0.16)), mans = !flat && !old && !sub && R() < 0.42;
   const mL = [(B[0] + Bi[0]) / 2, (B[1] + Bi[1]) / 2], mR = [(A[0] + Ai[0]) / 2, (A[1] + Ai[1]) / 2], top = h + rise, side = mix(tint, 0.12);
   // party walls and back
   for (const [open, p, q] of [[l.openB, Bi, B], [l.openA, A, Ai]]) { b.mat(T.plaster, side, 0.55, 0.95); if (!open) b.wall(p[0], p[1], q[0], q[1], yB, h); else { const pw = Math.hypot(q[0] - p[0], q[1] - p[1]); b.wall(p[0], p[1], q[0], q[1], yB, yG + gh); b.mat(layer, tint, 0.93, 1); b.quad(p[0], yG + gh, p[1], q[0], yG + gh, q[1], q[0], h, q[1], p[0], h, p[1], uo, vo, uo + Math.max(1, Math.round(pw / 3.15)) * 3.2, vo + n * 3.2 + 0.33); } } b.mat(T.plaster, side, 0.55, 0.95); if (!flat) { b.tri3(Bi[0], h, Bi[1], B[0], h, B[1], mL[0], top, mL[1]); b.tri3(A[0], h, A[1], Ai[0], h, Ai[1], mR[0], top, mR[1]); }
-  const bw = Math.hypot(Ai[0] - Bi[0], Ai[1] - Bi[1]); if (bw > 0.6) { const kb = Math.max(1, Math.round(bw / 3.2)) * 3.2; b.mat(T.f4, side, 0.62, 1); b.quad(Ai[0], yB + 1, Ai[1], Bi[0], yB + 1, Bi[1], Bi[0], h, Bi[1], Ai[0], h, Ai[1], 0, 0, kb, Math.round((h - yB - 1) / fh) * 3.2); }
+  const bw = Math.hypot(Ai[0] - Bi[0], Ai[1] - Bi[1]); if (bw > 0.6) { const kb = Math.max(1, Math.round(bw / 3.2)) * 3.2; b.mat(T.f4, side, 0.62, 1); const rear = l.entry ? yG+gh : yB+1;
+    if(l.entry) {
+      const t=(l.entry.mid-1)/nb, u=(l.entry.mid+1)/nb;
+      b.wall(...Ai,...P(u,-13),yG-3,rear);
+      b.wall(...P(t,-13),...Bi,yG-3,rear);
+    }
+    b.quad(Ai[0], rear, Ai[1], Bi[0], rear, Bi[1], Bi[0], h, Bi[1], Ai[0], h, Ai[1], 0, 0, kb, Math.round((h - rear) / fh) * 3.2); }
   // cornice
   const c0 = P(0, 0), c1 = P(1, 0), o = flat ? 0.3 : 0.55, e0 = P(0, o), e1 = P(1, o); b.mat(T.plaster, light, 0.62, 0.95); b.quad(c0[0], h - 0.55, c0[1], c1[0], h - 0.55, c1[1], e1[0], h - 0.12, e1[1], e0[0], h - 0.12, e0[1]); b.ao0 = 1; b.quad(e0[0], h - 0.12, e0[1], e1[0], h - 0.12, e1[1], e1[0], h + 0.14, e1[1], e0[0], h + 0.14, e0[1]);
   b.rb = 0.35; const slate = !old && !sub && R() < 0.3 || mans && R() < 0.6; b.mat(slate ? T.slate : T.tiles, pick(slate ? SLATE : TILE, R()), 0.9, 1);
@@ -56,6 +70,19 @@ function house(W, l) {
   const half = Math.min(depth, Math.abs((mL[0] - B[0]) * l.nx + (mL[1] - B[1]) * l.nz), Math.abs((mR[0] - A[0]) * l.nx + (mR[1] - A[1]) * l.nz)) + 0.55, gabled = !flat && old && w < 14.5 && w > 6 && R() < 0.34 && !l.cornerA && !l.cornerB;
   if (gabled) frontGable(b, P, w, h, rise, half, R, tint, light, style === 'f1');
   else if (!flat && half > 3.5) { const nd = mans ? nb : (R() * Math.min(4, nb)) | 0; for (let k = 0; k < nd; k++) { const t = (k + 0.5) / nd; if ((l.cornerA && t > 0.75) || (l.cornerB && t < 0.25)) continue; dormer(M, P, t, h, rise, half, R, light, mans, old); } }
+  // Flush skylights on the rear slope, following the actual four roof corners.
+  if (!flat && !mans && bw>9 && l.id%3===0) {
+    for(const t of [.29,.71]) {
+      const point=(u,f)=>[
+        (Ai[0]*(1-u)+Bi[0]*u)*(1-f)+(mR[0]*(1-u)+mL[0]*u)*f,
+        h+rise*f+.074,
+        (Ai[1]*(1-u)+Bi[1]*u)*(1-f)+(mR[1]*(1-u)+mL[1]*u)*f
+      ];
+      const k=.59/bw;
+      M.mat(T.f4,0x766c61);
+      M.quad(...point(t-k,.32),...point(t+k,.32),...point(t+k,.54),...point(t-k,.54),WIN[0],WIN[2],WIN[1],WIN[3]);
+    }
+  }
   if (!flat) { const nc = 1 + (R() * 2 | 0); for (let k = 0; k < nc; k++) { const t = k ? 0.88 : 0.1, x = mL[0] + (mR[0] - mL[0]) * t, z = mL[1] + (mR[1] - mL[1]) * t, H = 1.3 + R(); M.rb = 0.35; M.push(x, top - 0.9, z, Math.atan2(ex, -ez)); M.mat(R() < 0.5 ? T.brick : T.plaster, 0xe6d2c2, 0.9, 1); M.box(0, 0, 0, 1.1, H, 0.62); M.color(0x5a4a42).box(0, H, 0, 1.25, 0.14, 0.78); M.pop(); M.rb = 0; } }
   // ---- corner turrets
   if (!sub && !flat && w > 7) for (const [on, V] of [[l.cornerA, A], [l.cornerB, B]]) if (on && R() < (old ? 0.13 : 0.36)) {
@@ -66,31 +93,32 @@ function house(W, l) {
   // ---- relief that is only worth drawing from nearby
   const bx = w / nb, ped = style === 'f0' || style === 'f2' || style === 'f6' || style === 'f11', hd = Math.atan2(ex, -ez) - Math.PI / 2; D.push(L0[0], 0, L0[1], hd); // local x runs along the front, -z... towards the street is +z
   D.mat(T.plaster, light, 0.75, 1); slab(D, 0, w, yG + gh - 0.10, 0.26, 0.26); if (!modern && n > 2) slab(D, 0, w, h - 0.35 - fh, 0.13, 0.16);
+  const R2=rng(l.id*9157+55), iron=!sub && !modern && w>7 && (old ? R2()<.68 : R2()<.4);
   for (let j = 0; j < n; j++) for (let k = 0; k < nb; k++) {
     const x = (k + 0.5) * bx, y = yG + gh + j * fh; if (modern) { if (k % 2 === 0) slab(D, x - bx * 0.36, x + bx * 0.36, y + 0.55, 0.1, 0.14); continue; }
+    if (old && j===0) {
+      D.mat(T.sand,light,.68,.96);
+      for(const s of [-1,1]) D.box(x+s*bx*.21,y+.61,.03,.11,2.18,.16,'sew');
+    }
+    if (iron && j===0 && k===(nb>>1)) balcony(D,x,y+.31,Math.min(3.2,bx),R2()<.73);
+    else if (old && j<=1 && R2()<.36) flowers(D,x,y+.61,.32,1.22);
+    D.mat(T.plaster,light,.77,1);
     slab(D, x - 0.82, x + 0.82, y + 0.52, 0.12, 0.2); if (style === 'f10' || style === 'f4' || style === 'f7') continue;
     if (ped && (j + k) % 2 === 0 && j < 2) wedge(D, x, 1.72, y + 2.83, 0.42, 0.26); else if (style !== 'f3' && style !== 'f5') slab(D, x - 0.84, x + 0.84, y + 2.9, 0.15, 0.24);
-    if (j === 1 && (style === 'f3' || style === 'f11') && k === (nb >> 1)) balcony(D, x, y + 0.35, Math.min(3, bx * 1.3));
   }
-  for (let k = 0; k < nb; k++) { const [Lr, c] = bay[k], x = (k + 0.5) * bx; if (Lr !== T.shopA && Lr !== T.shopB && Lr !== T.arcade) continue;
-    if ((Lr === T.shopA && c === 1) || (Lr === T.shopB && c === 1) || (Lr === T.arcade && c === 3)) { const col = Lr === T.shopA ? 0xc05a48 : Lr === T.shopB ? 0x7098b8 : 0x60a080, a = x - bx * 0.43, z = x + bx * 0.43, y = yG + 2.85; D.mat(T.plain, col); const m = 6; for (let i = 0; i < m; i++) { D.color(i & 1 ? 0xfff4e2 : col); const p = a + (z - a) * i / m, q = a + (z - a) * (i + 1) / m; D.quad(p, y - 0.55, 1.15, q, y - 0.55, 1.15, q, y + 0.12, 0.05, p, y + 0.12, 0.05); D.quad(p, y - 0.78, 1.15, q, y - 0.78, 1.15, q, y - 0.55, 1.15, p, y - 0.55, 1.15); } D.mat(T.plain, 0x6a5040, 0.6, 0.6); D.quad(z, y - 0.55, 1.15, a, y - 0.55, 1.15, a, y + 0.1, 0.05, z, y + 0.1, 0.05); }
-    else if (c === 0 && k % 2 === 0 && Lr !== T.arcade) { D.mat(T.metal, 0x504840); D.box(x + bx * 0.45, yG + 3.35, 0.45, 0.05, 0.05, 0.9); D.mat(T.gold, Lr === T.shopA ? 0xffe0a0 : 0xd8a878); D.box(x + bx * 0.45, yG + 2.55, 0.5, 0.08, 0.75, 0.62, 'ewsn'); }
+  fittings(D,l,light,shop,old);
+  if(!sub && !l.entry && w>7 && l.id%73===18) scaffold(D,l);
+  if(!flat && !gabled && !mans && w>10 && l.id%4===0) {
+    // Aerial rising from the ridge line.
+    const tx= w*.68, z=-depth/2;
+    D.mat(T.metal,0x514943);
+    D.box(tx,top-.65,z,.055,2.65,.055,'sewn');
+    for(let i=0;i<3;i++) D.box(tx,top+1+i*.36,z,1.62-i*.23,.045,.045,'snb');
   }
-  // Projecting frames, stone thresholds and a pair of enamel address plates.
-  if (shops && w > 6 && Math.abs(cx + 75) < 280 && Math.abs(cz - 100) < 300) {
-    D.mat(T.sand, light);
-    for (let j = 0; j <= nb; j++) D.box(j*bx, yG, 0.06, 0.16, gh, 0.17, 'sew');
-    slab(D, 0, w, yG, 0.14, 0.23);
-    for (const [k,col] of [[0,0xbc302a],[1,0x28598b]]) {
-      D.mat(T.metal, col); D.box(0.35+k*0.33, yG+2.35, 0.07, 0.30,0.22,0.055,'s');
-    }
-  }
-  if (R() < 0.5) { D.mat(T.metal, 0xd0c0ae); D.box(0.16, yG, 0.1, 0.14, h - yG - 0.4, 0.14, 'sew'); }
   D.pop();
 }
 const slab = (D, x0, x1, y, t, d) => { D.quad(x0, y, d, x1, y, d, x1, y + t, d, x0, y + t, d); const a = D.ao0, b = D.ao1; D.ao0 = D.ao1 = 0.5; D.quad(x0, y, 0, x1, y, 0, x1, y, d, x0, y, d); D.ao0 = a; D.ao1 = b; };
 const wedge = (D, x, w, y, h, d) => { const a = x - w / 2, b = x + w / 2; D.tri3(a, y, d, b, y, d, x, y + h, d); D.quad(a, y, d, x, y + h, d, x, y + h, 0, a, y, 0); D.quad(x, y + h, d, b, y, d, b, y, 0, x, y + h, 0); const o = D.ao0; D.ao0 = 0.5; D.quad(a, y, 0, b, y, 0, b, y, d, a, y, d); D.ao0 = o; };
-function balcony(D, x, y, w) { D.mat(T.sand, 0xe8dcc6, 0.6, 1); D.box(x, y, 0.5, w, 0.16, 1, 'sewtb'); D.mat(T.metal, 0x3a3634); D.box(x, y + 1.0, 0.95, w, 0.06, 0.05, 'snt'); for (let i = 0; i <= 8; i++) D.box(x - w / 2 + 0.05 + (w - 0.1) * i / 8, y + 0.16, 0.95, 0.03, 0.86, 0.03, 'sew'); }
 const WIN = [6.4 * 0.13, 6.4 * 0.37, 6.4 * (1 - 214 / 512), 6.4 * (1 - 50 / 512)];
 function dormer(b, P, t, h, rise, half, R, light, mans, old) {
   const f = mans ? 0.04 : 0.16 + R() * 0.12, sl = mans ? rise * 0.62 / (half * 0.27) : rise / half, dw = 1.35, dh = 1.55, out = 0.55 - f * half, y0 = h + 0.14 + f * half * sl, back = out - dh / sl, y1 = y0 + dh, wv = P(1), w0 = P(0), L = Math.hypot(wv[0] - w0[0], wv[1] - w0[1]), a = t - dw / 2 / L, c = t + dw / 2 / L, p = P(a, out), q = P(c, out), r = P(c, back), s = P(a, back);

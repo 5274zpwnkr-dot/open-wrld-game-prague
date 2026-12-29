@@ -1,6 +1,7 @@
 // Builds the whole city step by step and keeps what the running game needs from it.
 import * as THREE from 'three';
 import { terrainHeight, landmarkWalls } from './ground.js';
+import { prepareDetail, updateDetail } from './detail.js';
 import { Builder } from './geo.js';
 import { T, LAYERS } from './layers.js';
 import * as R from './roads.js';
@@ -10,6 +11,7 @@ import { buildRoads, KERB } from './roadmesh.js';
 import { ObstacleGrid } from './physics.js';
 import { U, SUN, SUN_TAN, SUN_H, FIELD_SIZE, worldMaterial, foliageMaterial, leafDepthMaterial, skyMaterial, waterMaterial } from './shaders.js';
 import { buildLayers, waterNoise, cloudTexture } from './textures.js';
+import { onSetts } from './courts.js';
 import { buildHouses } from './buildings.js';
 import { buildFrontage, buildProps } from './props.js';
 import { buildLandmarks, RESERVED } from './landmarks.js';
@@ -21,9 +23,13 @@ export class World {
     this.tiles = { shell: new Map(), mid: new Map(), detail: new Map(), props: new Map(), leaf: new Map() };
     this.frustum = new THREE.Frustum();
     this.projection = new THREE.Matrix4();
-    this.freeRoam = true; this.obs = new ObstacleGrid(); this.group = new THREE.Group(); this.near = []; this.mirror = []; this.shells = []; this.farScale = 0.68; this.q = {}; this.count = null;
+    this.courts = []; this.freeRoam = true; this.obs = new ObstacleGrid(); this.group = new THREE.Group(); this.near = []; this.mirror = []; this.shells = []; this.farScale = 0.68; this.q = {}; this.count = null;
   }
-  tile(kind, x, z, size) { const a = Math.floor((x + 1320) / size), b = Math.floor((z + 1320) / size), k = a * 100 + b, m = this.tiles[kind]; let t = m.get(k); if (!t) m.set(k, t = new Builder(1024)); return t.frame(0, 0, 0, 0, 1); }
+  tile(kind, x, z, size) { const a = Math.floor((x + 1320) / size), b = Math.floor((z + 1320) / size), k = a * 100 + b, m = this.tiles[kind]; let t = m.get(k); if (!t) m.set(k, t = new Builder(1024)); if (kind === 'props' || kind === 'detail' || kind === 'mid') {
+      const starts = t.starts ||= [];
+      if (starts[starts.length-1] !== t.m) starts.push(t.m);
+    }
+    return t.frame(0, 0, 0, 0, 1); }
   shell(x, z) { const t = this.tile('shell', x, z, BIG); if (!t.keep !== !this.keep) { (t.marks ||= []).push(t.m); t.keep = this.keep; } return t; }
   detail(x, z) { return this.tile('detail', x, z, SMALL); }
   props(x, z) { return this.tile('props', x, z, SMALL); }
@@ -32,14 +38,18 @@ export class World {
   mid(x, z) { return this.tile('mid', x, z, BIG); }
 
   // ---- what the physics needs
-  query(x, z, q) { R.query(x, z, q); const e = q.edge >= 0 ? R.edges[q.edge] : null; q.cobble = q.plaza || (e && (e.k === 'cobble' || e.k === 'bridge')); return q; }
+  query(x, z, q) { R.query(x, z, q); const e = q.edge >= 0 ? R.edges[q.edge] : null; q.cobble = q.plaza || (e && (e.k === 'cobble' || e.k === 'bridge'));
+    if (q.sd > 0 && onSetts(this.courts,x,z)) { q.sd = 0; q.cobble = true; }
+    return q; }
   height(x, z, q) {
     R.query(x, z, q);
     if (q.sd > 0) {
       const ground = terrainHeight(this, x, z);
-      if (q.sd >= 2) return ground;
+      const distance=q.sd;
+      if (onSetts(this.courts,x,z)) q.sd = 0;
+      if (distance >= 2) return ground;
       const road = q.y + (q.plaza || R.edges[q.edge]?.flush ? 0 : KERB);
-      return road + (ground - road) * q.sd / 2;
+      return road + (ground - road) * distance / 2;
     }
     const hole = this.holes[q.edge];
     if (hole && Math.abs(x - hole.x) < hole.radius) {
@@ -151,7 +161,7 @@ export class World {
     const mats = { shell: worldMaterial(), leaf: foliageMaterial() }; mats.mid = mats.detail = mats.props = mats.shell; this.mats = mats; let i = 0; const total = this.tiles.shell.size + this.tiles.mid.size + this.tiles.detail.size + this.tiles.props.size + this.tiles.leaf.size;
     const add = (b, kind) => { if (!b.m) return; if (this.count) for (let q = 0; q < b.m; q += 3) { const k = kind + ':' + LAYERS[b.L[b.idx[q] * 4]]; this.count[k] = (this.count[k] || 0) + 1; if (kind === 'shell') { const T = this.byTile ||= new Map(), o = T.get(b) || {}; o[k] = (o[k] || 0) + 1; T.set(b, o); } } const coarse = kind === 'shell' && b !== this.outer ? b.sortFine() : 0, g = b.geometry(), m = new THREE.Mesh(g, mats[kind]); if (coarse) { m.userData.coarse = coarse; this.shells.push(m); } m.matrixAutoUpdate = false; const s = g.boundingSphere; Object.assign(m.userData, { x: s.center.x, z: s.center.z, r: s.radius }); if (this.byTile) m.userData.lay = this.byTile.get(b);
       if ((kind === 'shell' || kind === 'leaf') && nearRiver(s.center.x, s.center.z, kind === 'shell' ? BIG / 2 : HUGE / 2)) { m.layers.enable(1); const c = s.center; m.userData.mir = { x: c.x, z: c.z, r: s.radius, leaf: kind === 'leaf', far: kind === 'shell' && Math.abs(c.x + 590) < 160 && Math.abs(c.z + 290) < 130 }; this.mirror.push(m); } m.receiveShadow = true; if (kind === 'props' || kind === 'leaf') { m.castShadow = true; if (kind === 'leaf') m.customDepthMaterial = this.leafDepth ||= leafDepthMaterial(); }
-      if (kind === 'detail' || kind === 'props' || kind === 'mid') { m.userData.far = kind === 'mid' ? 244 : kind === 'detail' ? 130 : 148; this.near.push(m); } else if (kind === 'leaf') { m.userData.leaf = true; this.near.push(m); } this.group.add(m); };
+      if (kind === 'detail' || kind === 'props' || kind === 'mid') { m.userData.detail = prepareDetail(g, b.starts); m.userData.far = kind === 'mid' ? 244 : kind === 'detail' ? 130 : 148; this.near.push(m); } else if (kind === 'leaf') { m.userData.leaf = true; this.near.push(m); } this.group.add(m); };
     this.join(); add(this.outer, 'shell');
     for (const kind of ['shell', 'mid', 'detail', 'props', 'leaf']) for (const b of this.tiles[kind].values()) { add(b, kind); if (++i % 10 === 0) yield i / total; }
     this.tiles = null; this.group.add(this.sky);
@@ -174,6 +184,11 @@ export class World {
       const box = mesh.geometry.boundingBox;
       mesh.visible = this.frustum.intersectsBox(box) ||
         (mesh.castShadow && box.distanceToPoint(cam.position) < 70);
+      const u = mesh.userData;
+      if (mesh.visible && u.detail) {
+        updateDetail(mesh.geometry, u.detail, x, z, u.far * this.farScale);
+        mesh.visible = mesh.geometry.drawRange.count > 0;
+      }
     }
     // snap to whole shadow texels so that edges do not shimmer
     const s = this.sun, k = 68 / s.shadow.mapSize.x; fx = Math.round(fx / k) * k; fz = Math.round(fz / k) * k; s.target.position.set(fx, fy, fz); s.position.set(fx + SUN.x * 110, fy + SUN.y * 110, fz + SUN.z * 110); this.sky.position.copy(cam.position);

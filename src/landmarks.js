@@ -1,5 +1,6 @@
 // The sights of Prague: where they stand and how they are built.
 import { T } from './layers.js';
+import { uv } from './streetart.js';
 import { terrain, edges, edgeAt } from './roads.js';
 import { tube, disc } from './kit.js';
 const PI = Math.PI;
@@ -39,6 +40,11 @@ function wedgeRoof(b, x, y, z, w, d, h, ridge, tur = 1.1) { b.rb = 0.3; b.mat(T.
 
 const G = (W, id, dy = 0, k = 1) => { const [x, z, a] = SITES[id], y = terrain(x, z) + dy, b = W.shell(x, z); b.frame(x, y, z, a, k); b.ao0 = 0.7; b.ao1 = 1; return b; };
 
+function ornament(b, x, y, z, width, height, texture) {
+  b.mat(T.clock,0xffffff,.88,1);
+  b.quad(x-width/2,y,z,x+width/2,y,z,x+width/2,y+height,z,x-width/2,y+height,z,...texture);
+}
+
 // ---------------------------------------------------------------- St. Vitus Cathedral
 function vitus(W) {
   const b = G(W, 'vitus', -0.5, 1.2), S = 0xeedcc0;
@@ -62,7 +68,7 @@ function vitus(W) {
   // the great south tower with its green baroque cap
   { const x = 14, z = 22; b.ao0 = 0.55; lancetBox(b, x, 0, z, 14, 24, 14, 2, 2, S); cornice(b, x, 24, z, 14, 14, 0.8, 0.5, S); b.ao0 = 1; lancetBox(b, x, 24.8, z, 13, 25, 13, 1, 1, S); for (const i of [-1, 1]) for (const k of [-1, 1]) { b.mat(T.dark, S, 0.6, 1); b.box(x + i * 6.8, 0, z + k * 6.8, 2.6, 50, 2.6, 'nsew'); }
     b.mat(T.gold, GOLD); b.push(x, 30, z + 6.9); for (let i = 0; i < 7; i++) b.beam(-2.6 + i * 0.86, -4, 0, -2.6 + i * 0.86, 5, 0, 0.12); for (let j = 0; j < 9; j++) b.beam(-2.6, -4 + j, 0, 2.6, -4 + j, 0, 0.12); b.pop();
-    for (const [dx, dz, h] of [[0, 7.0, 0], [7.0, 0, -PI / 2], [-7.0, 0, PI / 2]]) { b.push(x + dx, 43, z + dz, h); b.mat(T.clock, 0xffffff); b.quad(-2.3, -2.3, 0.15, 2.3, -2.3, 0.15, 2.3, 2.3, 0.15, -2.3, 2.3, 0.15, 0.01, 0.26, 0.49, 0.74); b.pop(); }
+    for (const [dx, dz, h] of [[0, 7.0, 0], [7.0, 0, -PI / 2], [-7.0, 0, PI / 2]]) { b.push(x + dx, 43, z + dz, h); b.mat(T.clock, 0xffffff); b.quad(-2.3, -2.3, 0.15, 2.3, -2.3, 0.15, 2.3, 2.3, 0.15, -2.3, 2.3, 0.15, ...uv(0,0,128,128)); b.pop(); }
     cornice(b, x, 49.8, z, 14.4, 14.4, 1, 0.9, S); b.mat(T.sand, STONE); for (let i = 0; i < 13; i++) for (const k of [-1, 1]) { b.box(x - 7.4 + i * 1.23, 50.8, z + k * 7.4, 0.35, 1.1, 0.35, 'nsew'); b.box(x + k * 7.4, 50.8, z - 7.4 + i * 1.23, 0.35, 1.1, 0.35, 'nsew'); } for (const k of [-1, 1]) { b.box(x, 51.9, z + k * 7.4, 15.4, 0.3, 0.5); b.box(x + k * 7.4, 51.9, z, 0.5, 0.3, 15.4); }
     b.mat(T.dark, S); b.lathe(x, z, [[6.2, 50.8], [6.2, 55.5]], 8, true, PI / 8, PI / 8 + 2 * PI); b.rb = 0.3; b.mat(T.copper, COPPER); b.lathe(x, z, [[6.9, 55.5], [7.1, 57], [6.6, 59.5], [5.2, 62], [3.6, 63.6], [3.2, 64.4], [3.2, 68], [4.1, 68.8], [4.2, 70], [3.3, 72], [1.9, 73.4], [1.5, 74], [1.5, 76.6], [2.0, 77.2], [1.7, 78.6], [0.7, 80], [0.25, 82], [0.12, 86]], 12);
     for (const i of [-1, 1]) for (const k of [-1, 1]) b.lathe(x + i * 5.9, z + k * 5.9, [[1.1, 52], [1.1, 55], [1.6, 55.6], [1.5, 57], [0.6, 58.6], [0.5, 59.4], [0.1, 62]], 8); b.rb = 0; finial(b, x, 85, z, 5); }
@@ -109,7 +115,14 @@ function nicholas(W) {
   b.mat(T.sand, C); b.lathe(x, 0, [[2.5, 52.4], [2.5, 57.4]], 8, true); b.mat(T.copper, COPPER); b.lathe(x, 0, [[3.2, 57.4], [3.3, 58.6], [2.4, 60.4], [0.8, 61.4], [0.5, 62.4], [0.1, 63.6]], 12); b.rb = 0; finial(b, x, 63.4, 0, 4.4);
   // the slim bell tower beside it
   const tx = 16, tz = 15.5; b.mat(T.sand, C, 0.6, 1); b.box(tx, 0, tz, 8.4, 45, 8.4, 'nsew'); for (const i of [-1, 1]) for (const k of [-1, 1]) { b.mat(T.sand, 0xfff4de); b.box(tx + i * 3.7, 0, tz + k * 3.7, 1.6, 45, 1.6, 'nsew'); } for (const y of [15, 29, 44.4]) cornice(b, tx, y, tz, 8.6, 8.6, 0.7, 0.6, 0xfff2da);
-  for (const [dx, dz, h] of [[0, 1, 0], [1, 0, -PI / 2], [-1, 0, PI / 2], [0, -1, PI]]) { b.push(tx + dx * 4.25, 0, tz + dz * 4.25, h); b.mat(T.metal, 0x3a322c); for (const y of [19, 33.5]) { b.quad(-1.2, y, 0.05, 1.2, y, 0.05, 1.2, y + 5.4, 0.05, -1.2, y + 5.4, 0.05); disc(b, 0, y + 5.4, 0.04, 1.2, 12); } b.mat(T.clock, 0xffffff); b.quad(-1.7, 40.2, 0.1, 1.7, 40.2, 0.1, 1.7, 43.6, 0.1, -1.7, 43.6, 0.1, 0.01, 0.26, 0.49, 0.74); b.pop(); }
+  for (const [dx, dz, h] of [[0, 1, 0], [1, 0, -PI / 2], [-1, 0, PI / 2], [0, -1, PI]]) { b.push(tx + dx * 4.25, 0, tz + dz * 4.25, h); b.mat(T.metal, 0x3a322c); for (const y of [19, 33.5]) { b.quad(-1.2, y, 0.05, 1.2, y, 0.05, 1.2, y + 5.4, 0.05, -1.2, y + 5.4, 0.05); disc(b, 0, y + 5.4, 0.04, 1.2, 12); } b.mat(T.sand,0xffe6bf);
+    for(const y of [19,33.5]) {
+      b.box(0,y-.27,.17,3.54,.26,.56,'sewb');
+      for(const i of [-1,1]) b.box(i*1.36,y,.09,.26,5.4,.32,'sew');
+      ring(b,0,y+5.4,.17,1.22,1.43);
+      for(let j=0;j<7;j++) b.box(0,y+.34+j*.7,.1,2.36,.12,.19,'sb');
+    }
+    b.mat(T.clock, 0xffffff); b.quad(-1.7, 40.2, 0.1, 1.7, 40.2, 0.1, 1.7, 43.6, 0.1, -1.7, 43.6, 0.1, ...uv(0,0,128,128)); b.pop(); }
   b.rb = 0.3; b.mat(T.copper, COPPER); b.lathe(tx, tz, [[5.4, 45.2], [5.2, 47], [3.8, 49], [2.4, 50], [2.2, 50.6], [2.2, 54.4], [2.9, 55], [2.7, 56.6], [1.4, 58.4], [0.6, 59.4], [0.1, 63]], 12); b.rb = 0; finial(b, tx, 62.6, tz, 3.4);
 }
 
@@ -131,6 +144,20 @@ function theatre(W) {
   const face = (x, z, h, f) => { b.push(x, 0, z, h); f(); b.pop(); };
   face(0, d / 2 - 0.3, 0, () => arches(9, w - 5, f => f())); face(0, -d / 2 + 0.3, PI, () => arches(9, w - 5, f => f())); face(-w / 2 + 0.3, 0, PI / 2, () => arches(6, d - 5, f => f())); face(w / 2 - 0.3, 0, -PI / 2, () => arches(6, d - 5, f => f()));
   cornice(b, 0, 19.4, 0, w, d, 1.2, 0.9, 0xfceacb); b.mat(T.sand, C); b.box(0, 20.6, 0, w - 1, 2, d - 1, 'nsewt'); b.mat(T.gold, GOLD); for (const s of [-1, 1]) { b.box(0, 21.2, s * (d / 2 - 0.45), w - 4, 0.8, 0.1, 'ns'); b.box(s * (w / 2 - 0.45), 21.2, 0, 0.1, 0.8, d - 4, 'ew'); }
+  for(const [x,z,a,n,len] of [[0,d/2,0,9,w-5],[0,-d/2,PI,9,w-5],
+                              [-w/2,0,PI/2,6,d-5],[w/2,0,-PI/2,6,d-5]]) {
+    b.push(x,0,z,a);
+    for(let i=0;i<n;i++) {
+      const centre=len*((i+.5)/n-.5);
+      ornament(b,centre,.05,.16,2,4.52,uv(128,0,128,128));
+      ornament(b,centre,15.51,.075,1.3,1.25,uv(384,384,128,128));
+      b.mat(T.sand,0xffefd7);
+      for(const sign of [-1,1]) b.box(centre+sign*1.14,.2,.08,.23,4.4,.32,'sew');
+      b.box(centre,5.47,.05,.54,.56,.27,'sewb');
+    }
+    ornament(b,0,17.74,.22,n===6?15:19,1.5,uv(0,384,384,64));
+    b.pop();
+  }
   // the great curved roof
   const Rf = [[1, 22.6], [0.985, 25], [0.93, 28], [0.84, 31], [0.72, 33.6], [0.6, 35.2]], X = 20, Z = 13.6; b.rb = 0.3;
   for (let i = 0; i < Rf.length - 1; i++) { const [k0, y0] = Rf[i], [k1, y1] = Rf[i + 1], q = (a, c, e, f) => b.quad(a[0] * X * k0 - 0, y0, a[1] * Z * k0, c[0] * X * k0, y0, c[1] * Z * k0, c[0] * X * k1, y1, c[1] * Z * k1, a[0] * X * k1, y1, a[1] * Z * k1); b.mat(T.slate, 0x7f94b4, 1, 1); q([-1, 1], [1, 1]); q([1, 1], [1, -1]); q([1, -1], [-1, -1]); q([-1, -1], [-1, 1]); b.mat(T.gold, GOLD); for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) b.beam(sx * X * k0, y0, sz * Z * k0, sx * X * k1, y1, sz * Z * k1, 0.75); }
@@ -155,6 +182,10 @@ function dancing(W) {
     b.mat(T.sand, 0xe8dcc4); for (let f = 0; f < 6; f++) for (const d of [-0.35, 0.05]) { let q = null; for (let i = 0; i <= 26; i++) { const t = i / 26, y = 6.75 + f * 3.1 + d + 0.5 * Math.sin(t * 11 + f * 0.8 + ph), o = off(t, y) + 0.1, p = [ax + ux * L * t + nx * o, y, az + uz * L * t + nz * o]; if (q) b.beam(...q, ...p, 0.14); q = p; } } };
   wing(-13, -6, -13, 17, 7, 0); wing(17, -12.6, 2, -12.6, 4, 2.1); b.mat(T.plaster, C, 0.6, 1); b.wall(-13, 17, 17, 17, 0, H); b.wall(17, 17, 17, -12.6, 0, H); b.cap2([[-13, -8], [-6, -12.6], [17, -12.6], [17, 17], [-13, 17]], H); b.mat(T.glass, 0xffffff, 0.5, 0.8); b.wall(-12.4, -6, -12.4, 17, 0, 3.6); b.wall(17, -12, 2, -12, 0, 3.6);
   b.mat(T.sand, 0xf4e8d0); for (let i = 0; i < 6; i++) b.lathe(-12.9, -4 + i * 4, [[0.45, 0], [0.45, 3.8]], 7);
+  // Steel canopy and divisions in the ground floor glazing.
+  b.mat(T.metal,0xbcc5cc);
+  b.box(-13.36,3.32,5.2,2.1,.2,22,'wntsb');
+  for(let i=0;i<=11;i++) b.box(-12.46,0,-5+i*1.94,.09,3.32,.08,'wns');
   // "Fred": the solid corner tower with windows that slide round it, and the wire crown
   const fx = -8.6, fz = -8.2, FR = y => 5.0 + 0.5 * Math.sin(y * 0.12 + 0.4), lean = y => [-(y / 26) * 0.7, -(y / 26) * 0.5]; { const P = []; for (let i = 0; i <= 12; i++) { const y = 3.4 + (26 - 3.4) * i / 12, l = lean(y); P.push([fx + l[0], y, fz + l[1], FR(y)]); } b.mat(T.plaster, 0xfaf1e0); tube(b, P, 18); b.cap2(Array.from({ length: 18 }, (_, i) => { const a = i / 18 * 2 * PI, l = lean(26); return [fx + l[0] + Math.cos(a) * FR(26), fz + l[1] + Math.sin(a) * FR(26)]; }), 26);
     for (let f = 0; f < 7; f++) for (let k = 0; k < 6; k++) { const a = PI * 0.72 + k * 0.38 + 0.0 * f, y = 5.4 + f * 3.0 + 0.62 * Math.sin(k * 1.5 + f * 0.8), l = lean(y), r = FR(y) + 0.05; b.push(fx + l[0] + Math.cos(a) * r, y, fz + l[1] + Math.sin(a) * r, a - PI / 2); b.mat(T.sand, 0xfff8ea); b.box(0, -0.9, 0, 1.6, 1.85, 0.6, 'nsewtb'); b.mat(T.glass, 0xffffff); b.quad(-0.62, -0.72, 0.31, 0.62, -0.72, 0.31, 0.62, 0.78, 0.31, -0.62, 0.78, 0.31, 0.1, 0.1, 0.7, 0.7); b.pop(); }
@@ -174,17 +205,50 @@ function tynSpire(b, x, y, z, s, h) { // slate spire with two rings of little tu
 }
 function tyn(W) {
   const b = G(W, 'tyn', -0.4), S = 0xeadac0; b.ao0 = 0.6; lancetBox(b, 5, 0, 0, 40, 14, 24, 7, 3, S); b.rb = 0.3; b.mat(T.tiles, 0xb08874); for (const s of [-1, 1]) s > 0 ? b.quad(-15, 14, 12.4, 25, 14, 12.4, 25, 18, 7, -15, 18, 7) : b.quad(25, 14, -12.4, -15, 14, -12.4, -15, 18, -7, 25, 18, -7); b.rb = 0; b.ao0 = 1; lancetBox(b, 5, 14, 0, 40, 14, 14, 7, 1, S); b.rb = 0.3; b.mat(T.tiles, 0xa88070, 0.95, 1); b.push(5, 28, 0, PI / 2); b.gable(0, 0, 0, 14, 40, 13, 0.4, T.dark); b.pop(); b.rb = 0; for (let i = 0; i < 7; i++) for (const s of [-1, 1]) { b.mat(T.dark, S, 0.6, 1); b.box(-13 + i * 6, 0, s * 12.6, 1.4, 17, 1.8, 'nsewt'); }
+  b.push(-21.61,0,0,PI/2);
+  ornament(b,0,.4,.06,4.3,7.2,uv(128,0,128,128));
+  b.mat(T.dark,0xbba68e);
+  for(const i of [-1,1]) {
+    b.box(i*2.47,.36,.19,.56,7.55,.65,'sew');
+    b.beam(i*2.55,7.7,.25,0,10.4,.25,.5);
+  }
+  b.pop();
   // western gable with its big window and golden Madonna
   b.mat(T.dark, S, 0.6, 1); b.box(-18, 0, 0, 7, 31, 11, 'w'); lancets(b, -21.6, -3.6, -21.6, 3.6, 12, 27, 1, S); b.mat(T.dark, S); b.tri3(-21.5, 31, -5.6, -21.5, 31, 5.6, -21.5, 43, 0); for (const k of [-0.75, -0.4, 0.4, 0.75]) pinnacle(b, -21.3, 31 + 12 * (1 - Math.abs(k)) - 1, k * 5.6, 0.8, 4.6, S); b.push(-21.8, 34.4, 0, -PI / 2); b.mat(T.gold, GOLD); disc(b, 0, 0, 0, 1.3, 14); b.pop();
-  for (const s of [-1, 1]) { const x = -18.5, z = s * 9.6; b.ao0 = 0.6; b.mat(T.dark, S, 0.6, 1); b.box(x, 0, z, 9, 27, 9, 'nsew'); cornice(b, x, 27, z, 9, 9, 0.6, 0.35, S); b.ao0 = 1; lancetBox(b, x, 27.6, z, 8.6, 15, 8.6, 1, 1, S); cornice(b, x, 42.4, z, 8.8, 8.8, 0.8, 0.5, S); b.mat(T.clock, 0xffffff); b.push(x - 4.55, 24, z, PI / 2); b.quad(-1.5, -1.5, 0.05, 1.5, -1.5, 0.05, 1.5, 1.5, 0.05, -1.5, 1.5, 0.05, 0.01, 0.26, 0.49, 0.74); b.pop(); tynSpire(b, x, 43, z, 10, s > 0 ? 29 : 28); }
+  for (const s of [-1, 1]) { const x = -18.5, z = s * 9.6; b.ao0 = 0.6; b.mat(T.dark, S, 0.6, 1); b.box(x, 0, z, 9, 27, 9, 'nsew'); cornice(b, x, 27, z, 9, 9, 0.6, 0.35, S); b.ao0 = 1; lancetBox(b, x, 27.6, z, 8.6, 15, 8.6, 1, 1, S); cornice(b, x, 42.4, z, 8.8, 8.8, 0.8, 0.5, S); b.mat(T.clock, 0xffffff); b.push(x - 4.55, 24, z, PI / 2); b.quad(-1.5, -1.5, 0.05, 1.5, -1.5, 0.05, 1.5, 1.5, 0.05, -1.5, 1.5, 0.05, ...uv(0,0,128,128)); b.pop(); tynSpire(b, x, 43, z, 10, s > 0 ? 29 : 28); }
 }
 // ---------------------------------------------------------------- Old Town Hall with the Astronomical Clock
 function hall(W) {
   let b = G(W, 'hall', 0); b.frame(SITES.hall[0], 7, SITES.hall[1], SITES.hall[2]); const S = 0xe8d6b8; b.ao0 = 0.6;
-  b.mat(T.dark, S, 0.6, 1); b.box(0, 0, 0, 9.4, 40, 9.4, 'nsew'); for (const y of [13, 26, 39.4]) cornice(b, 0, y, 0, 9.4, 9.4, 0.5, 0.3, S); b.ao0 = 1; for (const [dx, dz, h] of [[0, 1, 0], [1, 0, -PI / 2], [-1, 0, PI / 2], [0, -1, PI]]) { b.push(dx * 4.75, 0, dz * 4.75, h); lancets(b, -2.2, 0, 2.2, 0, 27.5, 38, 1, S); b.mat(T.clock, 0xffffff); b.quad(-1.9, 20.4, 0.06, 1.9, 20.4, 0.06, 1.9, 24.2, 0.06, -1.9, 24.2, 0.06, 0.01, 0.26, 0.49, 0.74); b.pop(); }
+  b.mat(T.dark, S, 0.6, 1); b.box(0, 0, 0, 9.4, 40, 9.4, 'nsew'); for (const y of [13, 26, 39.4]) cornice(b, 0, y, 0, 9.4, 9.4, 0.5, 0.3, S); b.ao0 = 1; for (const [dx, dz, h] of [[0, 1, 0], [1, 0, -PI / 2], [-1, 0, PI / 2], [0, -1, PI]]) { b.push(dx * 4.75, 0, dz * 4.75, h); lancets(b, -2.2, 0, 2.2, 0, 27.5, 38, 1, S); b.mat(T.clock, 0xffffff); b.quad(-1.9, 20.4, 0.06, 1.9, 20.4, 0.06, 1.9, 24.2, 0.06, -1.9, 24.2, 0.06, ...uv(0,0,128,128)); b.pop(); }
   b.mat(T.dark, S); b.box(0, 39.9, 0, 11, 1.4, 11, 'nsewtb'); crenels(b, 0, 41.3, 0, 10.6, 10.6); b.mat(T.dark, S); b.box(0, 41.3, 0, 7.6, 4.4, 7.6, 'nsew'); wedgeRoof(b, 0, 45.7, 0, 9.4, 9.4, 10.5, 2.4, 0); for (const i of [-1, 1]) for (const k of [-1, 1]) turret(b, i * 4.9, 41, k * 4.9, 0.9, 2.8, 4.4); b.mat(T.copper, COPPER); b.lathe(0, 0, [[1.3, 55], [1.3, 58], [1.7, 58.4], [0.1, 63]], 8, true); finial(b, 0, 62.6, 0, 3);
   // the Orloj on the south side, in its own stone frame, and once more towards the square
   for (const h of [0, -PI / 2]) { b.push(0, 0, 0, h); b.mat(T.sand, 0xd8bc90, 0.7, 1); b.box(0, 0, 5.0, 6.4, 12.2, 1.2, 'sewt'); b.mat(T.dark, 0xc8ac84); for (const s of [-1, 1]) { b.box(s * 3.3, 0, 5.3, 0.8, 12.6, 1.6, 'sew'); pinnacle(b, s * 3.3, 12.6, 5.3, 0.9, 4); } b.rb = 0.3; b.mat(T.slate, 0x8a7a6a); b.quad(-3.9, 12.2, 6.5, 3.9, 12.2, 6.5, 0.01, 15.4, 4.7, -0.01, 15.4, 4.7); b.rb = 0; b.mat(T.clock, 0xffffff); b.quad(-2.5, 5.2, 5.66, 2.5, 5.2, 5.66, 2.5, 10.2, 5.66, -2.5, 10.2, 5.66, 0.005, 0.255, 0.495, 0.745); b.quad(-1.8, 1.2, 5.66, 1.8, 1.2, 5.66, 1.8, 4.8, 5.66, -1.8, 4.8, 5.66, 0.505, 0.255, 0.995, 0.745); b.mat(T.sand, 0xe8cfa2); ring(b, 0, 7.7, 5.72, 2.4, 2.75, 24); ring(b, 0, 3.0, 5.72, 1.72, 2.0, 20); for (const s of [-1, 1]) { b.mat(T.metal, 0x2c3a50); b.quad(s * 1.1 - 0.6, 10.5, 5.67, s * 1.1 + 0.6, 10.5, 5.67, s * 1.1 + 0.6, 11.7, 5.67, s * 1.1 - 0.6, 11.7, 5.67); for (const y of [2.4, 5.6]) { b.mat(T.gold, 0xe0b080); tube(b, [[s * 2.85, y, 5.9, 0.2], [s * 2.85, y + 0.8, 5.9, 0.24], [s * 2.85, y + 1.2, 5.9, 0.1], [s * 2.85, y + 1.45, 5.9, 0.15]], 5); } } b.pop(); }
+  // Projecting archivolts, gilded bosses and the two blue shutters.
+  for(const turn of [0,-PI/2]) {
+    b.push(0,0,0,turn);
+    for(const [y,r] of [[7.7,2.38],[3,1.69]]) {
+      b.mat(T.gold,GOLD); ring(b,0,y,5.78,r,r+.08,40);
+      b.mat(T.dark,0x897053); ring(b,0,y,5.79,r+.09,r+.19,40);
+      b.mat(T.gold,GOLD);
+      for(let j=0;j<24;j++) {
+        const a=j*PI/12;
+        disc(b,Math.sin(a)*(r+.14),y+Math.cos(a)*(r+.14),5.81,.057,5);
+      }
+    }
+    for(const sign of [-1,1]) {
+      const x=sign*1.1;
+      ornament(b,x,10.48,5.75,1.23,1.22,uv(384,384,128,128));
+      b.mat(T.sand,0xffdd9c);
+      b.box(x,11.72,5.8,1.58,.18,.44,'sewb');
+      for(const j of [-1,1]) b.box(x+j*.67,10.4,5.79,.11,1.36,.24,'sew');
+      b.box(sign*3.35,.2,6.1,.27,12.05,.3,'sew');
+      for(const y of [2.28,5.47,8.33,10.44]) b.box(sign*2.88,y,5.94,.85,.2,.94,'sewtb');
+    }
+    b.mat(T.gold,0xffdf94);
+    b.box(0,12.08,6.29,7.8,.14,.4,'sewb');
+    b.pop();
+  }
   // the town hall wing behind: rows of houses with sgraffito and a rosy front
   b = W.shell(158, -108); b.frame(158, 7, -108, SITES.hall[2]); for (const [z, w, tint, L, h] of [[-7, 13, 0xf0b8a0, 'f3', 15], [6.6, 13.4, 0xf4e6c8, 'f1', 16.5]]) { b.mat(T.shopB, 0xf6e2c4, 0.6, 1); b.box(0, 0, z, 34, 4.3, w, 'nsew'); b.mat(T[L], tint); b.box(0, 4.3, z, 34, h - 4.3, w, 'nsew'); cornice(b, 0, h, z, 34, w, 0.5, 0.4); b.rb = 0.3; b.mat(T.tiles, TILE); b.push(0, h + 0.5, z, PI / 2); b.gable(0, 0, 0, w, 34, 6, 0.3, T.plaster); b.pop(); b.rb = 0; }
 }
@@ -196,6 +260,12 @@ export function bridgeTower(b, { w, d, gate, h, roof, ridge, aw, tint: S }) {
   cornice(b, 0, gate, 0, w, d, 0.7, 0.4, S); const m = gate + 0.7 + (h - gate) * 0.52; b.ao0 = 0.95; lancetBox(b, 0, gate + 0.7, 0, w - 1, m - gate - 0.7, d - 1, 2, 1, S); cornice(b, 0, m, 0, w - 1, d - 1, 0.6, 0.4, S); lancetBox(b, 0, m + 0.6, 0, w - 1.2, h - m - 0.6, d - 1.2, 3, 2, S); b.mat(T.dark, S); b.box(0, h, 0, w + 0.6, 1.4, d + 0.6, 'nsewtb'); crenels(b, 0, h + 1.4, 0, w, d);
   for (const i of [-1, 1]) for (const k of [-1, 1]) { b.mat(T.dark, S, 0.6, 1); b.box(i * w / 2, 0, k * d / 2, 1.5, h, 1.5, 'nsew'); }
   for (const k of [-1, 1]) { for (const [x, y] of [[-w * 0.3, gate + 1.6], [w * 0.3, gate + 1.6], [0, gate + 2.6], [-w * 0.24, m + 1.4], [w * 0.24, m + 1.4]]) { const z = k * (d / 2 + 0.1); b.mat(T.sand, 0xe6cfa6); tube(b, [[x, y, z, 0.42], [x, y + 1.5, z, 0.38], [x, y + 2.2, z, 0.14], [x, y + 2.7, z, 0.26], [x, y + 2.95, z, 0.06]], 6); pinnacle(b, x, y + 3.4, z, 0.8, 2.2, S); } const c = [0xc85040, 0xe8c050, 0x5878a0]; for (let i = -3; i <= 3; i++) { b.mat(T.plain, c[(i + 3) % 3]); b.box(i * aw * 0.125, gate - 1.3, k * (d / 2 + 0.12), 0.8, 1, 0.24, 'nsewtb'); } }
+  // Painted shields above the two faces of the gate.
+  for(const dir of [0,PI]) {
+    b.push(0,0,0,dir);
+    for(let i=-3;i<=3;i++) ornament(b,i*w*.105,gate-.94,d/2+.1,.82,.87,uv(384,0,128,128));
+    b.pop();
+  }
   wedgeRoof(b, 0, h + 1.4, 0, w - 1.4, d - 1.4, roof, ridge, 0); for (const i of [-1, 1]) for (const k of [-1, 1]) turret(b, i * (w / 2 - 0.2), h, k * (d / 2 - 0.2), 1.35, 3.8, 7.6, 8, S);
 }
 function powder(W) { const e = edges.find(q => q.name === 'Celetná'); let s = 0, o = {}; for (; s < e.len; s++) if (edgeAt(e, s, o).x > SITES.powder[0]) break; bridgeTower(gateFrame(W, e, s), { w: 18, d: 12, gate: 13.4, h: 34, roof: 17, ridge: 7, aw: 11.7, tint: 0xd2bb9c }); }
@@ -209,6 +279,10 @@ function museum(W) {
   b.rb = 0.3; b.mat(T.slate, 0x9aa6a0); b.hip(0, 21.6, 2, w - 6, d - 8, 5, 0); b.rb = 0;
   // portico with columns and pediment
   b.mat(T.f2, C, 0.6, 1); b.box(0, 0, -2.5, 24, 22, d + 3, 'nsew'); b.mat(T.sand, 0xfff0d4); for (let i = 0; i < 6; i++) b.lathe(-9.5 + i * 3.8, -d / 2 - 5, [[0.95, 6], [0.8, 7], [0.72, 17.4], [1.1, 18.4]], 9); b.mat(T.sand, 0xfff0d2); b.box(0, 5.2, -d / 2 - 4.6, 23, 0.9, 4, 'nsewtb'); b.box(0, 0, -d / 2 - 4.6, 23, 5.2, 3.6, 'new'); b.box(0, 18.4, -d / 2 - 4.6, 24, 2, 4.2, 'nsewtb'); b.push(0, 20.4, -d / 2 - 4.6); b.gable(0, 0, 0, 24, 4.2, 5, 0.2); b.pop(); b.mat(T.gold, 0xf0d090); b.box(0, 20.9, -d / 2 - 6.75, 9, 1.8, 0.1, 'n');
+  b.push(0,0,-d/2-6.78,PI);
+  ornament(b,0,18.55,0,18,1.73,uv(0,448,384,64));
+  for(const u of [-7,0,7]) ornament(b,u,.09,-.34,3,4.85,uv(256,0,128,128));
+  b.pop();
   // the main dome: four curved sides with golden ribs and a lantern
   b.mat(T.sand, C); b.box(0, 21, 0, 21, 8.5, 19, 'nsew'); cornice(b, 0, 29.5, 0, 21, 19, 1, 0.7, 0xfff0d2); b.mat(T.metal, 0x4a4440); for (const k of [-1, 1]) for (let i = -1; i <= 1; i++) { b.push(i * 5.6, 26, k * 9.56, k > 0 ? 0 : PI); disc(b, 0, 0, 0, 1.4, 12); b.pop(); } const D = [[1, 30.5], [0.98, 33], [0.9, 36.4], [0.74, 39.8], [0.52, 42.4], [0.3, 44]]; b.rb = 0.3;
   for (let i = 0; i < D.length - 1; i++) { const [k0, y0] = D[i], [k1, y1] = D[i + 1], X = 9.8, Z = 9; b.mat(T.slate, 0x88949c, 1, 1); const q = (p, r) => b.quad(p[0] * X * k0, y0, p[1] * Z * k0, r[0] * X * k0, y0, r[1] * Z * k0, r[0] * X * k1, y1, r[1] * Z * k1, p[0] * X * k1, y1, p[1] * Z * k1); q([-1, 1], [1, 1]); q([1, 1], [1, -1]); q([1, -1], [-1, -1]); q([-1, -1], [-1, 1]); b.mat(T.gold, GOLD); for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 1], [0, -1], [1, 0], [-1, 0]]) b.beam(sx * X * k0, y0, sz * Z * k0, sx * X * k1, y1, sz * Z * k1, 0.42); }
@@ -229,6 +303,9 @@ function zizkov(W) {
   for (const [x, z, h] of T3) { b.mat(T.metal, M, 0.75, 1); b.lathe(x, z, [[2.7, 0], [2.4, h - 8], [2.4, h]], 14); b.lathe(x, z, [[2.4, h], [1.6, h + 1], [0.05, h + 1.6]], 14); }
   b.mat(T.metal, 0xffffff); b.lathe(0, -5.2, [[1.3, 118], [1.2, 126], [0.7, 126.4], [0.6, 136], [0.25, 136.4], [0.15, 146]], 10); for (let y = 14; y < 90; y += 12) { b.mat(T.metal, 0xc8ccd2); b.box(0, y, 0.4, 7, 1.1, 5); }
   for (const y of [50, 63, 78]) for (const [dx, dz, h] of [[0, 1, 0], [0.88, -0.46, -PI * 0.65], [-0.88, -0.46, PI * 0.65]]) { b.push(dx * 6.4, y, dz * 6.4 - 0.4, h); b.mat(T.metal, 0xe2e4e6); b.box(0, 0, 0, 10, 6.6, 5.4, 'nsewtb'); b.mat(T.glass, 0xffffff); b.quad(-4.8, 1.5, 2.75, 4.8, 1.5, 2.75, 4.8, 5.1, 2.75, -4.8, 5.1, 2.75); for (const s of [-1, 1]) s > 0 ? b.quad(5.05, 1.5, 2.4, 5.05, 1.5, -2.4, 5.05, 5.1, -2.4, 5.05, 5.1, 2.4) : b.quad(-5.05, 1.5, -2.4, -5.05, 1.5, 2.4, -5.05, 5.1, 2.4, -5.05, 5.1, -2.4); b.pop(); }
+  b.mat(T.metal,0xc5332a);
+  for(let y=119;y<136;y+=6) b.lathe(0,-5.2,[[y<126?1.32:.78,y],[y<126?1.32:.78,y+2]],10);
+  b.glow=.6; b.box(0,146,-5.2,.44,.58,.44); b.glow=0;
   // the crawling babies
   for (let i = 0; i < 8; i++) { const t = T3[i % 3], y = 24 + i * 9.4, a = i * 2.3; b.mat(T.metal, 0x3c3a40); const c = Math.cos(a), s = Math.sin(a), px = t[0] + c * 3.1, pz = t[1] + s * 3.1; tube(b, [[px, y, pz, 0.35], [px + c * 0.25, y + 0.9, pz + s * 0.25, 0.75], [px, y + 1.9, pz, 0.55], [px + c * 0.2, y + 2.4, pz + s * 0.2, 0.35]], 6); egg(b, px + c * 0.3, y + 3.1, pz + s * 0.3, 0.75, 0.8, 7); }
 }

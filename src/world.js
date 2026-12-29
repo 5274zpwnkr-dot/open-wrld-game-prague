@@ -15,6 +15,7 @@ import { onSetts } from './courts.js';
 import { buildHouses } from './buildings.js';
 import { buildFrontage, buildProps } from './props.js';
 import { buildLandmarks, RESERVED } from './landmarks.js';
+import { buildUnderground } from './underground.js';
 import { buildBridges } from './bridges.js';
 
 const BIG = 264, SMALL = 132, HUGE = 264;
@@ -38,7 +39,7 @@ export class World {
   mid(x, z) { return this.tile('mid', x, z, BIG); }
 
   // ---- what the physics needs
-  query(x, z, q) { R.query(x, z, q); const e = q.edge >= 0 ? R.edges[q.edge] : null; q.cobble = q.plaza || (e && (e.k === 'cobble' || e.k === 'bridge'));
+  query(x, z, q) { R.query(x, z, q); const e = q.edge >= 0 ? R.edges[q.edge] : null; q.cobble = q.plaza ? !q.plaza.garage : (e && (e.k === 'cobble' || e.k === 'bridge'));
     if (q.sd > 0 && onSetts(this.courts,x,z)) { q.sd = 0; q.cobble = true; }
     return q; }
   height(x, z, q) {
@@ -78,7 +79,7 @@ export class World {
     const starts = new Map(Array.from(this.tiles.shell.values(), b => [b, b.m]));
     this.keep = true; for (const p of buildLandmarks(this)) yield [0.61 + p * 0.08, 'Raising the towers'];
     landmarkWalls(this, starts);
-    buildBridges(this); this.keep = false; yield [0.70, 'Spanning the river'];
+    buildBridges(this); this.keep = false; buildUnderground(this); yield [0.70, 'Spanning the river'];
     for (const p of buildFrontage(this)) yield [0.70 + p * 0.04, 'Lighting the lamps'];
     for (const p of buildProps(this)) yield [0.74 + p * 0.06, 'Planting trees'];
     for (const p of this.bakeSun()) yield [0.80 + p * 0.07, 'Casting the shadows'];
@@ -159,7 +160,7 @@ export class World {
   }
   * finish() {
     const mats = { shell: worldMaterial(), leaf: foliageMaterial() }; mats.mid = mats.detail = mats.props = mats.shell; this.mats = mats; let i = 0; const total = this.tiles.shell.size + this.tiles.mid.size + this.tiles.detail.size + this.tiles.props.size + this.tiles.leaf.size;
-    const add = (b, kind) => { if (!b.m) return; if (this.count) for (let q = 0; q < b.m; q += 3) { const k = kind + ':' + LAYERS[b.L[b.idx[q] * 4]]; this.count[k] = (this.count[k] || 0) + 1; if (kind === 'shell') { const T = this.byTile ||= new Map(), o = T.get(b) || {}; o[k] = (o[k] || 0) + 1; T.set(b, o); } } const coarse = kind === 'shell' && b !== this.outer ? b.sortFine() : 0, g = b.geometry(), m = new THREE.Mesh(g, mats[kind]); if (coarse) { m.userData.coarse = coarse; this.shells.push(m); } m.matrixAutoUpdate = false; const s = g.boundingSphere; Object.assign(m.userData, { x: s.center.x, z: s.center.z, r: s.radius }); if (this.byTile) m.userData.lay = this.byTile.get(b);
+    const add = (b, kind) => { if (!b.m) return; if (this.count) for (let q = 0; q < b.m; q += 3) { const k = kind + ':' + LAYERS[b.L[b.idx[q] * 4]]; this.count[k] = (this.count[k] || 0) + 1; if (kind === 'shell') { const T = this.byTile ||= new Map(), o = T.get(b) || {}; o[k] = (o[k] || 0) + 1; T.set(b, o); } } const coarse = kind === 'shell' && b !== this.outer ? b.sortFine() : 0, g = b.geometry(), m = new THREE.Mesh(g, mats[kind]); if (coarse) { m.userData.coarse = coarse; m.userData.skyline = b.skyline; this.shells.push(m); } m.matrixAutoUpdate = false; const s = g.boundingSphere; Object.assign(m.userData, { x: s.center.x, z: s.center.z, r: s.radius }); if (this.byTile) m.userData.lay = this.byTile.get(b);
       if ((kind === 'shell' || kind === 'leaf') && nearRiver(s.center.x, s.center.z, kind === 'shell' ? BIG / 2 : HUGE / 2)) { m.layers.enable(1); const c = s.center; m.userData.mir = { x: c.x, z: c.z, r: s.radius, leaf: kind === 'leaf', far: kind === 'shell' && Math.abs(c.x + 590) < 160 && Math.abs(c.z + 290) < 130 }; this.mirror.push(m); } m.receiveShadow = true; if (kind === 'props' || kind === 'leaf') { m.castShadow = true; if (kind === 'leaf') m.customDepthMaterial = this.leafDepth ||= leafDepthMaterial(); }
       if (kind === 'detail' || kind === 'props' || kind === 'mid') { m.userData.detail = prepareDetail(g, b.starts); m.userData.far = kind === 'mid' ? 244 : kind === 'detail' ? 130 : 148; this.near.push(m); } else if (kind === 'leaf') { m.userData.leaf = true; this.near.push(m); } this.group.add(m); };
     this.join(); add(this.outer, 'shell');
@@ -170,14 +171,22 @@ export class World {
   /** Per frame: hide fine detail far away, move the shadow box with the car. */
   update(cam, fx, fy, fz) {
     this.fx = fx; this.fy = fy; this.fz = fz;
-    const x = cam.position.x, z = cam.position.z; for (let i = 0; i < this.near.length; i++) { const m = this.near[i], u = m.userData; m.visible = Math.hypot(u.x - x, u.z - z) - u.r * 0.72 < (u.leaf ? 225 + 670 * this.farScale : u.far * this.farScale); }
-    const near = 265 * Math.max(0.6, this.farScale); for (let i = 0; i < this.shells.length; i++) { const m = this.shells[i], u = m.userData; m.geometry.setDrawRange(0, Math.hypot(u.x - x, u.z - z) - u.r * 0.7 > near ? u.coarse : Infinity); }
+    // Extreme landscape FOVs cover both river banks. Shorten the range of
+    // small props before the frame is drawn, including the first frame after a jump.
+    const scale = Math.min(this.farScale, cam.fov * cam.aspect > 165 ? .59 : .68);
+    const x = cam.position.x, z = cam.position.z; for (let i = 0; i < this.near.length; i++) { const m = this.near[i], u = m.userData; m.visible = Math.hypot(u.x - x, u.z - z) - u.r * 0.72 < (u.leaf ? 195 + 575 * scale : u.far * scale); }
+    const near = 265 * Math.max(0.6, scale);
     // Long, flat tiles have oversized bounding spheres. Test their tighter
     // world-space boxes too, preserving nearby offscreen shadow casters.
     cam.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (const mesh of this.shells) {
-      mesh.visible = this.frustum.intersectsBox(mesh.geometry.boundingBox);
+      const u=mesh.userData, box=mesh.geometry.boundingBox;
+      mesh.visible = this.frustum.intersectsBox(box);
+      if (!mesh.visible) continue;
+      const far=box.distanceToPoint(cam.position)>440;
+      const close=Math.hypot(u.x-x,u.z-z)-u.r*.7 <= near;
+      mesh.geometry.setDrawRange(0, far ? u.skyline : close ? Infinity : u.coarse);
     }
     for (const mesh of this.near) {
       if (!mesh.visible) continue;
@@ -186,7 +195,7 @@ export class World {
         (mesh.castShadow && box.distanceToPoint(cam.position) < 70);
       const u = mesh.userData;
       if (mesh.visible && u.detail) {
-        updateDetail(mesh.geometry, u.detail, x, z, u.far * this.farScale);
+        updateDetail(mesh.geometry, u.detail, x, z, u.far * scale);
         mesh.visible = mesh.geometry.drawRange.count > 0;
       }
     }
@@ -209,10 +218,10 @@ export class World {
     for (const m of this.mirror) {
       const u = m.userData.mir;
       const distance = Math.hypot(u.x - cam.position.x, u.z - cam.position.z) - u.r * 0.6;
-      const range = u.leaf ? (wide ? 0 : 112) : (wide ? 190 : 255);
+      const range = u.leaf ? (wide ? 0 : 112) : (wide ? 125 : 240);
       m.visible = this.frustum.intersectsBox(m.geometry.boundingBox) &&
         (u.far || distance < range * this.farScale);
-      if (m.userData.coarse) m.geometry.setDrawRange(0, m.userData.coarse);
+      if (m.userData.coarse) m.geometry.setDrawRange(0, wide ? m.userData.skyline : m.userData.coarse);
     }
     const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; U.uCam.value.copy(v.position); this.sky.position.copy(v.position); this.waterMesh.visible = false; renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(scene, v); renderer.setRenderTarget(null); for (const m of this.mirror) m.visible = true; this.update(cam, this.fx, this.fy, this.fz); this.waterMesh.visible = true; renderer.shadowMap.autoUpdate = au; this.sky.position.copy(cam.position);
   }

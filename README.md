@@ -6,9 +6,33 @@ Play: https://5274zpwnkr-dot.github.io/open-wrld-game-prague/
 
 No build step: plain ES modules, Three.js 0.187.0 from a CDN, everything else generated in code.
 
-- `?view=NAME` fixed viewpoints: bridge, castle, courtyard, karlova, orloj, square, dancing, theatre, wenceslas, malastrana, embankment, river, ring, tunnel, garage
+- `?view=NAME` fixed viewpoints: bridge, castle, courtyard, karlova, orloj, square, dancing, theatre, wenceslas, malastrana, embankment, river, ring, tunnel, garage, cech, letna, bore, parking, palacky
 - `?debug=1` frame rate, draw calls, triangles, textures
 - `tools/` holds the automated checks (Node); the game itself does not need them
+
+## Update 3
+
+Tap the round map during a drive to pause and see your position. Tap the
+cross to resume or choose one of four starting points.
+
+- **Čechův most** looks towards the red metronome on Letná hill. Turn at
+  the embankment for the riverside drive.
+- **Štefánikův most** leads straight through the lit Letenský tunel. Take
+  the next left towards Letná and Dejvice or turn right for Holešovice.
+- **Garáže Letná** leads down to a parking floor with marked bays. Drive
+  out the other side or try reversing into a space. The car selection
+  screen is still available from the car icon.
+- **Palackého most** heads west to Lidická and the new Smíchov streets.
+
+The connected network now covers 39.28 km in game coordinates. The street
+layout is hand-drawn at a compressed scale. Some streets and junctions
+differ from Prague. The terrain above the underground routes is scenery.
+
+The game still builds the whole map at startup. The existing tiles now
+have a third level of detail for distant buildings. Traffic outside the
+camera view skips drawing but continues driving. The browser check in
+`tools/test-city.mjs` now drives every car through the garage and tunnel
+in both directions and into and out of a bay.
 
 ## Update 2
 

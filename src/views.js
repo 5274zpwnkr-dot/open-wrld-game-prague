@@ -1,5 +1,10 @@
 // Fixed camera positions for ?view=NAME. [camera x, y, z, target x, y, z, field of view]
 export const VIEWS = {
+  cech: [256,10,-378,250,18,-540,61],
+  letna: [500,11,-493,500,12,-600,62],
+  bore: [502,15,-621,502,26,-720,62],
+  parking: [2,44,-798,8,44,-840,62],
+  palacky: [-132,11,783,3,14,780,62],
   bridge: [-108, 11.6, -33.5, -260, 22, -60, 62],
   castle: [-792, 82, -148, -420, 45, -188, 60],
   courtyard: [-89, 8, 109, -70, 8, 110, 62],

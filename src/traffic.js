@@ -11,7 +11,7 @@ let seed = 12345; const rnd = () => { seed = seed * 16807 % 2147483647; return s
 
 // how far before a junction the lane ends and the turn begins
 const trims = R.edges.map(e => [e.a, e.b].map(n => { const N = R.nodes[n]; if (N.ring) return e.ring ? 24 : 23; let w = 0; for (const k of N.ends) if (k.e !== e.id) w = Math.max(w, R.edges[k.e].w); return Math.min(e.len * 0.32, w / 2 + 5.5); }));
-const closed = e => e.bridge === 'charles'; // the old bridge is left to the player
+const closed = e => e.bridge === 'charles' || e.road.garage; // Free space for exploring and parking
 const limit = (e, off) => e.ring ? (off > 9 ? 24 : 29) : e.road.climb ? 9.5 : e.k === 'cobble' ? (e.flush ? 6 : 8.6) : e.main ? 14 : 12;
 const laneOf = e => e.ring ? (rnd() < 0.6 ? 10.5 : 6.7) : e.road.wide ? 6.4 : e.w / 4;
 /** all places where a car may appear */

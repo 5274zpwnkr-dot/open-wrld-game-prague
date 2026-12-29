@@ -1,4 +1,4 @@
-// The Vltava bridges: Charles Bridge with its statues and towers, three road bridges, and the ring road viaducts.
+// The Vltava bridges: Charles Bridge with its statues and towers, six road bridges, and the ring road viaducts.
 import { T } from './layers.js';
 import { edges, edgeAt, riverSd, surf } from './roads.js';
 import { rng } from './lots.js';
@@ -47,13 +47,38 @@ function charles(W, e) {
   { const s = 17; edgeAt(e, s, o); const b = W.shell(o.x, o.z); frameAt(b, e, s, 0, 0); b.ao0 = 0.6; b.mat(T.dark, 0xdcc49e, 0.6, 1); archWall(b, 0, -0.2, 0, 11.4, 12, 4, 10.1, 9.4, true, 6); crenels(b, 0, 11.8, 0, 11, 4); // heading east: left (-x) is north
     for (const [x, w, h, rf, rd, t] of [[-10, 8.6, 27, 14, 4, true], [9.6, 7.8, 19, 8, 0.5, false]]) { b.mat(T.dark, 0xdcc49e, 0.55, 1); b.box(x, -13, 0, w, 13 + h * 0.45, w, 'nsew'); cornice(b, x, h * 0.45, 0, w, w, 0.5, 0.3); lancetBox(b, x, h * 0.45 + 0.5, 0, w - 0.4, h * 0.55 - 0.5, w - 0.4, 1, 1, 0xdcc49e); b.mat(T.dark, 0xdcc49e); b.box(x, h, 0, w + 0.8, 1, w + 0.8, 'nsewtb'); crenels(b, x, h + 1, 0, w + 0.4, w + 0.4); b.rb = 0.3; b.mat(T.slate, 0x7e828e); b.hip(0 + x, h + 1, 0, w - 1.4, w - 1.4, rf, 0, rd); b.rb = 0; for (const s2 of t ? [-1, 1] : [0]) finial(b, x + s2 * rd / 2, h + 1 + rf, 0, 2.2); if (t) for (const i of [-1, 1]) for (const j of [-1, 1]) turret(b, x + i * w / 2, h + 0.4, j * w / 2, 0.95, 2.6, 5); } }
 }
-function railBridge(W, e, n, tint, opts) { // the three road bridges: wide shallow arches, iron railings between stone posts
-  arches(W, e, { n, pier: 4.6, spring: 1.0, crown: 1.1, lay: T.quay, tint, wall: 0.32, thick: 0.5, cut: 3.2, ...opts }); const L = e.len;
-  for (const sg of [-1, 1]) { const m = Math.round(L / 3); for (let i = 0; i <= m; i += 5) { const s = L * i / m; edgeAt(e, s, o); const b = W.shell(o.x, o.z); frameAt(b, e, s, sg * (e.H + 0.25), 0.3, sg < 0); b.mat(T.sand, tint, 0.8, 1); b.box(0, 0, 0, 0.55, 0.95, 0.75); if (i % 10 === 5) { b.push(0, 0.95, 0); lamp(W.props(o.x, o.z).frame(b.ox, b.oy, b.oz, Math.atan2(b.s, b.c)), 2, 3.4); b.pop(); } if (i >= m) break;
-      const t = Math.min(m, i + 5) * L / m, y0 = o.y, h = Math.atan2(o.tx, -o.tz), P0 = at(e, s, sg * (e.H + 0.25)), P1 = at(e, t, sg * (e.H + 0.25)), F = W.leaf(P0[0], P0[2]), len = Math.hypot(P1[0] - P0[0], P1[2] - P0[2]); F.frame(P0[0], P0[1], P0[2], Math.atan2(P1[0] - P0[0], -(P1[2] - P0[2]))); railing(F, 0, 0.32, 0.32 + P1[1] - P0[1], 0.3, len - 0.3); b.mat(T.metal, 0x565250); b.frame(0, 0, 0, 0); b.beam(P0[0], P0[1] + 1.1, P0[2], P1[0], P1[1] + 1.1, P1[2], 0.09); } }
+function railBridge(W, e, n, tint, opts) { // road bridges: wide shallow arches, iron railings between stone posts
+  // Keep the abutments and the first rail post out of the junctions.
+  const s0 = e.t0, s1 = e.len - e.t1;
+  arches(W, e, { n, s0, s1, pier: 4.6, spring: 1.0, crown: 1.1, lay: T.quay, tint, wall: 0.32, thick: 0.5, cut: 3.2, ...opts }); const L = s1 - s0;
+  for (const sg of [-1, 1]) { const m = 5 * Math.max(1, Math.round(L / 15)); for (let i = 0; i <= m; i += 5) { const s = s0 + L * i / m; edgeAt(e, s, o); const b = W.shell(o.x, o.z); frameAt(b, e, s, sg * (e.H + 0.25), 0.3, sg < 0); b.mat(T.sand, tint, 0.8, 1); b.box(0, 0, 0, 0.55, 0.95, 0.75); if (i % 10 === 5) { b.push(0, 0.95, 0); lamp(W.props(o.x, o.z).frame(b.ox, b.oy, b.oz, Math.atan2(b.s, b.c)), 2, 3.4); b.pop(); } if (i >= m) break;
+      const t = s0 + Math.min(m, i + 5) * L / m, y0 = o.y, h = Math.atan2(o.tx, -o.tz), P0 = at(e, s, sg * (e.H + 0.25)), P1 = at(e, t, sg * (e.H + 0.25)), F = W.leaf(P0[0], P0[2]), len = Math.hypot(P1[0] - P0[0], P1[2] - P0[2]); F.frame(P0[0], P0[1], P0[2], Math.atan2(P1[0] - P0[0], -(P1[2] - P0[2]))); railing(F, 0, 0.32, 0.32 + P1[1] - P0[1], 0.3, len - 0.3); b.mat(T.metal, 0x565250); b.frame(0, 0, 0, 0); b.beam(P0[0], P0[1] + 1.1, P0[2], P1[0], P1[1] + 1.1, P1[2], 0.09); } }
 }
+// Four gilded Victories over the green steel of Čechův most.
+function cech(W, e) {
+  railBridge(W,e,3,0x679d91,{lay:T.metal,pier:5.2,crown:1.55});
+  for (const s of [e.t0+6, e.len-e.t1-6]) for (const side of [-1,1]) {
+    const [x,y,z] = at(e,s,side*(e.H+.24));
+    const b = W.shell(x,z).frame(x,y,z,Math.atan2(o.tx,-o.tz));
+    W.obs.box(x,z,.94,.94);
+    b.mat(T.quay,0xc0ad98,.6,1);
+    b.box(0,-10,0,1.9,12.4,1.9);
+    b.mat(T.metal,0x43746b);
+    b.lathe(0,0,[[1.25,2.4],[1.25,2.9],[.68,3.3],[.48,11],[1,11.6],[1,12]],8);
+    b.mat(T.gold,0xffdb77);
+    b.lathe(0,0,[[.83,11.9],[.83,12.3],[.32,12.6],[.6,13.2],[.24,14.4],[.44,15.2],[.18,15.5],[.32,15.9],[.06,16.2]],7);
+    for (const d of [-1,1]) {
+      for (let i=0;i<3;i++) b.beam(d*.29,14.2+i*.35,0, d*(1.9+i*.14),15+i*.9,.4,.32);
+      b.beam(d*.22,15.2,0,d*.85,16,-.5,.18);
+    }
+  }
+}
+
 export function buildBridges(W) {
   for (const e of edges) if (e.bridge === 'charles') charles(W, e);
+    else if (e.bridge === 'cech') cech(W,e);
+    else if (e.bridge === 'stefanik') railBridge(W,e,3,0xf1eddf,{lay:T.sand,pier:6.4,crown:1.35});
+    else if (e.bridge === 'palacky') railBridge(W,e,7,0xecbaa2,{pier:3.7});
     else if (e.bridge === 'manes') railBridge(W, e, 4, 0xecdfc8); else if (e.bridge === 'jirasek') railBridge(W, e, 6, 0xe8dcc8);
     else if (e.bridge === 'legii') { railBridge(W, e, 7, 0xeee0c8); for (const s of [13, e.len - 15]) for (const sg of [-1, 1]) { edgeAt(e, s, o); const b = W.shell(o.x, o.z); frameAt(b, e, s, sg * (e.H + 2.4), 0, sg < 0); b.mat(T.sand, 0xf6e4c4, 0.6, 1); b.box(0, -10, 0, 3.8, 16.4, 3.8, 'nsew'); cornice(b, 0, 6.4, 0, 3.8, 3.8, 0.4, 0.4); b.mat(T.metal, 0x504640); for (const h of [0, PI / 2, PI, -PI / 2]) { b.push(0, 0, 0, h); b.quad(-0.6, 3.6, 1.92, 0.6, 3.6, 1.92, 0.6, 5.6, 1.92, -0.6, 5.6, 1.92); b.pop(); } b.rb = 0.3; b.mat(T.copper, 0xd8ecdc); b.lathe(0, 0, [[2.9, 6.8], [2.6, 8], [1.5, 9.4], [0.7, 10.2], [0.6, 11.2], [0.9, 11.6], [0.08, 13.4]], 8, true); b.rb = 0; finial(b, 0, 13.2, 0, 1.8); } }
   // ring road crossings: a slim concrete deck on round piers

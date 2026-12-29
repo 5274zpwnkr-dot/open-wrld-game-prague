@@ -81,5 +81,6 @@ export class Hud {
     if (this.showT > 0 && (this.showT -= dt) <= 0) this.els.place.classList.remove('on'); if ((this.tick % 12) !== 0) return; const q = R.query(car.x, car.z, this.q), e = q.edge >= 0 && q.sd < 5 ? R.edges[q.edge] : null, n = R.areaName(car.x, car.z, e); if (n !== this.cand) { this.cand = n; this.candT = 0; return; } this.candT += dt * 12;
     if (this.candT > 0.45 && n !== this.area) { this.area = n; this.els.pn.textContent = n; const st = e && !e.ring && !e.bridge && e.name !== n ? e.name : ''; this.els.ps.textContent = st; this.els.place.classList.add('on'); this.showT = 3; }
   }
+  get mapBase() { return base; }
   again() { this.area = null; this.cand = ''; this.zoom = 1; }
 }

@@ -7,6 +7,31 @@ export function checkCity({ world }) {
   const q = {};
   for (const spec of Object.values(SPECS)) {
     const car = new Car(spec);
+    // Cruise the new underground routes in both directions. Turn into an
+    // unoccupied bay between two columns, then reverse back into the aisle.
+    for (const dir of [-1,1]) {
+      for (const [x,south,north] of [[500,-534,-799],[0,-675,-987]]) {
+        const start=dir===1 ? south : north;
+        car.place(x+2.3*dir,start,dir===1 ? 0 : Math.PI,world);
+        for (let i=0;i<3200 && (start-car.z)*dir<south-north;i++) {
+          car.u=15;
+          car.step(input,world);
+          if (car.contact || car.dirt || !Number.isFinite(car.y))
+            throw new Error(spec.id+' blocked near '+car.x+', '+car.z);
+        }
+        if (!((start-car.z)*dir>=south-north)) throw new Error('Failed to reach exit');
+      }
+    }
+    car.place(1,-833.5,Math.PI/2,world);
+    for (const dir of [1,-1]) {
+      for (let i=0;i<500 && (dir===1 ? car.x<20 : car.x>2);i++) {
+        car.u=dir*6;
+        car.step(input,world);
+        if (car.contact || car.dirt || world.query(car.x,car.z,q).cobble)
+          throw new Error(spec.id+' blocked in parking bay at '+car.x+', '+car.z);
+      }
+      if (!(dir===1 ? car.x>=20 : car.x<=2)) throw new Error('Failed bay manoeuvre');
+    }
     // An open gap near Hradčany used to stop the car at the pavement edge.
     car.place(-837.1052, -230.8255, -2.22108, world);
     car.u = 12;
@@ -44,5 +69,5 @@ export function checkCity({ world }) {
     if (!world.obs.find((a[0]+b[0])/2,(a[1]+b[1])/2,0.12,[],true))
       throw new Error('Missing house wall at lot ' + lot.id);
   }
-  return 'All three cars crossed the Hradčany gap and all 12 passages. Checked ' + (world.lots.length-world.courts.length) + ' solid house fronts.';
+  return 'All three cars cleared both underground routes, the parking bay, the Hradčany gap and all 12 passages. Checked ' + (world.lots.length-world.courts.length) + ' solid house fronts.';
 }

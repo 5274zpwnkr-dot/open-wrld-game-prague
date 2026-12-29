@@ -7,6 +7,7 @@ import { blobTexture } from './cars.js';
 import { MAX, TYPES } from './traffic.js';
 
 const M = new THREE.Matrix4(), E = new THREE.Euler(0, 0, 0, 'YXZ'), Qn = new THREE.Quaternion(), V = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), S = new THREE.Vector3();
+const bounds = new THREE.Sphere(new THREE.Vector3(), 4);
 const YELLOW = [0.95, 0.70, 0.10], BLACK = [0.20, 0.20, 0.22], WHITE = [0.90, 0.89, 0.87];
 export class TrafficView {
   constructor(traffic) {
@@ -16,9 +17,14 @@ export class TrafficView {
     this.kinds = TYPES.map(T => { const b = new Builder(1024).frame(0, 0, 0, 0, 1); softCar(b, T.id === 'taxi' ? 'sedan' : T.id, 0xff00ff, { taxi: T.id === 'taxi', tail: 0x00ff00 }); const g = b.geometry(), a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aCar', a); const m = new THREE.InstancedMesh(g, mat, MAX); m.frustumCulled = false; m.receiveShadow = true; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(m); return m; });
     const pg = new THREE.PlaneGeometry(1, 1); pg.rotateX(-Math.PI / 2); this.blob = new THREE.InstancedMesh(pg, new THREE.MeshBasicMaterial({ map: blobTexture(), color: 0, transparent: true, opacity: 0.66, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), MAX); this.blob.frustumCulled = false; this.blob.renderOrder = 2; this.blob.count = 0; this.group.add(this.blob);
   }
-  update(camera) {
+  update(camera, frustum) {
     const K = this.kinds; for (const m of K) m.count = 0; let n = 0; const cx = camera.position.x, cz = camera.position.z;
-    for (const c of this.t.cars) { if (!c.active || Math.abs(c.x - cx) > 520 || Math.abs(c.z - cz) > 520) continue; const m = K[c.type], i = m.count++; E.set(c.pitch, -c.h, -c.roll); Qn.setFromEuler(E); V.set(c.x, c.y, c.z); M.compose(V, Qn, ONE); m.setMatrixAt(i, M); const a = m.geometry.attributes.aCar, p = c.type === 3 ? (c.color % 5 < 3 ? YELLOW : c.color % 5 === 3 ? BLACK : WHITE) : c.type === 2 && c.color % 5 < 3 ? WHITE : this.cols[c.color % this.cols.length]; a.setXYZW(i, p[0], p[1], p[2], c.braking ? 0.75 : 0.06); V.y += 0.035; S.set(c.hx * 2.7, 1, c.hz * 2.3); M.compose(V, Qn, S); this.blob.setMatrixAt(n++, M); }
+    for (const c of this.t.cars) { if (!c.active || Math.abs(c.x - cx) > 520 || Math.abs(c.z - cz) > 520) continue;
+      // The instance buffers are shared by all vehicles of the same type.
+      // Skip cars and their contact shadows behind the camera before batching.
+      bounds.center.set(c.x,c.y+.8,c.z);
+      if (!frustum.intersectsSphere(bounds)) continue;
+      const m = K[c.type], i = m.count++; E.set(c.pitch, -c.h, -c.roll); Qn.setFromEuler(E); V.set(c.x, c.y, c.z); M.compose(V, Qn, ONE); m.setMatrixAt(i, M); const a = m.geometry.attributes.aCar, p = c.type === 3 ? (c.color % 5 < 3 ? YELLOW : c.color % 5 === 3 ? BLACK : WHITE) : c.type === 2 && c.color % 5 < 3 ? WHITE : this.cols[c.color % this.cols.length]; a.setXYZW(i, p[0], p[1], p[2], c.braking ? 0.75 : 0.06); V.y += 0.035; S.set(c.hx * 2.7, 1, c.hz * 2.3); M.compose(V, Qn, S); this.blob.setMatrixAt(n++, M); }
     for (const m of K) { m.visible = m.count > 0; if (m.count) { m.instanceMatrix.needsUpdate = true; m.geometry.attributes.aCar.needsUpdate = true; } } this.blob.count = n; this.blob.visible = n > 0; if (n) this.blob.instanceMatrix.needsUpdate = true;
   }
 }

@@ -178,7 +178,16 @@ export function paintStore(g,m,id) {
   }
 }
 
-export const streetPainters = { plaques, details };
+function wayfinding(g,m) {
+  rect(m,'#808080',0,0,512,512);
+  enamel(g,'#194d77','LETENSKÝ TUNEL',0,0,512,96);
+  enamel(g,'#154b9d','P   GARÁŽE LETNÁ',0,96,512,96);
+  enamel(g,'#007561','↑   VÝJEZD',0,192,384,96);
+  enamel(g,'#154b9d','P',384,192,128,128);
+  for (let i=0;i<4;i++) enamel(g, i<2 ? '#0a7e89' : '#ce4d20','A'+(i+1),i*128,320,128,128);
+}
+
+export const streetPainters = { plaques, details, wayfinding };
 
 // Left half of the road-sign sheet. Keep all the small props on one material.
 export function streetFurniture(g) {

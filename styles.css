@@ -24,7 +24,22 @@ html, body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hid
 #g-bar { position: absolute; right: var(--r); bottom: calc(var(--b) + 4px); display: flex; gap: 10px; } #g-tabs { display: flex; gap: 4px; padding: 0; border-radius: 18px; background: rgba(38, 24, 30, .62); } #g-tabs button { height: 58px; padding: 0 16px; border: 1.5px solid transparent; border-radius: 18px; background: none; font-weight: 600; white-space: nowrap; } #g-tabs [aria-pressed="true"] { border-color: #ffd9ac; background: rgba(255, 238, 214, .16); }
 #garage #g-drive { height: 58px; min-width: 128px; padding: 0 28px; border: 0; border-radius: 18px; background: var(--hot); color: #2a1520; font-size: 19px; font-weight: 700; } #garage #g-drive:active { background: #ffc48c; }
 @media (max-width: 740px) { #g-info { width: 236px; } #g-info h2 { font-size: 28px; } #g-fig dd { font-size: 18px; } #g-paints button { padding: 0 8px; gap: 7px; font-size: 12.5px; } #g-paints i { width: 22px; height: 22px; } #g-bar { gap: 6px; } #g-tabs { gap: 0; } #g-tabs button { padding: 0 9px; font-size: 14px; } #garage #g-drive { min-width: 84px; padding: 0 14px; } }
-#map { position: absolute; left: var(--l); top: var(--t); width: 112px; height: 112px; pointer-events: none; }
+#map-open { position: absolute; left: var(--l); top: var(--t); width: 112px; height: 112px; padding: 0; background: none; border: 0; border-radius: 50%; }
+#map { width: 100%; height: 100%; }
+#map-open svg { position: absolute; bottom: 1px; right: 1px; width: 26px; padding: 4px; background: #31232a; border: 1px solid var(--line); border-radius: 50%; color: var(--ink); }
+#city-map { position: absolute; inset: 0; display: flex; padding: var(--t) var(--r) var(--b) var(--l); gap: 3vw; align-items: center; justify-content: center; background: rgba(28,19,25,.96); }
+#overview { width: min(44vw, 100vh - var(--t) - var(--b)); height: auto; border-radius: 20px; border: 1px solid var(--line); }
+#city-starts { display: grid; width: min(360px,42vw); gap: clamp(4px, 100vh - 334px, 10px); }
+#city-starts header { display: flex; align-items: center; justify-content: space-between; }
+#city-starts h2 { font-size: 24px; }
+#city-starts button { display: flex; align-items: center; height: 56px; padding: 0 14px; gap: 12px; text-align: left; font: inherit; font-weight: 650; color: var(--ink); background: #443239; border: 1px solid var(--line); border-radius: 15px; }
+#city-starts button:active { background: #6a4537; }
+#city-starts b { background: var(--hot); color: #302229; width: 26px; line-height: 26px; text-align: center; border-radius: 50%; }
+#city-starts small { display: block; font-size: 11px; color: #e6cdc0; font-weight: 500; }
+#city-starts i { margin-left: auto; font-size: 24px; font-style: normal; color: var(--hot); }
+#city-close { width: 56px; }
+#city-close svg { width: 100%; }
+@media (max-width: 720px) { #city-starts button { padding: 0 10px; gap: 8px; } }
 #place { position: absolute; left: 50%; top: calc(var(--t) + 72px); transform: translate(-50%, -6px); text-align: center; white-space: nowrap; opacity: 0; transition: opacity .5s, transform .5s; pointer-events: none; text-shadow: 0 1px 3px rgba(30, 14, 20, .75), 0 2px 18px rgba(30, 14, 20, .65); } #place.on { opacity: 1; transform: translate(-50%, 0); } #place b { display: block; font-size: 30px; line-height: 1.15; font-weight: 600; letter-spacing: -.2px; } #place span { font-size: 15px; }
 #b-centre { position: absolute; left: var(--l); bottom: calc(var(--b) + 8px); height: 64px; padding: 0 18px 0 14px; display: flex; align-items: center; gap: 8px; border-radius: 20px; background: var(--glass); border: 1.5px solid var(--line); color: var(--ink); font: inherit; font-weight: 600; touch-action: none; } #b-centre svg { width: 30px; height: 30px; } #b-centre:active { background: rgba(255, 157, 74, .5); } .tilt #p-steer { display: none; }
 #note { top: calc(var(--t) + 130px); }
@@ -46,5 +61,5 @@ html, body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hid
   #p-gas, #p-brake { width: 70px; }
   #p-brake { right: calc(var(--r) + 80px); }
   #p-hand { right: calc(var(--r) + 160px); width: 56px; height: 56px; }
-  #place b { font-size: 25px; } #map { width: 104px; height: 104px; }
+  #place b { font-size: 25px; } #map-open { width: 104px; height: 104px; }
 }

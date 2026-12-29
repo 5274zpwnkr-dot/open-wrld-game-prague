@@ -1,7 +1,7 @@
 // Small geometry builder. All static scenery uses one vertex format and one material,
 // so a whole map tile can be drawn in a single call.
 import * as THREE from 'three';
-import { SIZE } from './layers.js';
+import { SIZE, T } from './layers.js';
 
 export class Builder {
   constructor(cap = 256) {
@@ -118,14 +118,28 @@ export class Builder {
   /** flat cap on a convex-ish polygon */
   cap2(poly, y, up = 1) { const b = this.n; for (const p of poly) this.v(p[0], y, p[1], 0, up, 0, p[0], -p[1], this.ao1); for (let i = 1; i < poly.length - 1; i++) up > 0 ? this.tri(b, b + i + 1, b + i) : this.tri(b, b + i, b + i + 1); return this; }
 
-  /** Puts pieces that cannot be seen from far away at the end of the list and returns how many indices stay for the distant version. */
+  /** Three nested index ranges share one mesh. Keep landmarks, roads and terrain
+   * intact in the skyline. Drop narrow facade details at long range. */
   sortFine() {
-    const P = this.P, I = this.idx, out = new Uint32Array(this.m), marks = this.marks || []; let a = 0, z = this.m, k = 0, keep = false;
+    const P = this.P, I = this.idx, out = new Uint32Array(this.m), marks = this.marks || []; let a = 0, z = this.m, k = 0, keep = false, sky = 0;
     for (let q = 0; q < this.m; q += 3) {
       while (k < marks.length && marks[k] <= q) { keep = !keep; k++; }
       const i = I[q] * 3, j = I[q + 1] * 3, l = I[q + 2] * 3, ax = P[j] - P[i], ay = P[j + 1] - P[i + 1], az = P[j + 2] - P[i + 2], bx = P[l] - P[i], by = P[l + 1] - P[i + 1], bz = P[l + 2] - P[i + 2], long = Math.sqrt(Math.max(ax * ax + ay * ay + az * az, bx * bx + by * by + bz * bz, (ax - bx) ** 2 + (ay - by) ** 2 + (az - bz) ** 2)), thin = Math.hypot(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx) / (long || 1);
-      if (keep ? thin < 0.16 || long < 0.8 : thin < 0.5 || long < 1.8) { z -= 3; out[z] = I[q]; out[z + 1] = I[q + 1]; out[z + 2] = I[q + 2]; } else { out[a++] = I[q]; out[a++] = I[q + 1]; out[a++] = I[q + 2]; }
+      if (keep ? thin < 0.16 || long < 0.8 : thin < 0.5 || long < 1.8) {
+        z -= 3;
+        out[z] = I[q]; out[z+1] = I[q+1]; out[z+2] = I[q+2];
+        continue;
+      }
+      const layer=this.L[I[q]*4];
+      const trim=!keep && thin*long<8 && (layer===T.plaster || layer===T.sand ||
+        layer===T.rustic || layer===T.metal || layer===T.dark);
+      // Put the skyline first, moving any displaced trim to the end of the coarse range.
+      for (let t=0;t<3;t++) {
+        if (trim) out[a++]=I[q+t];
+        else { out[a++]=out[sky]; out[sky++]=I[q+t]; }
+      }
     }
+    this.skyline=sky;
     this.idx = out; return a;
   }
   geometry() {

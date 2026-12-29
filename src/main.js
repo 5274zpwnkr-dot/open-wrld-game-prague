@@ -106,7 +106,7 @@ function draw(dt) {
   if (!view) dust.update(car, dt, canvas.height);
   U.uTime.value += dt; U.uTunnel.value += ((R.isTunnel(camera.position.x, camera.position.z) ? 1 : 0) - U.uTunnel.value) * Math.min(1, dt * 4 + (view ? 1 : 0));
   world.update(camera, view ? view[0] + (view[3] - view[0]) * 0.15 : x, y, view ? view[2] + (view[5] - view[2]) * 0.15 : z);
-  cars.update(camera, world.frustum);
+  cars.update(camera, world.frustum, you);
   renderer.info.reset();
   if (R.riverSd(camera.position.x, camera.position.z) < 260 && (frame % (ease.step ? 4 : 2) === 0 || view)) world.renderReflection(renderer, scene, camera);
   U.uCam.value.copy(camera.position); renderMain(); budget(); frame++; if (!view) dash.update(dt, car, h, traffic.cars); stats(); listen(dt);
@@ -163,7 +163,19 @@ async function boot() {
   if (P.has('debug')) world.count = {};
   const fill = $('fill'), step = $('step'); let t = performance.now(); const next = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; requestAnimationFrame(() => c.port2.postMessage(0)); setTimeout(r, 120); });
   for (const [p, label] of world.build(renderer)) if (performance.now() - t > 28) { fill.style.transform = `scaleX(${p})`; step.textContent = label; await next(); t = performance.now(); }
-  scene.add(world.group); setCar(saved.car, saved.paint[saved.car]); stage = new Stage(); scene.add(stage.group); traffic = new Traffic(world); traffic.on = !P.has('quiet'); cars = new TrafficView(traffic); scene.add(cars.group); dash = new Hud();
+  scene.add(world.group); setCar(saved.car, saved.paint[saved.car]); stage = new Stage(); scene.add(stage.group); traffic = new Traffic(world); traffic.on = !P.has('quiet');
+  const density=$('b-density');
+  const applyDensity=()=>{
+    traffic.density=saved.density;
+    density.textContent='Traffic · '+['Light','Normal','Busy'][saved.density];
+  };
+  applyDensity();
+  density.onclick=()=>{
+    saved.density=(saved.density+1)%3;
+    applyDensity(); traffic.clear(); save();
+  };
+  for(const tram of traffic.trams) tram.active=traffic.on;
+  cars = new TrafficView(traffic); scene.add(cars.group); dash = new Hud();
   let sx = START.x, sz = START.z, sh = 0; const at = P.get('at'); if (at) { const a = at.split(',').map(Number); sx = a[0]; sz = a[1]; sh = (a[2] || 0) * Math.PI / 180; } putOnRoad(sx, sz, sh);
   fill.style.transform = 'scaleX(1)'; await next(); initControls(); on('reset', reset); on('camera', swapCamera); $('b-reset').onclick = reset; $('b-cam').onclick = swapCamera;
   initCityMap(dash.mapBase,car,open=>{
@@ -193,7 +205,7 @@ async function boot() {
   }
   garageUI = initGarage({ pick(id, paint) { const other = model.id !== id; setCar(id, paint); if (other) blip = 1.1; }, drive: closeGarage });
   if (P.has('debug')) dbg.hidden = false; if (P.get('view') === 'garage') { stage.auto = false; openGarage(); } else if (!view && !P.has('at')) openGarage(); else if (!view) { $('hud').hidden = false; camera.position.set(car.x, car.y + 3, car.z); runTraffic(0); traffic.fill(you, eye); } camera.position.set(car.x, car.y + 3, car.z); renderer.compile(scene, camera); running = true; last = performance.now(); draw(0.016); draw(0.016); $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 650); requestAnimationFrame(tick);
-  window.game = { get mainCalls() { return mainCalls; }, car, world, traffic, advance, dash, sound, stage, setCar, openGarage, closeGarage, get model() { return model; }, get garage() { return garage; }, renderer, scene, camera, input, draw, putOnRoad, R, cam, ready: true, pause: v => { paused = v; } };
+  window.game = { get mainCalls() { return mainCalls; }, car, world, traffic, advance, dash, sound, stage, street:cars.street, setCar, openGarage, closeGarage, get model() { return model; }, get garage() { return garage; }, renderer, scene, camera, input, draw, putOnRoad, R, cam, ready: true, pause: v => { paused = v; } };
 }
 document.addEventListener('visibilitychange', () => { paused = document.hidden; last = performance.now(); });
 boot().catch(e => { console.error(e); fatal('Something went wrong while building the city.'); });

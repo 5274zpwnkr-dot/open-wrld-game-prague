@@ -15,6 +15,7 @@ import { onSetts } from './courts.js';
 import { buildHouses } from './buildings.js';
 import { buildFrontage, buildProps } from './props.js';
 import { buildLandmarks, RESERVED } from './landmarks.js';
+import { buildSignals } from './streetlife.js';
 import { buildUnderground } from './underground.js';
 import { buildBridges } from './bridges.js';
 
@@ -79,7 +80,7 @@ export class World {
     const starts = new Map(Array.from(this.tiles.shell.values(), b => [b, b.m]));
     this.keep = true; for (const p of buildLandmarks(this)) yield [0.61 + p * 0.08, 'Raising the towers'];
     landmarkWalls(this, starts);
-    buildBridges(this); this.keep = false; buildUnderground(this); yield [0.70, 'Spanning the river'];
+    buildBridges(this); this.keep = false; buildUnderground(this); buildSignals(this); yield [0.70, 'Spanning the river'];
     for (const p of buildFrontage(this)) yield [0.70 + p * 0.04, 'Lighting the lamps'];
     for (const p of buildProps(this)) yield [0.74 + p * 0.06, 'Planting trees'];
     for (const p of this.bakeSun()) yield [0.80 + p * 0.07, 'Casting the shadows'];
@@ -173,7 +174,7 @@ export class World {
     this.fx = fx; this.fy = fy; this.fz = fz;
     // Extreme landscape FOVs cover both river banks. Shorten the range of
     // small props before the frame is drawn, including the first frame after a jump.
-    const scale = Math.min(this.farScale, cam.fov * cam.aspect > 165 ? .59 : .68);
+    const scale = Math.min(this.farScale, cam.fov * cam.aspect > 165 ? .56 : .66);
     const x = cam.position.x, z = cam.position.z; for (let i = 0; i < this.near.length; i++) { const m = this.near[i], u = m.userData; m.visible = Math.hypot(u.x - x, u.z - z) - u.r * 0.72 < (u.leaf ? 195 + 575 * scale : u.far * scale); }
     const near = 265 * Math.max(0.6, scale);
     // Long, flat tiles have oversized bounding spheres. Test their tighter

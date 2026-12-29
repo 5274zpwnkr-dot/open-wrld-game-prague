@@ -263,7 +263,31 @@ export function bridgeTower(b, { w, d, gate, h, roof, ridge, aw, tint: S }) {
   // Painted shields above the two faces of the gate.
   for(const dir of [0,PI]) {
     b.push(0,0,0,dir);
-    for(let i=-3;i<=3;i++) ornament(b,i*w*.105,gate-.94,d/2+.1,.82,.87,uv(384,0,128,128));
+    // Projecting ribs follow the same pointed arch as the opening.
+    const z=d/2+.094, rise=gate-2.4, spring=rise*.52-.3;
+    for(const side of [-1,1]) {
+      b.mat(T.dark,S,.58,.96);
+      b.box(side*(aw*.5+.26),0,z,.51,spring,.36,'sew');
+      b.mat(T.sand,0xc3ac88,.74,1);
+      b.box(side*(aw*.5+.31),spring-.24,z,.79,.32,.55,'sewtb');
+      let lastX=side*(aw*.5+.22),lastY=spring;
+      for(let j=1;j<=6;j++) {
+        const u=1-j/6, x=side*u*(aw*.5+.22);
+        const y=spring+(rise*.48+.26)*(1-u**1.55)**.72;
+        b.beam(lastX,lastY,z,x,y,z,.38,.45);
+        lastX=x; lastY=y;
+      }
+      for(const y of [gate-.35,m,h-.4]) {
+        b.mat(T.sand,0xcbb998,.74,1);
+        b.box(side*w*.5,y,z-.1,1.78,.41,1.76,'sewtb');
+      }
+    }
+    for(let i=-3;i<=3;i++) {
+      const x=i*w*.105;
+      b.mat(T.dark,0xb7a385,.68,1);
+      b.box(x,gate-1.48,z,.96,1.05,.26,'sewtb');
+      ornament(b,x,gate-.94,z+.141,.82,.87,uv(384,0,128,128));
+    }
     b.pop();
   }
   wedgeRoof(b, 0, h + 1.4, 0, w - 1.4, d - 1.4, roof, ridge, 0); for (const i of [-1, 1]) for (const k of [-1, 1]) turret(b, i * (w / 2 - 0.2), h, k * (d / 2 - 0.2), 1.35, 3.8, 7.6, 8, S);

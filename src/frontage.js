@@ -1,3 +1,4 @@
+import { lantern } from './kit.js';
 import { T } from './layers.js';
 import { streetPlate, uv } from './streetart.js';
 import { rng } from './lots.js';
@@ -68,9 +69,9 @@ export function fittings(b,l,light,shop,old) {
   query((a[0]+c[0])/2-l.nx,(a[1]+c[1])/2-l.nz,q);
   const name=q.plaza?.n || edges[q.edge]?.name || l.edge?.name, plate=streetPlate(name);
   if(plate && (l.cornerA || l.cornerB || id%3===0 || l.entry)) {
-    const x=pos, width=Math.min(2.42,bx-.55);
-    b.mat(T.metal,0x44332a,.75,.9); b.box(x,y+gh-.99,.035,width+.05,.48,.12,'sewtb');
-    b.mat(T.plaques,0xffffff); panel(b,x,y+gh-.965,.105,width,.43,plate);
+    const x=pos, width=Math.min(2.42,bx-.55), raised=shop.carved ? .31 : 0;
+    b.mat(T.metal,0x44332a,.75,.9); b.box(x,y+gh-.99+raised,.035,width+.05,.48,.12,'sewtb');
+    b.mat(T.plaques,0xffffff); panel(b,x,y+gh-.965+raised,.105,width,.43,plate);
   }
   if(business>=0) {
     const x=(business+.5)*bx, u=(type%4)*128, v=(type>>2)*128;
@@ -157,5 +158,60 @@ export function scaffold(b,l) {
     b.mat(T.plain,0x966f4c); b.box(l.w/2,y,.52,w,.15,1.04,'stbew');
     b.mat(T.metal,0xd55830); b.box(l.w/2,y+1,.98,w,.06,.06,'stb');
     b.mat(T.metal,0xb6b8b2); b.box(l.w/2,y+.6,.98,w,.05,.05,'sb');
+  }
+}
+
+// Stone door surrounds follow the proportions of the painted portal in
+// shopA and shopB. Only solid door bays get these, never an open passage.
+export function stonework(b,l,shop,light,old) {
+  const {w,nb,gh,yG:y,id}=l, {door,business,awning}=shop;
+  const bay=w/nb, x=(door+.5)*bay;
+  const flush=nb<2 || (door===0 && l.cornerB) || (door===nb-1 && l.cornerA);
+  const back=flush ? .009 : -.311;
+  const rx=.206*bay, ry=.206*gh, spring=y+.555*gh, band=.067*bay;
+  const stone=old ? [0xe3c7a6,0xf2dab4,0xd1b490][id%3] : light;
+  b.mat(T.sand,stone,.68,1);
+  for(const s of [-1,1]) {
+    const cx=x+s*(rx+band/2);
+    b.box(cx,y,back+.066,band,spring-y,.14,'sew');
+    b.box(cx,y,back+.088,band+.09,.4,.19,'sewt');
+    b.box(cx,spring-.14,back+.104,band+.105,.15,.22,'sewtb');
+  }
+  // Individually bevelled voussoirs, with a deeper central keystone.
+  const count=old?11:7;
+  for(let i=0;i<count;i++) {
+    const mid=i===(count>>1), z=back+(mid?.234:.146);
+    const a=i*Math.PI/count+.008, c=(i+1)*Math.PI/count-.008;
+    const point=(angle,r,d)=>[x+(rx+r)*Math.cos(angle),spring+(ry+r)*Math.sin(angle),d];
+    const h=band+(mid?.11:0);
+    b.mat(T.sand,mid?0xffe6bc:stone,.73,1);
+    b.quad(...point(a,0,z),...point(a,h,z),...point(c,h,z),...point(c,0,z));
+    b.quad(...point(a,0,back),...point(a,0,z),...point(c,0,z),...point(c,0,back));
+    b.quad(...point(a,h,z),...point(a,h,back),...point(c,h,back),...point(c,h,z));
+  }
+  b.mat(T.metal,0xb18a42);
+  b.box(x+.083,y+.9,back+.054,.036,.34,.06,'sewt');
+  b.box(x+.082,y+.86,back+.013,.105,.42,.045,'sew');
+  if(old && id%3!==0 && bay>2.65) {
+    const sx=x+(x<w/2?-1:1)*bay*.363;
+    b.mat(T.metal,0x353330);
+    b.box(sx,y+2.42,.065,.113,.52,.13,'sewt');
+    b.box(sx,y+2.86,.34,.058,.069,.68,'sewbt');
+    b.beam(sx,y+2.47,.1,sx,y+2.88,.42,.047);
+    lantern(b,sx,y+2.91,.56,.71);
+  }
+  if(business<0 || !awning) return;
+  // A folded valance below the woven apron, and two iron support arms.
+  const centre=(business+.5)*bay, width=.9*bay, z=1.179, top=y+2.159;
+  b.mat(T.metal,0x423e37);
+  for(const s of [-1,1]) {
+    const xx=centre+s*width*.475;
+    b.beam(xx,top+.19,.03,xx,top+.207,.68,.038);
+    b.beam(xx,top+.207,.68,xx,top+.23,z,.038);
+  }
+  b.mat(T.plain,0xf6e7c7,.74,.98);
+  for(let i=0;i<10;i++) {
+    const x0=centre+width*(i*.1-.5), dx=width*.1;
+    b.quad(x0+.02,top-.071,z,x0+dx-.02,top-.071,z,x0+dx,top,z,x0,top,z);
   }
 }

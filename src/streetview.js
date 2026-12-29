@@ -85,7 +85,11 @@ function frame(x,y,z,h,pitch=0,scale=1) {
 function part(m,x,y,z,w,h,d,tint,angle=0) {
   local.makeRotationX(angle).scale(size.set(w,h,d)).setPosition(x,y,z).premultiply(root);
   m.setMatrixAt(m.count,local);
-  if(tint!==null) m.setColorAt(m.count,colour.setHex(tint));
+  if(tint!==null) {
+    colour.setHex(tint);
+    if(m.userData.signal && (colour.r===1 || colour.g===1)) colour.multiplyScalar(4.5);
+    m.setColorAt(m.count,colour);
+  }
   m.count++;
 }
 function visible(p,cam,f,range,radius) {
@@ -123,6 +127,7 @@ export class StreetView {
     this.people=makeWalkers(traffic.world);
     this.bodies=batch(parent,new THREE.BoxGeometry(),patch(new THREE.MeshLambertMaterial(),{key:'people'}),MAX_PEOPLE*PARTS);
     this.lamps=batch(parent,new THREE.CircleGeometry(1,10),new THREE.MeshBasicMaterial(),approaches.length*5);
+    this.lamps.userData.signal=true;
     const mat=worldMaterial(), tweak=mat.userData.tweak;
     mat.userData.tweak=sh=>{
       tweak(sh);

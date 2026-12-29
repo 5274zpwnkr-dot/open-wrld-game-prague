@@ -42,6 +42,23 @@ function charles(W, e) {
   arches(W, e, { n: 16, pier: 3.4, spring: 0.6, crown: 1.5, lay: T.dark, tint: 0xe8d6b8, wall: 1.05, thick: 0.5, cut: 3.4 });
   const L = e.len / 16; let k = 0; for (let i = 1; i <= 15; i++) for (const sg of [-1, 1]) { const s = i * L; edgeAt(e, s, o); if (i >= 2 && i <= 14 || true) { const b = W.shell(o.x, o.z); frameAt(b, e, s, sg * (e.H + 0.12), 1.0, sg < 0); if (s > 21 && s < e.len - 24) statue(b, k); k++; } }
   for (let i = 1; i < 16; i += 1) for (const sg of [-1, 1]) { const s = (i + 0.5) * L; if (s < 22 || s > e.len - 26 || (i + (sg > 0 ? 1 : 0)) % 2) continue; edgeAt(e, s, o); const b = W.shell(o.x, o.z); frameAt(b, e, s, sg * (e.H + 0.25), 1.05, sg < 0); lamp(b, 1, 2.9); }
+  // Timber ice guards fan out on the upstream side of the stone piers.
+  for(let i=1;i<16;i++) {
+    const s=i*L;
+    edgeAt(e,s,o);
+    const b=W.shell(o.x,o.z);
+    const side=o.tx>0?1:-1;
+    frameAt(b,e,s,side*(e.H+4.1),-o.y,side<0);
+    b.mat(T.dark,0x77523b,.45,.87);
+    for(let j=-2;j<=2;j++) {
+      const z=1.02*j, run=7.6-1.6*Math.abs(j);
+      b.beam(-.6,2.25,z,run,-.23,z,.34,.36);
+      b.box(1.05,-.8,z,.32,2.68,.32);
+    }
+    b.mat(T.metal,0x554331);
+    b.box(.96,1.66,0,.24,.21,4.7);
+    b.box(3.43,.37,0,.23,.22,4.64);
+  }
   // Old Town Bridge Tower on the first pier, two towers and a gate on the Malá Strana side
   { const s = e.len - 21; edgeAt(e, s, o); const b = W.shell(o.x, o.z); frameAt(b, e, s, 0, 0); bridgeTower(b, { w: 16, d: 9.5, gate: 11.5, h: 31, roof: 15, ridge: 6, aw: 10.1, tint: 0xd6bc98 }); }
   { const s = 17; edgeAt(e, s, o); const b = W.shell(o.x, o.z); frameAt(b, e, s, 0, 0); b.ao0 = 0.6; b.mat(T.dark, 0xdcc49e, 0.6, 1); archWall(b, 0, -0.2, 0, 11.4, 12, 4, 10.1, 9.4, true, 6); crenels(b, 0, 11.8, 0, 11, 4); // heading east: left (-x) is north

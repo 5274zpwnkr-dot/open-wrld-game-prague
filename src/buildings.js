@@ -1,7 +1,7 @@
 // Prague's houses: continuous rows with shopfronts, cornices, tiled roofs, dormers, gables and corner turrets.
 import { T } from './layers.js';
 import { buildPassage, passageAt } from './courts.js';
-import { front, fittings, flowers, balcony, scaffold } from './frontage.js';
+import { front, fittings, flowers, balcony, scaffold, stonework } from './frontage.js';
 import { rng } from './lots.js';
 import { sdAt } from './blocks.js';
 import { terrain, riverSd } from './roads.js';
@@ -106,6 +106,7 @@ function house(W, l) {
     slab(D, x - 0.82, x + 0.82, y + 0.52, 0.12, 0.2); if (style === 'f10' || style === 'f4' || style === 'f7') continue;
     if (ped && (j + k) % 2 === 0 && j < 2) wedge(D, x, 1.72, y + 2.83, 0.42, 0.26); else if (style !== 'f3' && style !== 'f5') slab(D, x - 0.84, x + 0.84, y + 2.9, 0.15, 0.24);
   }
+  shop.carved = !sub && !modern && (old || shops || l.id%4===0) && bx>2.35;
   fittings(D,l,light,shop,old);
   if(!sub && !l.entry && w>7 && l.id%73===18) scaffold(D,l);
   if(!flat && !gabled && !mans && w>10 && l.id%4===0) {
@@ -114,6 +115,12 @@ function house(W, l) {
     D.mat(T.metal,0x514943);
     D.box(tx,top-.65,z,.055,2.65,.055,'sewn');
     for(let i=0;i<3;i++) D.box(tx,top+1+i*.36,z,1.62-i*.23,.045,.045,'snb');
+  }
+  if(shop.carved) {
+    // A separate index range in the existing tile keeps close work cheap.
+    (D.nearOnly ||= new Set()).add(D.m);
+    D.starts.push(D.m);
+    stonework(D,l,shop,light,old);
   }
   D.pop();
 }

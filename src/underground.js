@@ -93,7 +93,7 @@ function tunnel(W) {
 
 function garage(W) {
   const {x,z,y,halfWidth:w,halfLength:d}=parking;
-  const b=W.shell(x,z).frame(x,y,z);
+  const b=W.parkingTile.frame(x,y,z);
   const ceiling=5.4, lane=5;
   b.mat(T.sand,0xcac8c2);
   b.box(0,ceiling,0,2*w,4.7,2*d,'nsewtb');
@@ -170,7 +170,9 @@ function garage(W) {
       if ((i+s)%3===0) continue;
       const type=i%2?'sedan':'hatch', angle=-s*Math.PI/2;
       const px=x+s*20,pz=z+t+1.5;
-      softCar(W.mid(px,pz).frame(px,y,pz,angle),type,CARCOL[(3*i+s+2)%CARCOL.length],{lite:true});
+      b.push(px-x,0,pz-z,angle);
+      softCar(b,type,CARCOL[(3*i+s+2)%CARCOL.length],{lite:true});
+      b.pop();
       W.obs.box(px,pz,...SOFTSIZE[type],angle);
     }
   }

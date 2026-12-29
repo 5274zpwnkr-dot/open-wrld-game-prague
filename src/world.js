@@ -1,5 +1,6 @@
 // Builds the whole city step by step and keeps what the running game needs from it.
 import * as THREE from 'three';
+import { projectMirror } from './mirror.js';
 import { terrainHeight, landmarkWalls } from './ground.js';
 import { prepareDetail, updateDetail } from './detail.js';
 import { Builder } from './geo.js';
@@ -22,6 +23,7 @@ import { buildBridges } from './bridges.js';
 const BIG = 264, SMALL = 132, HUGE = 264;
 export class World {
   constructor() {
+    this.parkingTile = new Builder();
     this.tiles = { shell: new Map(), mid: new Map(), detail: new Map(), props: new Map(), leaf: new Map() };
     this.frustum = new THREE.Frustum();
     this.projection = new THREE.Matrix4();
@@ -125,7 +127,7 @@ export class World {
 
   /** City-wide sun shadows: for every spot, the height below which it lies in shade. */
   * bakeSun() {
-    const n = 2048, tx = FIELD_SIZE / n, H = new Float32Array(n * n).fill(-50); let c = 0; const all = [...this.tiles.shell.values(), this.outer];
+    const n = 2048, tx = FIELD_SIZE / n, H = new Float32Array(n * n).fill(-50); let c = 0; const all = [...this.tiles.shell.values(), this.parkingTile, this.outer];
     for (const b of all) {
       const P = b.P, I = b.idx;
       for (let i = 0; i < b.m; i += 3) {
@@ -155,8 +157,9 @@ export class World {
   water() {
     const pos = [], idx = [], C = 44; for (let j = -46; j < 46; j++) for (let i = -46; i < 46; i++) { const x = i * C, z = j * C; if (R.riverSd(x + C / 2, z + C / 2) > 46) continue; const k = pos.length / 3; pos.push(x, 0, z, x + C, 0, z, x + C, 0, z + C, x, 0, z + C); idx.push(k, k + 3, k + 2, k, k + 2, k + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeBoundingSphere();
-    this.rt = new THREE.WebGLRenderTarget(768, 352, { type: THREE.HalfFloatType, depthBuffer: true, generateMipmaps: false }); this.rm = new THREE.Matrix4(); this.rcam = new THREE.PerspectiveCamera(); this.rcam.layers.set(1);
-    this.waterMesh = new THREE.Mesh(g, waterMaterial(waterNoise(), this.rt.texture, this.rm)); this.waterMesh.frustumCulled = false; this.group.add(this.waterMesh);
+    this.rt = new THREE.WebGLRenderTarget(768, 352, { type: THREE.UnsignedByteType, depthBuffer: true, generateMipmaps: false }); this.rm = new THREE.Matrix4(); this.rcam = new THREE.PerspectiveCamera(); this.rcam.layers.set(1);
+    U.uMist.value = waterNoise();
+    this.waterMesh = new THREE.Mesh(g, waterMaterial(U.uMist.value, this.rt.texture, this.rm)); this.waterMesh.frustumCulled = false; this.group.add(this.waterMesh);
   }
   /** neighbouring map tiles with little in them become one, which saves draw calls away from the centre */
   join() {
@@ -167,19 +170,23 @@ export class World {
   * finish() {
     const mats = { shell: worldMaterial(), leaf: foliageMaterial() }; mats.mid = mats.detail = mats.props = mats.shell; this.mats = mats; let i = 0; const total = this.tiles.shell.size + this.tiles.mid.size + this.tiles.detail.size + this.tiles.props.size + this.tiles.leaf.size;
     const add = (b, kind) => { if (!b.m) return; if (this.count) for (let q = 0; q < b.m; q += 3) { const k = kind + ':' + LAYERS[b.L[b.idx[q] * 4]]; this.count[k] = (this.count[k] || 0) + 1; if (kind === 'shell') { const T = this.byTile ||= new Map(), o = T.get(b) || {}; o[k] = (o[k] || 0) + 1; T.set(b, o); } } const coarse = kind === 'shell' && b !== this.outer ? b.sortFine() : 0, g = b.geometry(), m = new THREE.Mesh(g, mats[kind]); if (coarse) { m.userData.coarse = coarse; m.userData.skyline = b.skyline; this.shells.push(m); } m.matrixAutoUpdate = false; const s = g.boundingSphere; Object.assign(m.userData, { x: s.center.x, z: s.center.z, r: s.radius }); if (this.byTile) m.userData.lay = this.byTile.get(b);
+      if (b === this.parkingTile) m.layers.enable(4);
       if ((kind === 'shell' || kind === 'leaf') && nearRiver(s.center.x, s.center.z, kind === 'shell' ? BIG / 2 : HUGE / 2)) { m.layers.enable(1); const c = s.center; m.userData.mir = { x: c.x, z: c.z, r: s.radius, leaf: kind === 'leaf', far: kind === 'shell' && Math.abs(c.x + 590) < 160 && Math.abs(c.z + 290) < 130 }; this.mirror.push(m); } m.receiveShadow = true; if (kind === 'props' || kind === 'leaf') { m.castShadow = true; if (kind === 'leaf') m.customDepthMaterial = this.leafDepth ||= leafDepthMaterial(); }
-      if (kind === 'detail' || kind === 'props' || kind === 'mid') { m.userData.detail = prepareDetail(g, b.starts); m.userData.far = kind === 'mid' ? 244 : kind === 'detail' ? 130 : 148; this.near.push(m); } else if (kind === 'leaf') { m.userData.leaf = true; this.near.push(m); } this.group.add(m); };
+      if (kind === 'detail' || kind === 'props' || kind === 'mid') { m.userData.detail = prepareDetail(g, b.starts, b.nearOnly); m.userData.far = kind === 'mid' ? 244 : kind === 'detail' ? 130 : 148; this.near.push(m); } else if (kind === 'leaf') { m.userData.leaf = true; this.near.push(m); } this.group.add(m); };
+    add(this.parkingTile, 'shell');
     this.join(); add(this.outer, 'shell');
     for (const kind of ['shell', 'mid', 'detail', 'props', 'leaf']) for (const b of this.tiles[kind].values()) { add(b, kind); if (++i % 10 === 0) yield i / total; }
     this.tiles = null; this.group.add(this.sky);
-    const sun = new THREE.DirectionalLight(0xfff0d7, 4.65); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const c = sun.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 10; c.far = 220; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.2; sun.layers.enable(1); this.sun = sun; this.group.add(sun, sun.target);
+    const sun = new THREE.DirectionalLight(0xfff0d7, 4.65); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const c = sun.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 10; c.far = 220; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.2; sun.layers.enable(1); sun.layers.enable(3); this.sun = sun; this.group.add(sun, sun.target);
   }
   /** Per frame: hide fine detail far away, move the shadow box with the car. */
   update(cam, fx, fy, fz) {
     this.fx = fx; this.fy = fy; this.fz = fz;
     // Extreme landscape FOVs cover both river banks. Shorten the range of
     // small props before the frame is drawn, including the first frame after a jump.
-    const scale = Math.min(this.farScale, cam.fov * cam.aspect > 165 ? .56 : .66);
+    const wide = cam.fov * cam.aspect > 143;
+    const bank = R.riverSd(cam.position.x,cam.position.z) < 120;
+    const scale = Math.min(this.farScale, bank ? .52 : wide ? .545 : .63);
     const x = cam.position.x, z = cam.position.z; for (let i = 0; i < this.near.length; i++) { const m = this.near[i], u = m.userData; m.visible = Math.hypot(u.x - x, u.z - z) - u.r * 0.72 < (u.leaf ? 195 + 575 * scale : u.far * scale); }
     const near = 265 * Math.max(0.6, scale);
     // Long, flat tiles have oversized bounding spheres. Test their tighter
@@ -210,17 +217,13 @@ export class World {
   }
   riverNear(x, z) { return R.riverSd(x, z); }
   renderReflection(renderer, scene, cam) {
-    const v = this.rcam, M = this.rm; if (cam.position.y > 38 || R.riverSd(cam.position.x, cam.position.z) > 110) { v.layers.set(2); } else v.layers.set(1); // from the hills the river only mirrors the sky v.fov = cam.fov; v.aspect = cam.aspect; v.near = cam.near; v.far = cam.far;
-    // mirror the camera in the water plane y = 0
-    cam.updateMatrixWorld(); const e = cam.matrixWorld.elements; v.position.set(cam.position.x, -cam.position.y, cam.position.z); D1.set(-e[8], e[9], -e[10]); U1.set(e[4], -e[5], e[6]); v.up.copy(U1).negate(); v.lookAt(D1.add(v.position)); v.projectionMatrix.copy(cam.projectionMatrix); v.updateMatrixWorld(); v.matrixWorldInverse.copy(v.matrixWorld).invert();
-    M.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1); M.multiply(v.projectionMatrix); M.multiply(v.matrixWorldInverse);
-    // clip everything below the water
-    PL.setFromNormalAndCoplanarPoint(UP, ZERO); PL.applyMatrix4(v.matrixWorldInverse); CP.set(PL.normal.x, PL.normal.y, PL.normal.z, PL.constant); const p = v.projectionMatrix.elements; QV.set((Math.sign(CP.x) + p[8]) / p[0], (Math.sign(CP.y) + p[9]) / p[5], -1, (1 + p[10]) / p[14]); CP.multiplyScalar(2 / CP.dot(QV)); p[2] = CP.x; p[6] = CP.y; p[10] = CP.z + 1; p[14] = CP.w;
-    v.projectionMatrixInverse.copy(v.projectionMatrix).invert();
+    const v = this.rcam;
+    v.layers.set(cam.position.y > 38 || R.riverSd(cam.position.x,cam.position.z) > 110 ? 2 : 1);
+    projectMirror(cam,v,this.rm,0);
     this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(v.projectionMatrix, v.matrixWorldInverse));
     // A wide, fast chase view sees both banks at once. Keep the castle
     // and nearby facades, but omit distant foliage from the mirror pass.
-    const wide = cam.fov * cam.aspect > 146;
+    const wide = cam.fov * cam.aspect > 114;
     for (const m of this.mirror) {
       const u = m.userData.mir;
       const distance = Math.hypot(u.x - cam.position.x, u.z - cam.position.z) - u.r * 0.6;
@@ -234,4 +237,3 @@ export class World {
 }
 // tiles worth drawing in the river: the banks, and the castle on its hill
 const nearRiver = (x, z, h) => { if (Math.abs(x + 590) < 160 && Math.abs(z + 290) < 130 && h < 200) return true; for (let a = -1; a <= 1; a += 0.5) for (let b = -1; b <= 1; b += 0.5) if (R.riverSd(x + a * h, z + b * h) < 32) return true; return false; };
-const D1 = new THREE.Vector3(), U1 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), ZERO = new THREE.Vector3(), PL = new THREE.Plane(), CP = new THREE.Vector4(), QV = new THREE.Vector4();

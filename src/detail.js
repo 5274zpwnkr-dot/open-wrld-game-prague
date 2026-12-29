@@ -1,7 +1,7 @@
 // One draw per tile, but only submit nearby buildings and props. Keep each
 // object intact so the parts of a balcony, car or street lamp change together.
-export function prepareDetail(g, starts) {
-  if (!starts || starts.length < 2 || g.index.count < 3000) return null;
+export function prepareDetail(g, starts, nearOnly) {
+  if (!starts || starts.length < 2 || (!nearOnly && g.index.count < 3000)) return null;
   const p = g.attributes.position.array, source = g.index.array.slice(), groups = [];
   for (let j = 0; j < starts.length; ++j) {
     const start = starts[j], end = starts[j + 1] ?? source.length;
@@ -12,7 +12,7 @@ export function prepareDetail(g, starts) {
       x0 = Math.min(x0, p[k]); x1 = Math.max(x1, p[k]);
       z0 = Math.min(z0, p[k + 2]); z1 = Math.max(z1, p[k + 2]);
     }
-    groups.push({ x0, x1, z0, z1, indices: source.subarray(start, end), active: true });
+    groups.push({ x0, x1, z0, z1, indices: source.subarray(start, end), close: nearOnly?.has(start), active: true });
   }
   // Vertex buffers are still released on upload. Only the index list changes.
   g.index.onUpload(() => {});
@@ -25,7 +25,8 @@ export function updateDetail(g, state, x, z, range) {
   let changed = false;
   for (const item of state.groups) {
     const dx = Math.max(0, item.x0-x, x-item.x1), dz = Math.max(0, item.z0-z, z-item.z1);
-    const active = dx*dx + dz*dz < (range + (item.active ? 4 : 0))**2;
+    const limit = item.close ? Math.min(42,range*.58) : range;
+    const active = dx*dx + dz*dz < (limit + (item.active ? 4 : 0))**2;
     if (item.active !== active) { changed = true; item.active = active; }
   }
   if (!changed) return;

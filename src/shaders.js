@@ -9,11 +9,12 @@ export const FIELD_SIZE = 2640;
 
 export const U = {
   uSun: { value: SUN }, uField: { value: null }, uBlur: { value: null }, uLayers: { value: null }, uTime: { value: 0 }, uTunnel: { value: 0 },
+  uSurfaces: { value: null }, uMist: { value: null },
   uCam: { value: new THREE.Vector3() },
 };
 
 export const COMMON = /* glsl */`
-uniform vec3 uSun; uniform sampler2D uField; uniform sampler2D uBlur; uniform float uTime; uniform float uTunnel; uniform vec3 uCam;
+uniform sampler2D uMist; uniform vec3 uSun; uniform sampler2D uField; uniform sampler2D uBlur; uniform float uTime; uniform float uTunnel; uniform vec3 uCam;
 // Colour of the clear midday sky in a direction. Also used for haze, window glass and water.
 vec3 skyBase( vec3 d ) {
   float h = max( d.y, 0.0 ), s = max( dot( d, uSun ), 0.0 );
@@ -25,14 +26,36 @@ vec3 skyBase( vec3 d ) {
   c += vec3( 1.0, 0.92, 0.75 ) * ( 0.30 * s8 + 0.55 * pow( s, 48.0 ) );
   return c;
 }
+// Integrate sunlight and extinction along the viewing ray. Four strata
+// sample the 3D density field and the baked shadow heights. The nearest
+// strata are shorter so sunlight changes across alleys remain visible.
 vec3 haze( vec3 col, vec3 wp ) {
-  vec3 v = wp - uCam; float dist = length( v ); vec3 d = v / max( dist, 0.01 );
-  float low = exp( - max( 0.0, 0.5 * ( wp.y + uCam.y ) - 10.0 ) * 0.011 );
-  float f = 1.0 - exp( - pow( dist * 0.00062, 1.25 ) * mix( 0.45, 1.0, low ) );
-  float sd = max( dot( d, uSun ), 0.0 );
-  vec3 hz = skyBase( normalize( vec3( d.x, max( d.y, 0.015 ) + 0.05, d.z ) ) ) * 0.86;
-  f *= mix( 0.82, 1.0, sd ) * ( 1.0 - uTunnel );
-  return mix( col, hz, clamp( f, 0.0, 0.97 ) );
+  vec3 ray = wp - uCam;
+  float dist = length(ray);
+  if (dist < 5.0 || uTunnel > .998) return col;
+  vec3 dir = ray / dist;
+  float lengthInAir = min(dist, 2600.);
+  float depth = 0., light = 0.;
+  for(int i=0; i<4; i++) {
+    float a = float(i)*.25, b = a+.25;
+    float segment = b*b-a*a;
+    vec3 pos = uCam + dir * (lengthInAir * .5 * (a*a+b*b));
+    float whorl = textureLod(uMist, (pos.xz+pos.y*vec2(.31,-.23))*.0014 +
+                            vec2(-.0009,.00032)*uTime, 2.).r;
+    float height = max(0., pos.y-2.);
+    float density = .00024 + exp(-height*.034)*(.00017+.00036*whorl);
+    float shadow = textureLod(uField,pos.xz/${FIELD_SIZE.toFixed(1)}+.5,0.).r;
+    float sun = smoothstep(-3.,3.,pos.y-shadow);
+    float tau = density*segment;
+    depth += tau;
+    light += tau*sun;
+  }
+  float lit = light/max(.00001,depth);
+  float forward = max(0.,dot(dir,uSun));
+  float opacity = 1.-exp(-depth*max(0.,lengthInAir-5.));
+  vec3 scatter = mix(vec3(.32,.44,.60),vec3(.54,.68,.85),lit);
+  scatter += vec3(1.,.865,.62)*lit*(.24*forward*forward+1.35*pow(forward,12.));
+  return mix(col,scatter,opacity*(1.-uTunnel));
 }
 // Sun visibility from the baked city-wide shadow map (hills and buildings).
 float fieldSun( vec3 wp, vec3 n, float bias ) {
@@ -54,7 +77,7 @@ vec3 ambientLight( vec3 n, vec3 wp, float ao ) {
     return vec3(2.4,1.95,1.4) * ao * (0.87-0.18*cos((wp.z+558.0)*0.57644));
   if ( abs(wp.x) < 25.1 && abs(wp.z+832.0) < 52.1 && wp.y < 47.5 )
     return vec3(1.7,1.95,2.1) * ao * (0.87-0.18*cos((wp.z+832.0)*0.5236));
-  float f = fieldAO( wp, n ) * ao; return a * f * 2.35 * ( vec3( 1.0 ) + ( 1.0 - f ) * vec3( 0.10, 0.0, - 0.06 ) );
+  float f = fieldAO( wp, n ) * ao; return a * f * 2.05 * ( vec3( 1.0 ) + ( 1.0 - f ) * vec3( 0.10, 0.0, - 0.06 ) );
 }
 `;
 
@@ -91,22 +114,41 @@ const LF = `
 uniform highp sampler2DArray uLayers; varying vec4 vC; varying vec2 vT; flat varying vec3 vL;`;
 
 export function worldMaterial() {
-  const m = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff });
   m.userData.tweak = sh => {
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = surface.b;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = surface.a;')
+      .replace('#include <normal_fragment_maps>', `
+        // Cotangent basis from the UV gradients. Constant UVs stay flat.
+        vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition);
+        vec2 du = dFdx(vT), dv = dFdy(vT);
+        vec3 p = cross(py,normal), q = cross(normal,px);
+        vec3 tangent = p*du.x + q*dv.x, bitangent = p*du.y + q*dv.y;
+        float k = inversesqrt(max(1.e-16,max(dot(tangent,tangent),dot(bitangent,bitangent))));
+        vec2 xy = surface.rg*2.0-1.0;
+        normal = normalize(normal*sqrt(max(.05,1.-dot(xy,xy))) + k*(tangent*xy.x+bitangent*xy.y));
+      `);
     // alpha of the painted textures: 1 = takes the building colour, 0.5 = keeps its own colour, 0 = window glass
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `
+      vec4 surface = texture(uSurfaces,vec3(vT,vL.x));
       vec4 tx = texture( uLayers, vec3( vT, vL.x ) ); vec3 tint = vC.rgb * vC.rgb;
       diffuseColor.rgb = tx.rgb * mix( vec3( 1.0 ), tint, clamp( tx.a * 2.0 - 1.0, 0.0, 1.0 ) ); float glassy = clamp( 1.0 - tx.a * 2.0, 0.0, 1.0 );`);
   };
   return patch(m, {
-    key: 'world', ao: 'vC.a', bias: 'vL.z * 6.0', vert: LV, vertMain: LVM, frag: LF,
-    post: `if ( glassy > 0.02 ) {
+    key: 'world', ao: 'vC.a', bias: 'vL.z * 6.0', vert: LV, vertMain: LVM, frag: LF+' uniform highp sampler2DArray uSurfaces;',
+    post: `if (metalnessFactor > .01) {
+        vec3 refl = reflect(normalize(vWP-uCam),wN);
+        vec3 env = mix(vec3(.25,.195,.16),skyBase(refl),smoothstep(-.25,.36,refl.y));
+        outgoingLight += diffuseColor.rgb*metalnessFactor*env*vC.a*(1.-.55*roughnessFactor);
+      }
+      if ( glassy > 0.02 ) {
         vec3 vd = normalize( vWP - uCam ), rf = reflect( vd, normalize( wN + vec3( 0.02 * sin( vWP.x * 3.1 + vWP.y * 2.0 ), 0.02, 0.02 * sin( vWP.z * 2.7 ) ) ) );
         float fr = 0.052 + 0.51 * pow( 1.0 - max( dot( - vd, wN ), 0.0 ), 4.0 ), vis = fieldSun( vWP, wN, 0.0 );
         vec3 rc = skyBase( vec3( rf.x, abs( rf.y ), rf.z ) ) * mix( 0.35, 1.0, clamp( rf.y * 5.0 + 0.45, 0.0, 1.0 ) );
         rc += vec3( 9.0, 8.0, 6.5 ) * pow( max( dot( rf, uSun ), 0.0 ), 90.0 ) * vis; rc += vec3( 0.9, 0.87, 0.79 ) * pow( max( dot( rf, uSun ), 0.0 ), 6.0 ) * vis;
         outgoingLight = mix( outgoingLight, rc, fr * glassy ) ; outgoingLight += rc * 0.052 * glassy; }
-      outgoingLight += diffuseColor.rgb * vL.y * vec3( 3.4, 2.5, 1.5 );`,
+      outgoingLight += diffuseColor.rgb * vL.y * vec3( 6.9, 5.2, 3.3 );`,
   });
 }
 export function foliageMaterial() {
@@ -129,13 +171,20 @@ export function leafDepthMaterial() {
   m.customProgramCacheKey = () => 'leafdepth'; return m;
 }
 
-// Filmic curve with a slightly warm, saturated postcard grade
+// Shared display transform. The scene and its reflections stay linear
+// until the last pass. The direct low-power path uses the same grade.
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `
 vec3 CustomToneMapping( vec3 color ) {
-  color *= toneMappingExposure; float l = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) ); color = max( vec3( 0.0 ), mix( vec3( l ), color, 1.13 ) );
-  vec3 x = color * 0.82; x = ( x * ( 2.51 * x + 0.03 ) ) / ( x * ( 2.43 * x + 0.59 ) + 0.14 );
-  x = clamp( x, 0.0, 1.0 ); float hi = max( x.r, max( x.g, x.b ) ); x = mix( x, vec3( hi ), 0.26 * smoothstep( 0.70, 1.0, hi ) ); // very bright colours fade towards white, as on film
-  return mix( x, x * x * ( 3.0 - 2.0 * x ), 0.12 ) * vec3( 1.015, 1.0, 0.975 );
+  vec3 c = max(color,vec3(0.))*toneMappingExposure;
+  float y = dot(c, vec3(.2126,.7152,.0722));
+  // Cool open shade, sunlit honey stone and separation in the red roofs.
+  c *= mix(vec3(.94,1.005,1.095),vec3(1.058,1.007,.945),smoothstep(.055,.62,y));
+  c = max(vec3(0.),mix(vec3(y),c,1.115));
+  vec3 x = c*.72;
+  x = clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);
+  float peak = max(x.r,max(x.g,x.b));
+  x = mix(x,vec3(peak),.22*smoothstep(.72,1.,peak));
+  return mix(x,x*x*(3.-2.*x),.145) + vec3(.003,.004,.006)*(1.-peak);
 }`);
 
 export function skyMaterial(clouds) {
@@ -168,10 +217,15 @@ export function waterMaterial(noise, refl, mat) {
       vec2 p = vWP.xz; vec2 a = texture2D( tN, p * 0.021 + vec2( 0.006, -0.011 ) * t ).rg - 0.5, b = texture2D( tN, p * 0.057 + vec2( -0.013, -0.018 ) * t ).rg - 0.5, c = texture2D( tN, p.yx * 0.19 + vec2( 0.03, 0.02 ) * t ).rg - 0.5;
       float near = exp( - dist * 0.012 ); vec2 w = a * 0.55 + b * 0.75 + c * 0.7 * near; vec3 n = normalize( vec3( w.x * 0.19, 1.0, w.y * 0.19 ) );
       float fr = 0.03 + 0.97 * pow( 1.0 - max( dot( - v, n ), 0.0 ), 4.6 ); fr = clamp( fr * 1.05 + 0.10, 0.0, 0.94 );
-      vec2 ruv = vR.xy / vR.w; float k = clamp( 40.0 / dist, 0.12, 1.0 ); vec2 off = vec2( w.x * 0.055, w.y * 0.11 ) * mix( 0.45, 1.0, k );
-      vec3 r = texture2D( tR, clamp( ruv + off, 0.002, 0.998 ) ).rgb * 0.62 + texture2D( tR, clamp( ruv + off * 1.9 + vec2( 0.0, 0.012 ), 0.002, 0.998 ) ).rgb * 0.38;
+      vec2 ruv = vR.xy / vR.w; float k = clamp( 40.0 / dist, 0.12, 1.0 ); vec2 off = vec2( w.x * 0.034, w.y * 0.076 ) * mix( 0.45, 1.0, k );
+      vec3 r = texture2D( tR, clamp( ruv + off, 0.002, 0.998 ) ).rgb * 0.62 + texture2D( tR, clamp( ruv + off * 1.9 + vec2( 0.0, 0.005 ), 0.002, 0.998 ) ).rgb * 0.38;
+      // At the edge of the mirror frustum, blend to sky instead of
+      // stretching a single row of buildings across the waves.
+      vec2 edge = min(ruv,1.-ruv);
+      float valid = smoothstep(-.05,-.005,min(edge.x,edge.y))*step(.001,vR.w);
+      r = mix(skyBase(reflect(v,n))*.80,r,valid);
       float sun = fieldSun( vWP, vec3( 0.0 ), 0.0 );
-      vec3 deep = mix( vec3( 0.020, 0.050, 0.055 ), vec3( 0.032, 0.114, 0.125 ), sun ) * 1.5;
+      vec3 deep = mix( vec3( 0.020, 0.050, 0.055 ), vec3( 0.018, 0.088, 0.103 ), sun ) * 1.5;
       vec3 col = mix( deep, r, fr ); vec3 rf = reflect( v, normalize( vec3( w.x * 0.42, 1.0, w.y * 0.42 ) ) ); float gl = pow( max( dot( rf, uSun ), 0.0 ), 220.0 );
       col += vec3( 12.0, 11.2, 9.6 ) * gl * sun;
       gl_FragColor = vec4( haze( col, vWP ), 1.0 );

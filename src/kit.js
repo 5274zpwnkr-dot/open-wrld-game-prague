@@ -15,7 +15,7 @@ export function disc(b, x, y, z, r, n = 20) { const c = b.v(x, y, z, 0, 0, 1, 0,
 export const bar = (b, x, y0, y1, z, w) => { b.quad(x, y0, z + w / 2, x, y0, z - w / 2, x, y1, z - w / 2, x, y1, z + w / 2); b.quad(x, y0, z - w / 2, x, y0, z + w / 2, x, y1, z + w / 2, x, y1, z - w / 2); };
 
 // ---------------------------------------------------------------- lamps
-export function lantern(b, x, y, z, s = 1) { b.glow = 1; b.mat(T.plain, 0xffe6b0); b.lathe(x, z, [[0.13 * s, y], [0.23 * s, y + 0.5 * s]], 4, true); b.glow = 0; b.mat(T.metal, IRON); b.lathe(x, z, [[0.29 * s, y + 0.5 * s], [0.06 * s, y + 0.76 * s], [0.01, y + 0.92 * s]], 4, true); }
+export function lantern(b, x, y, z, s = 1) { b.glow = .45; b.mat(T.plain, 0xffe6b0); b.lathe(x, z, [[0.13 * s, y], [0.23 * s, y + 0.5 * s]], 4, true); b.glow = 0; b.mat(T.metal, IRON); b.lathe(x, z, [[0.29 * s, y + 0.5 * s], [0.06 * s, y + 0.76 * s], [0.01, y + 0.92 * s]], 4, true); }
 /** cast-iron street lamp. arms = 1, 2 or 3 lanterns */
 export function lamp(b, arms = 1, h = 4.4) {
   b.mat(T.metal, IRON, 0.8, 1); b.lathe(0, 0, [[0.21, 0], [0.19, 0.5], [0.09, 0.7], [0.055, h]], 5);

@@ -10,6 +10,37 @@ No build step: plain ES modules, Three.js 0.187.0 from a CDN, everything else ge
 - `?debug=1` frame rate, draw calls, triangles, textures
 - `tools/` holds the automated checks (Node); the game itself does not need them
 
+## Update 5.5
+
+[Play v5.5](./?v=5.5) or use the following fixed camera views to inspect the graphics.
+
+- [Karlova](./?view=karlova) has raised stone arches, carved keystones,
+  brass handles, lanterns and awning supports. The closest details use the
+  existing facade batches. Look for Gothic ribs on the gate towers and
+  timber ice guards at the piers of [Charles Bridge](./?view=river).
+- The city material uses the existing painted colours with normal,
+  roughness and metalness maps generated at startup. The three properties
+  share a single 128 × 128 texture array with one layer per surface.
+- The Vltava has rippled planar reflections. The [car selector](./?view=garage)
+  and [Letná car park](./?view=parking) share a second mirror for the
+  polished deck and floor. Only the player car and local garage fixtures
+  enter this mirror.
+- [Tunnel lamps](./?view=tunnel), signals and bright highlights bloom in
+  linear HDR. The blur runs at a quarter of the scene width and height.
+  The four finishing draws count towards the main picture. The display
+  curve gives daylight warm highlights and cool shadows.
+- Volumetric fog samples density and sunlight along each viewing ray.
+  The [river vista](./?view=embankment) shows how the distant hills fade.
+
+The game adapts resolution and detail range. On devices without renderable
+half-float colour, or under sustained load, the direct path skips HDR bloom
+and keeps the colour grade. Use [lite mode](./?lite) to force this path.
+Use [debug mode](./?debug=1) to see draw calls and triangles.
+
+Run `node tools/test-render.mjs` to check the packed material maps and
+the removal and return of close facade details. The game still has no
+build step or downloaded art assets.
+
 ## Update 5
 
 Tap the camera button to cycle through chase, bonnet and cockpit views.

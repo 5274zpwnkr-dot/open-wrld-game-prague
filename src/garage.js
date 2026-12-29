@@ -13,11 +13,33 @@ function deck() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 export class Stage {
-  constructor() {
+  constructor(floorMirror) {
     this.group = new THREE.Group(); this.group.position.set(STAGE.x, STAGE.y, STAGE.z); this.a = 0; this.drag = 0; this.auto = true;
     const mk = (geo, mat, spin) => { const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.layers.enable(1); (spin ? this.turn : this.group).add(m); return m; }; this.turn = new THREE.Group(); this.group.add(this.turn);
     const col = (c, key, em) => patch(new THREE.MeshLambertMaterial({ color: c, emissive: em || 0 }), { key: 'stage' + key });
-    const top = new THREE.CircleGeometry(STAGE.r, 56); top.rotateX(-Math.PI / 2); mk(top, patch(new THREE.MeshLambertMaterial({ map: deck() }), { key: 'stagetop' }), true);
+    const varnish = patch(new THREE.MeshLambertMaterial({ map: deck() }), {
+      key:'stagetop',
+      frag:'uniform mat4 uDeckProjection; uniform sampler2D uDeckImage;',
+      post:`
+        vec4 projection = uDeckProjection * vec4(vWP,1.);
+        vec2 st = projection.xy / projection.w;
+        vec4 car = texture2D(uDeckImage,st)*.4;
+        vec2 radius = vec2(.0022,.005);
+        car += .15*(texture2D(uDeckImage,st+radius)+texture2D(uDeckImage,st-radius)
+                    +texture2D(uDeckImage,st+vec2(radius.x,-radius.y))
+                    +texture2D(uDeckImage,st+vec2(-radius.x,radius.y)));
+        float glancing = 1.-clamp(normalize(uCam-vWP).y,0.,1.);
+        float gloss = (.27+.5*glancing*glancing)*(.81+.19*smoothstep(.03,.17,diffuseColor.r));
+        outgoingLight = outgoingLight*(1.-gloss*car.a)+car.rgb*gloss*vec3(1.,.92,.84);
+      `
+    });
+    varnish.userData.tweak = shader => {
+      shader.uniforms.uDeckProjection = {value:floorMirror.matrix};
+      shader.uniforms.uDeckImage = {value:floorMirror.target.texture};
+    };
+    const top = new THREE.CircleGeometry(STAGE.r,72);
+    top.rotateX(-Math.PI/2);
+    mk(top,varnish,true);
     mk(new THREE.CylinderGeometry(STAGE.r, STAGE.r + 0.05, 0.26, 56, 1, true).translate(0, -0.13, 0), col(0x4a3426, 'rim')); mk(new THREE.CylinderGeometry(STAGE.r + 0.5, STAGE.r + 0.5, 0.75, 56, 1, true).translate(0, -0.63, 0), col(0x2c2a2e, 'rim')); const ring = new THREE.RingGeometry(STAGE.r, STAGE.r + 0.5, 56); ring.rotateX(-Math.PI / 2); ring.translate(0, -0.255, 0); mk(ring, col(0x6a5140, 'rim'));
     const glow = new THREE.RingGeometry(STAGE.r + 0.10, STAGE.r + 0.16, 56); glow.rotateX(-Math.PI / 2); glow.translate(0, -0.248, 0); mk(glow, col(0x402a18, 'glow', 0xffa850)); // a strip of light round the edge
     this.group.visible = false; this.yaw = DIR + Math.PI - 0.62;

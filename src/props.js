@@ -15,7 +15,7 @@ const PI = Math.PI, o = {}, q = {}, IRON = 0x565250;
 export function* buildFrontage(W) {
   const R = rng(5); let n0 = 0;
   for (const bl of W.blocks) { for (let i = 0; i < bl.pts.length; i++) {
-    const a = bl.pts[i], c = bl.pts[(i + 1) % bl.pts.length], { code, edge } = bl.seg[i]; if (code === 'b' || code === 's' || code === 'c') continue;
+    const a = bl.pts[i], c = bl.pts[(i + 1) % bl.pts.length], { code, edge } = bl.seg[i]; if (code === 'b' || code === 's' || code === 'u' || code === 'c') continue;
     if (code === 'B') { W.obs.wall(...a, ...c); continue; }
     const L = Math.hypot(c[0] - a[0], c[1] - a[1]), n = Math.max(1, Math.round(L / (code === 'g' ? 12 : 9))), nx = -(c[1] - a[1]) / L, nz = (c[0] - a[0]) / L;
     for (let k = 0; k < n; k++) { const p = [a[0] + (c[0] - a[0]) * k / n, a[1] + (c[1] - a[1]) * k / n], r = [a[0] + (c[0] - a[0]) * (k + 1) / n, a[1] + (c[1] - a[1]) * (k + 1) / n]; if (isTunnel(p[0], p[1]) || isTunnel(r[0], r[1])) continue; const y0 = surf(p[0] - nx, p[1] - nz) + (code === 'g' ? 0 : KERB), y1 = surf(r[0] - nx, r[1] - nz) + (code === 'g' ? 0 : KERB); fence(W, p, r, nx, nz, y0, y1, code === 't' && edge && edge.road.climb ? 'w' : code, R); }
@@ -54,7 +54,7 @@ const again = (b, p) => b.frame(p.x, p.y, p.z, p.h);
 function alongStreets(W) {
   const R = rng(42);
   for (const e of edges) {
-    if (e.ring || e.bridge || e.flush) continue; const r = e.road, w2 = e.w / 2, s0 = e.t0 + 3, s1 = e.len - e.t1 - 3; if (s1 - s0 < 6) continue; const old = e.w <= 9, side = d => d > 0 ? e.R : e.L;
+    if (e.ring || e.bridge || e.flush || e.road.bore) continue; const r = e.road, w2 = e.w / 2, s0 = e.t0 + 3, s1 = e.len - e.t1 - 3; if (s1 - s0 < 6) continue; const old = e.w <= 9, side = d => d > 0 ? e.R : e.L;
     // lamps: lanterns on the walls of narrow lanes, posts on the kerb elsewhere
     const step = old ? 24 : r.wide ? 26 : 30, n = Math.max(1, Math.round((s1 - s0) / step)), wires = [];
     for (let i = 0; i < n; i++) { const s = s0 + (i + 0.5) * (s1 - s0) / n, sg = i & 1 ? 1 : -1;
@@ -154,6 +154,8 @@ function* woods(W) {
   const R = rng(1234), G = 9.5; let n = 0;
   for (let z = -1300; z < 1300; z += G) { for (let x = -1300; x < 1300; x += G) {
     const px = x + (R() - 0.5) * G * 0.9, pz = z + (R() - 0.5) * G * 0.9, r = R(), r2 = R(), s = sdAt(px, pz); if (s < 3.6) continue; const rs = riverSd(px, pz); if (rs < 6) { continue; }
+    if (Math.abs(px-500)<14 && pz< -550 && pz> -780) continue;
+    if (Math.abs(px-250)<29 && pz< -530 && pz> -603) continue;
     const far = Math.max(Math.abs(px), Math.abs(pz)), petr = Math.hypot(px + 735, (pz - 128)) , castle = Math.hypot((px + 600) / 1.35, pz + 235); let dens = 0;
     if (petr < 235) dens = petr < 34 ? 0 : 0.62; // Petřín
     else if (px < -430 && px > -800 && pz > -262 && pz < -110) dens = pz < -232 ? 0.12 : 0.34; // slope below the castle: orchards and gardens

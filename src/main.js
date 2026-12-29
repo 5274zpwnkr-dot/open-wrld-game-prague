@@ -10,6 +10,7 @@ import { TrafficView } from './trafficview.js';
 import { Hud } from './hud.js';
 import { VIEWS } from './views.js';
 import { Sound } from './audio.js';
+import { initCityMap } from './citymap.js';
 import { Stage, STAGE } from './garage.js';
 import { initGarage, saved, save, toggle, note } from './ui.js';
 import * as R from './roads.js';
@@ -20,7 +21,7 @@ let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true
 renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false;
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); running = false; fatal('The graphics were interrupted.'); });
 
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 2, 0.35, 6000), world = new World(); let running = false, paused = false;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 2, 0.35, 6000), world = new World(); let running = false, paused = false, mapOpen = false;
 const DPR = Math.min(2, window.devicePixelRatio || 1); let ratio = DPR, vw = 0, vh = 0;
 function resize() { const w = innerWidth, h = innerHeight; if (w === vw && h === vh) return; vw = w; vh = h; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); window.visualViewport?.addEventListener('resize', resize); resize();
@@ -67,7 +68,7 @@ function setFov(f, k) { cam.fov += (f - cam.fov) * k; if (Math.abs(camera.fov - 
 // ---------------------------------------------------------------- main loop
 let last = 0, acc = 0, frame = 0, fps = 60, slept = false, lastHit = 0; const cv = P.get('cam'), view = cv ? cv.split(',').map(Number) : VIEWS[P.get('view')], lerp = (a, b, t) => a + (b - a) * t;
 function tick(now) {
-  requestAnimationFrame(tick); if (!running) return; const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; const off = paused || innerHeight > innerWidth; if (off !== slept) { slept = off; sound.sleep(off); if (off) releaseAll(); } if (off) return; fps += ((dt > 0 ? 1 / dt : 60) - fps) * 0.06; draw(dt); adapt(dt);
+  requestAnimationFrame(tick); if (!running) return; const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; const off = paused || mapOpen || innerHeight > innerWidth; if (off !== slept) { slept = off; sound.sleep(off); if (off) releaseAll(); } if (off) return; fps += ((dt > 0 ? 1 / dt : 60) - fps) * 0.06; draw(dt); adapt(dt);
 }
 /** Keeps the game smooth: sharpness goes down when frames take too long and comes back when there is time to spare. */
 const ease = { t: 0, n: 0, good: 0, need: 3, last: 0, flat: 0, raised: false, step: 0 };
@@ -103,8 +104,9 @@ function draw(dt) {
   model.setBrake(car.brake > 0.04 || car.hand > 0.3); g.visible = true;
   if (view) { camera.position.set(view[0], view[1], view[2]); look.set(view[3], view[4], view[5]); camera.lookAt(look); if (camera.fov !== view[6]) { camera.fov = view[6]; camera.updateProjectionMatrix(); } } else updateCamera(dt, x, y, z, h, car.gPitch);
   if (!view) dust.update(car, dt, canvas.height);
-  cars.update(camera); U.uTime.value += dt; U.uTunnel.value += ((R.isTunnel(camera.position.x, camera.position.z) ? 1 : 0) - U.uTunnel.value) * Math.min(1, dt * 4 + (view ? 1 : 0));
+  U.uTime.value += dt; U.uTunnel.value += ((R.isTunnel(camera.position.x, camera.position.z) ? 1 : 0) - U.uTunnel.value) * Math.min(1, dt * 4 + (view ? 1 : 0));
   world.update(camera, view ? view[0] + (view[3] - view[0]) * 0.15 : x, y, view ? view[2] + (view[5] - view[2]) * 0.15 : z);
+  cars.update(camera, world.frustum);
   renderer.info.reset();
   if (R.riverSd(camera.position.x, camera.position.z) < 260 && (frame % (ease.step ? 4 : 2) === 0 || view)) world.renderReflection(renderer, scene, camera);
   U.uCam.value.copy(camera.position); renderMain(); budget(); frame++; if (!view) dash.update(dt, car, h, traffic.cars); stats(); listen(dt);
@@ -164,6 +166,21 @@ async function boot() {
   scene.add(world.group); setCar(saved.car, saved.paint[saved.car]); stage = new Stage(); scene.add(stage.group); traffic = new Traffic(world); traffic.on = !P.has('quiet'); cars = new TrafficView(traffic); scene.add(cars.group); dash = new Hud();
   let sx = START.x, sz = START.z, sh = 0; const at = P.get('at'); if (at) { const a = at.split(',').map(Number); sx = a[0]; sz = a[1]; sh = (a[2] || 0) * Math.PI / 180; } putOnRoad(sx, sz, sh);
   fill.style.transform = 'scaleX(1)'; await next(); initControls(); on('reset', reset); on('camera', swapCamera); $('b-reset').onclick = reset; $('b-cam').onclick = swapCamera;
+  initCityMap(dash.mapBase,car,open=>{
+    releaseAll();
+    mapOpen=open;
+    $('hud').hidden=open;
+    last=performance.now();
+  }, (x,z,h)=>{
+    traffic.clear();
+    putOnRoad(x,z,h);
+    acc=0;
+    camera.position.set(car.x,car.y+3,car.z);
+    camera.lookAt(car.x+Math.sin(car.h),car.y+3,car.z-Math.cos(car.h));
+    runTraffic(0);
+    traffic.fill(you,eye);
+    dash.again();
+  });
   sound.on = saved.sound; toggle('b-sound', saved.sound); $('b-sound').onclick = () => { saved.sound = !saved.sound; save(); toggle('b-sound', saved.sound); sound.setOn(saved.sound); }; $('b-garage').onclick = openGarage; for (const t of ['touchend', 'click', 'keydown']) addEventListener(t, () => sound.start(), { passive: true });
   $('b-tilt').onclick = () => setTilt(!tilting); $('b-centre').onclick = () => { centreTilt(); note('Straight ahead is set to how you hold the phone now.', 1.8); };
   for (const key of ['tc', 'abs']) {

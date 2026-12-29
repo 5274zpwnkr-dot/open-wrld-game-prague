@@ -48,7 +48,7 @@ function paveLayer(b, e, code) {
 // One shallow, irregular depression per selected stretch. The visible patch
 // and wheel samples share the same centre, radius and depth.
 function wear(W, e, start, end) {
-  if (e.ring || e.bridge || e.flush || e.k !== 'asphalt' || end - start < 58) return;
+  if (e.ring || e.bridge || e.flush || e.road.bore || e.k !== 'asphalt' || end - start < 58) return;
   const p = {};
   if (e.id % 3 !== 1 && !e.road.tr) {
     edgeAt(e, start + (end - start) * (0.32 + e.id % 5 * 0.08), p);
@@ -159,7 +159,7 @@ export function buildRoads(W) {
     if (main.ring) ringNodeLines(W, n); railCurves(W, n);
   }
   // ---- squares
-  for (const p of PLAZAS) { const b = W.shell(p.x, p.z), g = 8; b.mat(T.cobble, 0xfff4e4); b.cap2([...p.poly].map(v => [v[0] + (v[0] - p.x) * 0.03, v[1] + (v[1] - p.z) * 0.03]), p.y); }
+  for (const p of PLAZAS) { const b = W.shell(p.x, p.z); b.mat(p.garage ? T.asphalt : T.cobble, 0xfff4e4); b.cap2([...p.poly].map(v => [v[0] + (v[0] - p.x) * 0.03, v[1] + (v[1] - p.z) * 0.03]), p.y); }
 }
 function cornerPt(n, a, b, ha, hb) { const s = Math.sin(a.phi), c = Math.cos(a.phi); if (Math.abs(s) < 0.1) return null; const sa = (hb + ha * c) / s, sb = (ha + hb * c) / s; return [n.x + a.ux * sa - a.uz * ha, n.z + a.uz * sa + a.ux * ha, sa, sb]; }
 function kerbStrip(b, m, e, code, pts, nr, w, ss, sd) {

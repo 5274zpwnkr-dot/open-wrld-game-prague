@@ -5,6 +5,8 @@
 //
 // Units are metres. x = east, z = south (north is -z), y = up. The river is at y = 0.
 
+import { junctions, routes, parking, bore } from './districts.js';
+
 export const WORLD_HALF = 1320;
 
 // ---------------------------------------------------------------- river
@@ -49,6 +51,7 @@ function ringParam(x, z) {
 
 // ---------------------------------------------------------------- nodes  id: [x, z, y]
 const N = {
+  ...junctions,
   // east embankment
   E0: [14, 905, 6], E1: [-22, 640, 6], E2: [-80, 292, 6], E3: [-76, -30, 6], E4: [-24, -192, 6], E45: [74, -304, 6],
   E5: [255, -343, 6], E6: [500, -349, 6], E7: [800, -362, 7],
@@ -64,7 +67,7 @@ const N = {
   // west bank
   CW: [-246, -34, 6], MW: [-184, -290, 6], LW: [-294, 300, 6], JB: [-196, 650, 6], S0: [-184, 905, 6],
   MN: [-388, -92, 11], UJ: [-362, 262, 8], VP: [-800, -190, 64], HR: [-862, -352, 62], LT: [-392, -502, 51],
-  L2: [420, -700, 46], NB: [790, -540, 7], PL: [-830, 455, 24], SM: [-540, 425, 10], SX: [-400, 645, 7],
+  NB: [790, -540, 7], PL: [-830, 455, 24], SM: [-540, 425, 10], SX: [-400, 645, 7],
 };
 // ring junctions sit exactly on the ring
 const RN = { JNE: [1064, -726, 11], JE: [1130, -40, 14], JSE: [780, 1036, 13], JS: [130, 1130, 9], JSW: [-262, 1130, 9], JW: [-1106, 611, 19], JNW: [-1003, -831, 18] };
@@ -86,7 +89,7 @@ for (const [id, p] of Object.entries(RN)) {
 // tr: tram tracks, tree: street trees, lamps: spacing of lamps
 export const ROADS = [
   { n: 'Smetanovo nábřeží', w: 14, p: 4, k: 'asphalt', L: 'qqqqqqqq', R: 'bbbbbbbb', tr: 1, main: 1,
-    path: ['E0', [2, 780], 'E1', [-34, 540], [-66, 420], 'E2', [-92, 190], [-90, 70], 'E3', [-58, -118], 'E4', [8, -246], 'E45', [160, -334], 'E5', [380, -349], 'E6', [650, -352], 'E7'] },
+    path: ['E0', 'PE', 'E1', [-34, 540], [-66, 420], 'E2', [-92, 190], [-90, 70], 'E3', [-58, -118], 'E4', [8, -246], 'E45', [160, -334], 'E5', [380, -349], 'E6', [650, -352], 'E7'] },
   { n: 'Karlova', w: 7, p: 1.6, k: 'cobble', L: 'b', R: 'b', path: ['E3', [-30, -42], 'K1', [108, -58], [150, -78], 'OW'] },
   { n: 'Kaprova', w: 8, p: 2, k: 'cobble', L: 'b', R: 'b', path: ['E4', [24, -182], 'K2', [150, -152], 'ON'] },
   { n: 'Husova', w: 7, p: 1.6, k: 'cobble', L: 'b', R: 'b', path: ['NR', [86, 140], 'H1', [60, 0], 'K1', [62, -115], 'K2', [80, -235], 'E45'] },
@@ -111,31 +114,34 @@ export const ROADS = [
   { n: 'Karlovo náměstí', w: 16, p: 5, k: 'asphalt', L: 'b', R: 'b', tree: 1, tr: 1, main: 1, path: ['KN', 'KS'] },
   { n: 'Resslova', w: 14, p: 3.5, k: 'asphalt', L: 'b', R: 'b', main: 1, path: ['E1', [40, 646], 'KS', [240, 664], [370, 632], 'IP'] },
   { n: 'Sokolská', w: 14, p: 3, k: 'asphalt', L: 's', R: 's', main: 1, path: ['IP', [505, 700], 'SN', [650, 928], 'JSE'] },
-  { n: 'Na Slupi', w: 12, p: 3, k: 'asphalt', L: 's', R: 's', path: ['KS', [116, 780], 'SA'] },
+  { n: 'Na Slupi', w: 12, p: 3, k: 'asphalt', L: 's', R: 's', path: ['KS', 'S1', 'SA'] },
   { n: 'Nuselská', w: 12, p: 3, k: 'asphalt', L: 's', R: 's', main: 1, path: ['SN', [400, 862], [250, 905], 'SA', 'E0'] },
   { n: 'Podolské nábřeží', w: 14, p: 3, k: 'asphalt', L: 's', R: 'q', main: 1, path: ['E0', [44, 1015], [96, 1068], 'JS'], L2: 't' },
   { n: 'Vinohradská', w: 12, p: 3, k: 'asphalt', L: 's', R: 's', main: 1, path: ['V1', [860, 338], 'ZZ', [972, 180], [950, 70], 'ZK'] },
 
   { n: 'Malostranské nábřeží', w: 13, p: 3.5, k: 'asphalt', L: 'bbbbbb', R: 'qqqqqq', tr: 1, main: 1,
-    path: ['S0', [-187, 780], 'JB', [-224, 540], [-262, 425], 'LW'] },
+    path: ['S0', 'PW', 'JB', [-224, 540], [-262, 425], 'LW'] },
   { n: 'Na Kampě', w: 8, p: 2, k: 'cobble', L: 'b', R: 'q', tree: 0, path: ['LW', [-279, 180], [-266, 70], 'CW', [-230, -122], [-207, -205], 'MW'] },
   { n: 'Mostecká', w: 8, p: 2, k: 'cobble', L: 'b', R: 'b', path: ['CW', [-315, -52], 'MN'] },
   { n: 'Letenská', w: 8, p: 2, k: 'cobble', L: 'b', R: 'b', tr: 0, path: ['MW', [-248, -252], [-318, -182], 'MN'] },
   { n: 'Karmelitská', w: 11, p: 2.5, k: 'cobble', L: 'b', R: 'b', tr: 1, main: 1, path: ['MN', [-404, 30], [-388, 160], 'UJ', 'LW'] },
   { n: 'Nerudova', w: 8, p: 2, k: 'cobble', L: 't', R: 't', climb: 1, main: 1,
     path: ['MN', [-470, -64, 16.5], [-560, -46, 24.5], [-650, -36, 32.5], [-698, -44, 37], [-712, -68, 40], [-690, -90, 43], [-630, -98, 47], [-582, -106, 50.5], [-562, -127, 53], [-580, -149, 55.5], [-650, -160, 59], [-725, -176, 62.5], 'VP'] },
-  { n: 'Hradčany', w: 10, p: 2, k: 'cobble', L: 't', R: 't', main: 1, path: ['VP', [-852, -262, 64], 'HR', [-812, -446, 60], [-650, -478, 57], [-500, -484, 53.5], 'LT'] },
+  { n: 'Hradčany', w: 10, p: 2, k: 'cobble', L: 't', R: 't', main: 1, path: ['VP', [-852, -262, 64], 'HR', [-812, -446, 60], 'D5', [-650, -478, 57], [-500, -484, 53.5], 'LT'] },
   { n: 'Chotkova', w: 9, p: 2, k: 'asphalt', L: 't', R: 't', climb: 1, main: 1,
     path: ['LT', [-310, -512, 46.5], [-240, -500, 41.5], [-214, -474, 38], [-238, -447, 34.5], [-300, -436, 30], [-352, -424, 26], [-372, -396, 23], [-350, -368, 20], [-275, -336, 12.5], 'MW'] },
-  { n: 'Letná', w: 12, p: 2, k: 'asphalt', L: 't', R: 't', main: 1, path: ['LT', [-300, -590, 52], [-60, -648, 52], [200, -696, 50], 'L2', [590, -660, 30], [700, -606, 16], 'NB'] },
+  { n: 'Milady Horákové', w: 12, p: 3, k: 'asphalt', L: 'tbsb', R: 't', main: 1, tr: 1, path: ['LT', 'LTW', [-60,-648,52], 'LS', [130,-703,49], 'LE', 'PT'] },
   { n: 'Nábřeží Edvarda Beneše', w: 13, p: 3.5, k: 'asphalt', L: 't', R: 'q', main: 1,
-    path: ['MW', [-111, -362], [-46, -422], [36, -468], [140, -499], [250, -513], [500, -521], 'NB', [930, -596, 8], 'JNE'] },
-  { n: 'Horoměřická', w: 11, p: 2, k: 'asphalt', L: 't', R: 't', main: 1, path: ['HR', [-900, -480, 55], [-935, -650, 38], 'JNW'] },
+    path: ['MW', [-111, -362], [-46, -422], [36, -468], [140, -499], 'CZ', 'ST', 'NB', [930, -596, 8], 'JNE'] },
+  { n: 'Horoměřická', w: 11, p: 2, k: 'asphalt', L: 't', R: 't', main: 1, path: ['HR', [-900, -480, 55], 'D0', 'JNW'] },
   { n: 'Strahovská', w: 10, p: 2, k: 'asphalt', L: 't', R: 't', main: 1, path: ['VP', [-832, -118, 63], [-900, -20, 60], [-930, 120, 54], [-905, 290, 42], 'PL'] },
-  { n: 'Plzeňská', w: 12, p: 3, k: 'asphalt', L: 's', R: 's', main: 1, path: ['JW', [-960, 536, 21], 'PL', [-700, 436, 15.5], 'SM', [-438, 362, 9], 'UJ'] },
-  { n: 'Štefánikova', w: 12, p: 3, k: 'asphalt', L: 'b', R: 'b', tr: 1, main: 1, path: ['SM', [-470, 525], 'SX', [-300, 655], 'JB'] },
-  { n: 'Radlická', w: 12, p: 3, k: 'asphalt', L: 's', R: 's', main: 1, path: ['SX', [-408, 770], [-320, 880], 'S0', [-212, 1020], 'JSW'], R2: 't' },
+  { n: 'Plzeňská', w: 12, p: 3, k: 'asphalt', L: 's', R: 's', main: 1, path: ['JW', 'A7', 'PL', [-700, 436, 15.5], 'SM', [-438, 362, 9], 'UJ'] },
+  { n: 'Štefánikova', w: 12, p: 3, k: 'asphalt', L: 'b', R: 'b', tr: 1, main: 1, path: ['SM', [-470, 525], 'SX', 'A9', 'JB'] },
+  { n: 'Radlická', w: 12, p: 3, k: 'asphalt', L: 's', R: 's', main: 1, path: ['SX', 'A0'] },
+  { n:'Strakonická', w:12, p:3, k:'asphalt', L:'s', R:'t', main:1, path:['S0',[-212,1020],'JSW'] },
 
+  { n:'nábřeží Kapitána Jaroše', w:11, p:2, k:'asphalt', L:'t', R:'t', path:['HS',[750,-574],'NB'] },
+  ...routes,
   { n: 'Karlův most', w: 8, p: 1, k: 'bridge', L: 'B', R: 'B', bridge: 'charles', path: ['CW', [-161, -32, 9.4], 'E3'] },
   { n: 'Mánesův most', w: 12, p: 2.5, k: 'asphalt', L: 'B', R: 'B', bridge: 'manes', main: 1, tr: 1, path: ['MW', [-104, -241, 8.6], 'E4'] },
   { n: 'most Legií', w: 13, p: 3, k: 'asphalt', L: 'B', R: 'B', bridge: 'legii', main: 1, tr: 1, path: ['LW', [-187, 296, 8.6], 'E2'] },
@@ -150,6 +156,7 @@ function rect(x, z, hx, hz, rot) {
 export const PLAZAS = [
   { n: 'Staroměstské náměstí', poly: rect(234, -96, 58, 43, -0.12), y: 7, k: 'cobble', side: 'b' },
   { n: 'Hradčanské náměstí', poly: rect(-800, -192, 40, 28, 0.05), y: 64, k: 'cobble', side: 'w' },
+  { n:'Garáže Letná', poly:rect(parking.x,parking.z,parking.halfWidth,parking.halfLength,0), y:parking.y, k:'asphalt', side:'u', garage:true },
 ];
 
 // ---------------------------------------------------------------- build edges
@@ -393,7 +400,15 @@ function cutting(x, z) {
   const ax = Math.abs(x) - RING_HALF + RING_R, az = Math.abs(z) - RING_HALF + RING_R, lat = Math.abs(Math.hypot(Math.max(ax, 0), Math.max(az, 0)) + Math.min(Math.max(ax, az), 0) - RING_R);
   const inside = Math.abs(x) < 455.9 && Math.abs(z + 1130) < 200 ? 8.6 + Math.max(0, 443 - Math.abs(x)) * 0.55 : 0; return ringY(x) + Math.max(Math.max(0, lat - 19) * 0.55, inside);
 }
-export function isTunnel(x, z) { return z < -1090 && Math.abs(x) < TUNNEL.x1; }
+export function inGarage(x,z) {
+  return Math.abs(x-parking.x)<=parking.halfWidth && Math.abs(z-parking.z)<=parking.halfLength;
+}
+export function inLetna(x,z) {
+  return Math.abs(x-bore.x)<=bore.halfWidth && z<bore.south && z>bore.north;
+}
+export function isTunnel(x, z) {
+  return (z < -1090 && Math.abs(x) < TUNNEL.x1) || inLetna(x,z) || inGarage(x,z);
+}
 export const TUNNEL = { x0: -455, x1: 455, z: -1130 };
 const cq = {};
 /** Natural ground height, already shaped to meet the roads. The generated mesh also supplies off-road wheel heights. */
@@ -430,6 +445,9 @@ export function terrain(x, z) {
     h = Math.min(Math.max(h, bed), cap);
     if (quay && rs < 30) h = Math.min(h, -3);
   }
+  // Leave clearance under the two ramp meshes at the 12 m terrain grid spacing.
+  if (Math.abs(x) <= 12 && z < -670 && z > -995) h = Math.min(h, surf(0,z)-.85);
+  if (Math.abs(x-bore.x) <= 17 && z < -530 && z > -803) h = Math.min(h, surf(bore.x,z)-.85);
   // river bed and natural banks
   const bank = far > 1000 ? 26 : 12;
   if (rs < bank) h = Math.min(h, -4 + (h + 4) * sm(-4, bank, rs));
@@ -441,12 +459,19 @@ export function terrain(x, z) {
 // ---------------------------------------------------------------- districts for the place-name banner
 export const AREAS = [
   // [name, test(x, z, edge)]
+  ['Garáže Letná', (x,z,e)=>inGarage(x,z) || e?.road.garage],
+  ['Letenský tunel', inLetna],
+  ['Čechův most', (x,z,e)=>e?.bridge==='cech'],
+  ['Štefánikův most', (x,z,e)=>e?.bridge==='stefanik'],
+  ['Palackého most', (x,z,e)=>e?.bridge==='palacky'],
   ['Karlův most', (x, z, e) => e && e.bridge === 'charles'],
   ['Mánesův most', (x, z, e) => e && e.bridge === 'manes'],
   ['most Legií', (x, z, e) => e && e.bridge === 'legii'],
   ['Jiráskův most', (x, z, e) => e && e.bridge === 'jirasek'],
   ['Tunel Blanka', (x, z, e) => e && e.ring && z < -1100 && Math.abs(x) < 455],
   ['Městský okruh', (x, z, e) => e && e.ring],
+  ['Dejvice', (x,z)=>x < -545 && z < -540],
+  ['Bubeneč', (x,z)=>x < -315 && z < -630],
   ['Staroměstské náměstí', (x, z) => { plazaSd(PLAZAS[0], x, z, ps); return ps.sd < 0; }],
   ['Václavské náměstí', (x, z, e) => e && e.name === 'Václavské náměstí'],
   ['Karlovo náměstí', (x, z, e) => e && e.name === 'Karlovo náměstí'],

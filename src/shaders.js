@@ -49,6 +49,11 @@ vec3 ambientLight( vec3 n, vec3 wp, float ao ) {
   vec3 a = mix( gr, sky, up ) + warm * w * 0.55 + vec3( 0.16, 0.10, 0.09 ) * ( 1.0 - w );
   // the tunnel has its own warm lamps
   float tun = step( abs( wp.x ), 455.0 ) * step( abs( wp.z + 1130.0 ), 15.0 ) * step( wp.y, 23.0 ); if ( tun > 0.5 ) { float k = 0.72 + 0.28 * cos( ( wp.x + 450.0 ) * 0.5236 ); return vec3( 2.5, 1.85, 1.2 ) * ao * ( 0.62 + 0.38 * n.y * n.y ) * mix( 1.0, k, 0.55 ) + vec3( 2.2, 1.7, 1.2 ) * exp( - ( 456.0 - abs( wp.x ) ) * 0.05 ); }
+  // Warm pools under the tunnel strips and cool white fluorescent garage bays.
+  if ( wp.z < -558.0 && wp.z > -776.0 && abs(wp.x-500.0) < 7.3 && wp.y < 15.0 - (wp.z+558.0)*0.096 )
+    return vec3(2.4,1.95,1.4) * ao * (0.87-0.18*cos((wp.z+558.0)*0.57644));
+  if ( abs(wp.x) < 25.1 && abs(wp.z+832.0) < 52.1 && wp.y < 47.5 )
+    return vec3(1.7,1.95,2.1) * ao * (0.87-0.18*cos((wp.z+832.0)*0.5236));
   float f = fieldAO( wp, n ) * ao; return a * f * 2.35 * ( vec3( 1.0 ) + ( 1.0 - f ) * vec3( 0.10, 0.0, - 0.06 ) );
 }
 `;

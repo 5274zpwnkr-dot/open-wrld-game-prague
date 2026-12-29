@@ -180,6 +180,10 @@ export function paintStore(g,m,id) {
 
 function wayfinding(g,m) {
   rect(m,'#808080',0,0,512,512);
+  ['17','9','7','26'].forEach((number,i)=>{
+    rect(g,'#181d1f',128*i,448,128,64);
+    label(g,'#ffc450',number,i*128+64,482,105,56);
+  });
   enamel(g,'#194d77','LETENSKÝ TUNEL',0,0,512,96);
   enamel(g,'#154b9d','P   GARÁŽE LETNÁ',0,96,512,96);
   enamel(g,'#007561','↑   VÝJEZD',0,192,384,96);

@@ -1,5 +1,6 @@
 // Traffic brain: which lane each car follows, how fast, and what happens when it is hit.
 // Knows nothing about graphics, so it can be tested on its own.
+import { lights, signal, makeTrams } from './mobility.js';
 import * as R from './roads.js';
 
 export const MAX = 16;
@@ -47,9 +48,11 @@ class Auto {
   bump(ix, iz, px, pz) { if (this.state !== 1) { this.state = 1; this.w = 0; } this.vx += ix / this.mass; this.vz += iz / this.mass; const kx = px - this.x, kz = pz - this.z; this.w = clamp(this.w + (kx * iz - kz * ix) / (this.mass * 2.1), -3.2, 3.2); this.still = 0; this.wait = 0; this.hitBy = 6; }
 }
 export class Traffic {
-  constructor(world) { this.world = world; this.cars = Array.from({ length: MAX }, (_, i) => new Auto(i)); this.n = 0; this.clock = 0; this.near = []; this.on = true; this.cap = MAX; if (world.obs) world.obs.dyn = this.cars; }
-  target(player) { const r = Math.max(Math.abs(player.x), Math.abs(player.z)); if (r > 1000) return 16; return player.x > -60 && player.x < 480 && player.z > -240 && player.z < 170 ? 12 : 15; }
-  clear() { for (const c of this.cars) c.active = false; }
+  constructor(world) { this.world = world; this.cars = Array.from({ length: MAX }, (_, i) => new Auto(i)); this.n = 0; this.clock = 0; this.near = []; this.on = true; this.cap = MAX; this.density=1;
+    this.time=0; this.trams=makeTrams();
+    if (world.obs) world.obs.dyn=this.cars.concat(this.trams); }
+  target(player) { if (this.density===0) return 7; if (this.density===2) return MAX; const r = Math.max(Math.abs(player.x), Math.abs(player.z)); if (r > 1000) return 16; return player.x > -60 && player.x < 480 && player.z > -240 && player.z < 170 ? 12 : 15; }
+  clear() { this.n=0; for (const c of this.cars) c.active = false; }
   /** can the player see this spot? view: x,y,z, looking direction fx,fz, cos of half the picture's width, and hidden(x,y,z) for hills and houses */
   seen(x, y, z, view) { const dx = x - view.x, dz = z - view.z, d = Math.hypot(dx, dz); if (d > 470) return false; if (d < 14) return true; if ((dx * view.fx + dz * view.fz) / d < view.cos - 5 / d) return false; return !(view.hidden && view.hidden(x, y, z)); }
   spawn(player, view, first) {
@@ -57,7 +60,10 @@ export class Traffic {
     for (let k = 0; k < (fast ? 200 : 90); k++) {
       const p = SPOTS[rnd() * SPOTS.length | 0], d = Math.hypot(p.x - player.x, p.z - player.z), far = p.e.ring ? 640 : 300; if (d > far || d < (first ? 22 : 60) || rnd() * 1.5 > p.w) continue; if (fast && !first && (p.x - player.x) * player.vx + (p.z - player.z) * player.vz < 0 && rnd() < 0.8) continue;
       const off = laneOf(p.e); c.seg[0].lane(p.e, p.dir, off, p.s).at(0, 0, P); if (!first && this.seen(P.x, P.y + 1, P.z, view)) continue; let ok = true; for (const q of this.cars) if (q.active && Math.hypot(q.x - P.x, q.z - P.z) < 26) { ok = false; break; } if (!ok || c.seg[0].L < 6) continue;
-      const r = rnd(); c.type = r < 0.40 ? 0 : r < 0.74 ? 1 : r < 0.88 ? 2 : 3; const T = TYPES[c.type]; c.hx = T.hx; c.hz = T.hz; c.mass = T.mass; c.color = rnd() * 10 | 0; c.keen = 0.86 + rnd() * 0.24; c.t = 0; c.shift = c.want = 0; c.state = 0; c.wait = c.still = 0; c.doomed = false; c.w = 0; c.life = 0; c.passed = 0; c.hitBy = 0; c.node = -1;
+      if (this.trams.some(t=>Math.hypot(t.x-P.x,t.z-P.z)<16)) continue;
+      const light=lights[p.e.id][p.dir>0?1:0];
+      if(light && (light.line-p.s)*p.dir<13) continue;
+      const r = rnd(); c.type = r < 0.40 ? 0 : r < 0.74 ? 1 : r < 0.88 ? 2 : 3; const T = TYPES[c.type]; c.hx = T.hx; c.hz = T.hz; c.mass = T.mass; c.color = rnd() * 10 | 0; c.keen = 0.86 + rnd() * 0.24; c.t = 0; c.shift = c.want = 0; c.state = 0; c.wait = c.still = 0; c.doomed = false; c.w = 0; c.life = 0; c.passed = 0; c.hitBy = 0; c.node = -1; c.queued=false; c.ghost=0;
       this.plan(c, 1); this.plan(c, 2); c.v = c.seg[0].vmax * 0.85; this.pose(c, 1); c.active = true; return true;
     } return false;
   }
@@ -73,16 +79,40 @@ export class Traffic {
   crosses(a, b) { for (let i = 0; i < K; i++) for (let j = 0; j < K; j++) if (Math.abs(a.x[i] - b.x[j]) < 2.5 && Math.abs(a.z[i] - b.z[j]) < 2.5) return true; return false; }
   drive(c, dt, player) {
     const near = this.near; near.length = 0; const look = 10 + c.v * 2.6, front = c.hz; for (const q of this.cars) if (q !== c && q.active && Math.abs(q.x - c.x) < look + 6 && Math.abs(q.z - c.z) < look + 6) near.push(q); if (Math.abs(player.x - c.x) < look + 6 && Math.abs(player.z - c.z) < look + 6) near.push(player);
+    for (const t of this.trams) if (Math.abs(t.x-c.x)<look+10 && Math.abs(t.z-c.z)<look+10) near.push(t);
     let v0 = c.seg[0].vmax * c.keen, gap = 1e3, lead = 0, who = null, ph = 0, pd = 0, rest = c.seg[0].L - c.t; c.why = '';
     // slower for what comes next, and for bends in the road itself
     for (let i = 1, d = rest; i < 3; i++) { v0 = Math.min(v0, Math.sqrt(c.seg[i].vmax ** 2 * (i === 1 ? 1 : c.keen ** 2) + 2 * 2.0 * Math.max(0, d))); d += c.seg[i].L; }
     const step = 2.2; for (let d = 0; d < look; d += step) { const o = this.path(c, d, P), h = Math.atan2(o.tx, -o.tz); if (d > 0) { const kap = Math.abs(wrap(h - ph)) / (d - pd); if (kap > 0.004) v0 = Math.min(v0, Math.sqrt(2.9 / kap + 4 * d)); } ph = h; pd = d;
-      if (!who && d > front - 1) for (let i = 0; i < near.length; i++) { const q = near[i]; let hit = false; const fx = Math.sin(q.h), fz = -Math.cos(q.h), m = q.hz - q.hx; for (let j = -1; j <= 1 && !hit; j++) { const dx = q.x + fx * m * j - o.x, dz = q.z + fz * m * j - o.z; hit = dx * dx + dz * dz < (c.hx + q.hx + (q === player ? 0.35 : 0.12)) ** 2; } if (!hit) continue; if (q !== player && c.ghost > 0) continue; if (q !== player && q.state === 0 && Math.abs(wrap(q.h - h)) > 2.2 && c.shift === 0) continue; // oncoming traffic keeps to its own side
-        who = q; gap = Math.max(0.05, d - front - 0.9); lead = Math.max(0, q.vx * o.tx + q.vz * o.tz); c.why = q === player ? 'player' : 'car'; break; } }
+      if (!who && d > front - 1) for (let i = 0; i < near.length; i++) { const q = near[i]; let hit = false; const fx = Math.sin(q.h), fz = -Math.cos(q.h), m = q.hz - q.hx; for (let j = -1; j <= 1 && !hit; j++) { const dx = q.x + fx * m * j - o.x, dz = q.z + fz * m * j - o.z; hit = dx * dx + dz * dz < (c.hx + q.hx + (q === player ? 0.35 : 0.12)) ** 2; } if (!hit) continue;
+        // Two recovering cars can both think the other is ahead. Let the one
+        // farther along the lane clear the overlap, breaking ties by car ID.
+        if (q!==player && !q.line && !q.state && Math.hypot(q.x-c.x,q.z-c.z)<3) {
+          const ahead=(q.x-c.x)*o.tx+(q.z-c.z)*o.tz;
+          if (ahead<-.2 || (Math.abs(ahead)<=.2 && c.i<q.i)) continue;
+        }
+        if (q !== player && !q.line && c.ghost > 0) continue; if (q !== player && q.state === 0 && Math.abs(wrap(q.h - h)) > 2.2 && c.shift === 0) continue; // oncoming traffic keeps to its own side
+        who = q; gap = Math.max(0.05, d - front - 0.9); lead = Math.max(0, q.vx * o.tx + q.vz * o.tz); c.why = q === player ? 'player' : q.line ? 'tram' : 'car'; break; } }
     // give way at a junction to a car that is already crossing
     if (!c.seg[0].curve && c.seg[1].curve && rest < 9 + c.v * 1.8 && !(c.ghost > 0)) for (const q of this.cars) if (q !== c && q.active && q.state === 0 && q.seg[0].curve && q.seg[0].node === c.seg[1].node && q.seg[0].from !== c.seg[1].from && this.crosses(q.seg[0], c.seg[1])) { const g = Math.max(0.05, rest - 0.5); if (g < gap) { gap = g; lead = 0; who = q; c.why = 'junction'; } break; }
+    // Stop with the front bumper behind the line. A vehicle already committed
+    // on amber clears the junction, including during jam recovery.
+    const lane=c.seg[0], light=lane.curve?null:lights[lane.e.id][lane.dir>0?1:0];
+    let room=Infinity;
+    if (light) {
+      const remaining=(light.line-lane.s0)*lane.dir-c.t-front;
+      const colour=signal(light,this.time);
+      if (remaining>=0 && colour!=='green' &&
+          !(colour==='amber' && remaining<c.v*c.v/7)) {
+        room=remaining;
+        if (room<gap) { gap=Math.max(.05,room); lead=0; who=null; c.why='light'; }
+      }
+    }
     const star = 2.0 + c.v * 1.05 + c.v * (c.v - lead) / 4.2; let a = 1.9 * (1 - (c.v / Math.max(0.5, v0)) ** 4 - (gap < 900 ? (Math.max(0, star) / gap) ** 2 : 0)); if (gap < 0.6 && c.v < 1.2) a = -6; a = clamp(a, -8, 1.9);
-    c.a = a; c.v = Math.max(0, c.v + a * dt); c.braking = a < -0.9 || c.v < 0.25; c.t += c.v * dt; c.ghost = Math.max(0, (c.ghost || 0) - dt);
+    c.a = a; c.v = Math.max(0, c.v + a * dt); if (dt>0) c.v=Math.min(c.v,room/dt); c.braking = a < -0.9 || c.v < 0.25; c.t += c.v * dt; c.ghost = Math.max(0, (c.ghost || 0) - dt);
+    if (c.why==='light' || c.why==='tram' || (who && who.queued)) {
+      c.queued=true; c.wait=0; c.ghost=0;
+    } else { c.queued=false; }
     if (c.v < 0.4) c.wait += dt; else c.wait = Math.max(0, c.wait - dt * 3);
     // something stands in the lane: go round it when the other side is free
     if (c.want === 0 && c.wait > 2.5 && who && (who === player || who.state !== 0 || who.wait > 6) && c.why !== 'junction' && !c.seg[0].curve && rest > 14) { const S = c.seg[0], sh = S.e.ring ? (S.off > 9 ? -3.8 : 3.8) : -(S.off * 2 + 0.2); let free = true; const old = c.shift; c.shift = sh; for (let d = 0; d < 42 && free; d += 3) { const o = this.path(c, d, Q); for (const q of near) if (Math.hypot(q.x - o.x, q.z - o.z) < (q === who ? 2.0 : 3.4)) { free = false; break; } } c.shift = old; if (free) { c.want = sh; c.passed = 0; c.wait = 0; } }
@@ -108,7 +138,15 @@ export class Traffic {
   }
   start(c) { c.t = 0; c.shift = c.want = 0; c.state = 0; c.v = 0; c.w = 0; c.wait = 0; this.plan(c, 1); this.plan(c, 2); }
   update(dt, player, view) {
-    if (!this.on) return; dt = Math.min(dt, 0.05); let n = 0;
+    if (!this.on) return;
+    if (dt>.05) {
+      const n=Math.ceil(dt/.05);
+      for(let i=0;i<n;i++) this.update(dt/n,player,view);
+      return;
+    }
+    this.time+=dt;
+    for(const t of this.trams) t.step(dt,this.time,player,this.cars);
+    let n=0;
     for (const c of this.cars) { if (!c.active) continue; c.life += dt; if (c.state === 0) this.drive(c, dt, player); else this.slide(c, dt);
       const d = Math.hypot(c.x - player.x, c.z - player.z); if (((c.doomed && d > 25) || d > (c.seg[0].e && c.seg[0].e.ring ? 420 : 330)) && !this.seen(c.x, c.y + 1, c.z, view)) { c.active = false; continue; } if (c.x !== c.x || Math.abs(c.x) > 1400 || Math.abs(c.z) > 1400) { c.active = false; continue; } n++; }
     this.n = n; this.clock -= dt; if (this.clock <= 0 && n < Math.min(this.cap, this.target(player))) { this.clock = 0.12; this.spawn(player, view, false); }

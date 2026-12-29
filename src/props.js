@@ -1,4 +1,5 @@
 // Everything that lines the streets: railings, hedges, lamps, trees, tram wires, cafés, signs, boats and the tunnel.
+import { hasStop } from './mobility.js';
 import { terrainHeight } from './ground.js';
 import { furnishCourts } from './courts.js';
 import { T } from './layers.js';
@@ -108,7 +109,7 @@ function alongStreets(W) {
     for (let s = s0 + 8 + R() * 20; s < s1; s += 34 + R() * 26) { headingAt(e, s); const d = (R() - 0.5) * e.w * 0.5, x = o.x - o.tz * d, z = o.z + o.tx * d, b = W.detail(x, z), y = surf(x, z) + 0.026; b.mat(T.signs,0xffffff); const c = b.v(x, y, z, 0, 1, 0, .125, .46875), k = b.n; for (let i = 0; i < 10; i++) b.v(x + Math.cos(i * PI / 5) * 0.36, y, z + Math.sin(i * PI / 5) * 0.36, 0, 1, 0,  .125+Math.cos(i * PI / 5)*.122, .46875+Math.sin(i * PI / 5)*.122); for (let i = 0; i < 10; i++) b.tri(c, k + (i + 1) % 10, k + i); }
     if (r.main && !old && e.len > 120) for (const [s, g] of [[s0 + 9, 1], [s1 - 9, -1]]) { const p = spot(W, 'props', e, s, g * (w2 + 0.5), { clear: 0.2 }); if (p) { const t = R(); p.b.frame(p.x, p.y, p.z, p.h); if (t < 0.5) signPost(p.b, 0.502, 0.502, 0.748, 0.748, 0.62, 0.62, 2.1, true); else signPost(p.b, 0.502, 0.752, 0.748, 0.998, 0.6, 0.6, 2.1); W.obs.circle(p.x, p.z, 0.1); } }
     // tram stops
-    if (r.tr && e.len > 110 && !old && r.p >= 3.4) for (const g of [-1, 1]) { const s = g > 0 ? e.len * 0.36 : e.len * 0.64, p = spot(W, 'props', e, s, g * (e.H - 1.05)); if (p) { shelter(p.b); W.obs.box(p.x + Math.cos(p.h) * 0.35, p.z + Math.sin(p.h) * 0.35, 0.45, 2.7, p.h); const t = spot(W, 'props', e, s - g * 6, g * (w2 + 0.6), { clear: 0.2 }); if (t) { signPost(t.b, 0.752, 0.752, 0.998, 0.998, 0.7, 0.7, 2.3); W.obs.circle(t.x, t.z, 0.1); } } }
+    if (hasStop(e)) for (const g of [-1, 1]) { const s = g > 0 ? e.len * 0.36 : e.len * 0.64, p = spot(W, 'props', e, s, g * (e.H - 1.05)); if (p) { shelter(p.b); W.obs.box(p.x + Math.cos(p.h) * 0.35, p.z + Math.sin(p.h) * 0.35, 0.45, 2.7, p.h); const t = spot(W, 'props', e, s - g * 6, g * (w2 + 0.6), { clear: 0.2 }); if (t) { signPost(t.b, 0.752, 0.752, 0.998, 0.998, 0.7, 0.7, 2.3); W.obs.circle(t.x, t.z, 0.1); } } }
   }
 }
 // ---------------------------------------------------------------- ring road: median, lamps, sign gantries, tunnel

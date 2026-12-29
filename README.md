@@ -10,6 +10,26 @@ No build step: plain ES modules, Three.js 0.187.0 from a CDN, everything else ge
 - `?debug=1` frame rate, draw calls, triangles, textures
 - `tools/` holds the automated checks (Node); the game itself does not need them
 
+## Update 4
+
+Choose **Traffic** in the garage to cycle through Light, Normal and Busy.
+Your choice is saved on the device. It controls the number of nearby cars.
+Trams and people are present at every density.
+
+- Drive north from the usual riverside start to meet tram 17. Lines 7, 9,
+  17 and 26 run on short sections of the compressed game map. Each has
+  one bidirectional tram, stops at shelters and changes ends at the terminal.
+  These services use game timing and routes, with no live transit data.
+- Tap the minimap and choose **Štefánikův most** to see a signal-controlled
+  crossing before the tunnel. There are 18 controlled junctions. Drivers
+  brake at the lines and pedestrians have a separate crossing phase.
+- People walk along clear stretches of pavement. They can wait or retreat
+  from an approaching vehicle. They have no solid collision bodies.
+  The player can drive through a red light. Poles and trams are physical.
+
+Run `node tools/test-mobility.mjs` to check both signal directions, tram
+stops, turnarounds, blocked tracks and pedestrian movement.
+
 ## Update 3
 
 Tap the round map during a drive to pause and see your position. Tap the

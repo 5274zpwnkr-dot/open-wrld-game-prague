@@ -97,10 +97,10 @@ export function worldMaterial() {
     key: 'world', ao: 'vC.a', bias: 'vL.z * 6.0', vert: LV, vertMain: LVM, frag: LF,
     post: `if ( glassy > 0.02 ) {
         vec3 vd = normalize( vWP - uCam ), rf = reflect( vd, normalize( wN + vec3( 0.02 * sin( vWP.x * 3.1 + vWP.y * 2.0 ), 0.02, 0.02 * sin( vWP.z * 2.7 ) ) ) );
-        float fr = 0.10 + 0.75 * pow( 1.0 - max( dot( - vd, wN ), 0.0 ), 4.0 ), vis = fieldSun( vWP, wN, 0.0 );
+        float fr = 0.052 + 0.51 * pow( 1.0 - max( dot( - vd, wN ), 0.0 ), 4.0 ), vis = fieldSun( vWP, wN, 0.0 );
         vec3 rc = skyBase( vec3( rf.x, abs( rf.y ), rf.z ) ) * mix( 0.35, 1.0, clamp( rf.y * 5.0 + 0.45, 0.0, 1.0 ) );
         rc += vec3( 9.0, 8.0, 6.5 ) * pow( max( dot( rf, uSun ), 0.0 ), 90.0 ) * vis; rc += vec3( 0.9, 0.87, 0.79 ) * pow( max( dot( rf, uSun ), 0.0 ), 6.0 ) * vis;
-        outgoingLight = mix( outgoingLight, rc, fr * glassy ) ; outgoingLight += rc * 0.18 * glassy; }
+        outgoingLight = mix( outgoingLight, rc, fr * glassy ) ; outgoingLight += rc * 0.052 * glassy; }
       outgoingLight += diffuseColor.rgb * vL.y * vec3( 3.4, 2.5, 1.5 );`,
   });
 }

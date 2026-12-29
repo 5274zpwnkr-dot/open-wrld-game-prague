@@ -27,6 +27,14 @@ function arches(W, e, { n, pier, spring, crown, lay, tint, wall = 1.0, thick = 0
 function statue(b, k) {
   const R = rng(k * 97 + 5), D = 0x6a6056, one = (x, z, h, r) => { b.mat(T.dark, D, 0.75, 1); const y = 2.05, t = (R() - 0.5) * 0.2; tube(b, [[x, y, z, 0.42 * r], [x, y + h * 0.3, z, 0.36 * r], [x + t, y + h * 0.62, z, 0.33 * r], [x + t, y + h * 0.78, z, 0.27 * r], [x + t, y + h * 0.83, z, 0.1], [x + t, y + h * 0.9, z, 0.16], [x + t, y + h, z, 0.05]], 6); const s = R() < 0.5 ? -1 : 1; b.beam(x + t, y + h * 0.74, z, x + t - 0.35, y + h * (0.6 + R() * 0.4), z + s * 0.5, 0.17); b.beam(x + t, y + h * 0.74, z, x + t - 0.3, y + h * 0.5, z - s * 0.32, 0.17); if (R() < 0.45) b.beam(x - 0.35, y, z + s * 0.52, x - 0.35, y + h * 1.12, z + s * 0.52, 0.07); if (R() < 0.35) { b.mat(T.gold, 0xffffff); b.push(x + t, y + h * 0.96, z, PI / 2); for (let i = 0; i < 8; i++) { const p = i * PI / 4; b.beam(Math.cos(p) * 0.3, Math.sin(p) * 0.3, 0, Math.cos(p + PI / 4) * 0.3, Math.sin(p + PI / 4) * 0.3, 0, 0.05); } b.pop(); } };
   b.mat(T.sand, 0xd8c4a4, 0.8, 1); b.box(0.35, -1.0, 0, 1.5, 2.0, 2.3, 'nsew'); b.box(0.35, 0.95, 0, 1.7, 0.2, 2.5, 'nsewtb'); b.box(0.35, 1.15, 0, 1.15, 0.8, 1.7, 'nsew'); b.box(0.35, 1.9, 0, 1.4, 0.16, 1.95, 'nsewt');
+  // Bronze relief and gilded trim on the side facing the bridge deck.
+  b.mat(T.metal,0x64513c);
+  b.box(-.25,1.24,0,.075,.56,1.23,'wntsb');
+  b.mat(T.gold,0xd1ae62);
+  for(const y of [1.32,1.72]) b.box(-.3,y,0,.04,.025,1.08,'w');
+  for(const side of [-1,1]) b.box(-.3,1.32,side*.54,.04,.425,.025,'w');
+  b.mat(T.clock,0xffffff);
+  b.quad(-.32,1.34,-.16,-.32,1.34,.16,-.32,1.7,.16,-.32,1.7,-.16,.754,.004,.996,.246);
   const type = k % 5; if (k === 7) { b.mat(T.dark, D); b.beam(0.35, 2, 0, 0.35, 6.4, 0, 0.26); b.beam(0.35, 5.2, -1.2, 0.35, 5.2, 1.2, 0.24); b.mat(T.gold, 0xffffff); tube(b, [[0.2, 3.3, 0, 0.14], [0.2, 4.2, 0, 0.2], [0.2, 5, 0, 0.2], [0.2, 5.5, 0, 0.14]], 6); b.beam(0.2, 5, 0, 0.2, 5.25, 0.95, 0.12); b.beam(0.2, 5, 0, 0.2, 5.25, -0.95, 0.12); one(0.35, 1.0, 1.9, 0.8); one(0.35, -1.0, 1.9, 0.8); }
   else if (type === 0 || type === 3) { one(0.35, 0, 3.0, 1.1); one(0.3, 0.72, 1.9, 0.85); one(0.3, -0.72, 1.8, 0.85); } else if (type === 1) { one(0.35, 0.42, 2.7, 1); one(0.35, -0.48, 2.3, 0.95); } else if (type === 2) one(0.35, 0, 3.1, 1.15); else { b.mat(T.dark, D); b.box(0.35, 2, 0, 0.9, 0.7, 1.5); b.push(0, 0.65, 0); one(0.35, 0, 2.9, 1.05); b.pop(); one(0.25, 0.75, 1.5, 0.7); }
 }

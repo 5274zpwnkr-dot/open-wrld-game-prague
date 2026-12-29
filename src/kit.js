@@ -1,6 +1,7 @@
 // Street furniture, trees, boats and simple cars. Every function draws into a Builder
 // whose local frame is already in place: +x points away from the road, -z along it.
 import { T } from './layers.js';
+import { uv } from './streetart.js';
 const PI = Math.PI;
 const IRON = 0x4a4846;
 
@@ -27,16 +28,61 @@ export function mast(b, h = 9, both = false) { b.mat(T.metal, 0x9a9a98, 0.8, 1);
 // ---------------------------------------------------------------- pavement things
 /** cast-iron railing panel from the cut-out texture, running from s0 to s1 along -z of the frame */
 export function railing(L, x, y0, y1, s0, s1, h = 0.75) { L.mat(T.rail, 0xffffff, 0.8, 1); const n = L.quad(x, y0, -s0, x, y1, -s1, x, y1 + h, -s1, x, y0 + h, -s0, 0, 0, Math.max(1, Math.round((s1 - s0) / 2.25)) * 2.25, 0.75); return n; }
-export function bench(b) { b.mat(T.metal, IRON); for (const z of [-0.75, 0.75]) b.box(0, 0, z, 0.42, 0.42, 0.06, 'nsew'); b.mat(T.plain, 0xb07a4c); b.box(0, 0.42, 0, 0.5, 0.06, 1.8); b.box(0.24, 0.55, 0, 0.05, 0.36, 1.8, 'ewt'); }
-export function bin(b) { b.mat(T.metal, 0x55605a); b.lathe(0, 0, [[0.2, 0], [0.24, 0.8], [0.26, 0.82], [0, 0.95]], 7); }
+export function bench(b) { b.mat(T.metal, IRON); for (const z of [-0.75, 0.75]) b.box(0, 0, z, 0.42, 0.42, 0.06, 'nsew'); b.mat(T.plain, 0xb07a4c); for(let i=0;i<3;i++) {
+    b.box(i*.16-.16,.42,0,.148,.055,1.8,'nsewt');
+    b.box(.24+i*.015,.52+i*.14,0,.05,.118,1.8,'ewt');
+  } }
+export function bin(b) { b.mat(T.metal, 0x55605a); b.lathe(0, 0, [[0.2, 0], [.24,.69],[.27,.73],[.27,.8],[.19,.82]],8);
+  b.mat(T.metal,0x211e1a); b.lathe(0,0,[[.19,.82],[0,.77]],8); }
 export function umbrella(b, col, r = 1.75) {
   b.mat(T.metal, 0xb8a890); b.lathe(0, 0, [[0.045, 0], [0.04, 2.7]], 4); b.wind = 0.1; for (let i = 0; i < 8; i++) { const a = i * PI / 4, c = a + PI / 4, m = a + PI / 8; b.mat(T.plain, i & 1 ? 0xfff4e0 : col); const A = [Math.cos(a) * r, Math.sin(a) * r], C = [Math.cos(c) * r, Math.sin(c) * r]; b.tri3(C[0], 2.25, C[1], A[0], 2.25, A[1], 0, 2.95, 0); b.quad(C[0], 2.02, C[1], A[0], 2.02, A[1], A[0], 2.25, A[1], C[0], 2.25, C[1]); b.mat(T.plain, 0xa88468, 0.5, 0.5); b.tri3(A[0], 2.24, A[1], C[0], 2.24, C[1], 0, 2.9, 0); } b.wind = 0;
-  b.mat(T.plain, 0xf0e4d0); b.lathe(0, 0, [[0.42, 0.72], [0.42, 0.75], [0, 0.755]], 8); b.mat(T.plain, 0x9a6a44); for (const [x, z] of [[0.75, 0.2], [-0.75, -0.2], [0.1, -0.8]]) { b.box(x, 0, z, 0.36, 0.45, 0.36, 'nsewt'); b.box(x * 1.22, 0.45, z * 1.22, 0.3 * Math.abs(x) + 0.05, 0.42, 0.3 * Math.abs(z) + 0.05, 'nsewt'); }
+  b.mat(T.plain, 0xf0e4d0); b.lathe(0, 0, [[0.42, 0.72], [0.42, 0.75], [0, 0.755]], 8); b.mat(T.plain, 0x9a6a44); for (const [x, z] of [[0.75, 0.2], [-0.75, -0.2], [0.1, -0.8]]) { b.push(x,0,z,Math.atan2(-x,z));
+    b.mat(T.plain,0x9a6a44); b.box(0,.41,0,.42,.045,.41);
+    for(const y of [.60,.76]) b.box(0,y,.19,.42,.12,.04,'nst');
+    b.mat(T.metal,IRON);
+    for(const i of [-.16,.16]) {
+      b.box(i,0,.17,.036,.86,.036,'nsew');
+      b.box(i,0,-.17,.036,.42,.036,'nsew');
+    }
+    b.pop(); }
 }
-export function planter(b, w = 1.6) { b.mat(T.sand, 0xe0cfb4, 0.7, 1); b.box(0, 0, 0, 0.8, 0.5, w); b.mat(T.grass, 0x8aa060); b.box(0, 0.5, 0, 0.6, 0.22, w - 0.2); const C = [0xf0503c, 0xffc040, 0xf490b0]; for (let i = 0; i < 7; i++) { b.mat(T.plain, C[i % 3]); b.box((i % 2 - 0.5) * 0.3, 0.7, -w / 2 + 0.25 + i * (w - 0.5) / 6, 0.16, 0.12, 0.16, 'nsewt'); } }
-export function signPost(b, u0, v0, u1, v1, w, h, y) { b.mat(T.metal, 0x9a9a98); b.lathe(0, 0, [[0.04, 0], [0.04, y + h]], 4); b.mat(T.signs, 0xffffff); b.push(0, 0, 0, 0); b.quad(-w / 2, y, 0.05, w / 2, y, 0.05, w / 2, y + h, 0.05, -w / 2, y + h, 0.05, u0, v0, u1, v1); b.mat(T.metal, 0x8a8a88); b.quad(w / 2, y, -0.05, -w / 2, y, -0.05, -w / 2, y + h, -0.05, w / 2, y + h, -0.05); b.pop(); }
+export function planter(b, w = 1.6) {
+  b.mat(T.sand,0xe0cfb4,.65,1);
+  b.box(0,0,0,.8,.47,w);
+  b.box(0,.47,0,.86,.075,w+.06);
+  const half=w*.5-.07;
+  b.mat(T.details,0xffffff,.82,1);
+  for(const s of [-1,1]) {
+    const z=s*half;
+    b.quad(s*.33,.54,z,s*.33,.54,-z,s*.22,.85,-z,s*.22,.85,z,...uv(0,432,256,80));
+    b.quad(-s*.33,.54,z,s*.33,.54,z,s*.22,.85,z,-s*.22,.85,z,...uv(44,432,128,80));
+  }
+  b.quad(-.22,.85,-half,-.22,.85,half,.22,.85,half,.22,.85,-half,...uv(0,432,256,48));
+}
+export function signPost(b, u0, v0, u1, v1, w, h, y, round=false) {
+  b.mat(T.metal,0x9a9a98);
+  b.lathe(0,0,[[.04,0],[.04,y+h*.94]],4);
+  if(round) {
+    for(const side of [-1,1]) {
+      b.mat(side===1?T.signs:T.metal,side===1?0xffffff:0x87898a);
+      const n=b.n;
+      for(let j=0;j<20;j++) {
+        const a=side*j*Math.PI/10, x=Math.cos(a)*.5, v=Math.sin(a)*.5;
+        b.v(x*w,y+(.5+v)*h,.05*side,0,0,side,u0+(u1-u0)*(.5+x),v0+(v1-v0)*(.5+v));
+        if(j>=2) b.tri(n,n+j-1,n+j);
+      }
+    }
+    return;
+  }
+  b.mat(T.signs, 0xffffff); b.push(0, 0, 0, 0); b.quad(-w / 2, y, 0.05, w / 2, y, 0.05, w / 2, y + h, 0.05, -w / 2, y + h, 0.05, u0, v0, u1, v1); b.mat(T.metal, 0x8a8a88); b.quad(w / 2, y, -0.05, -w / 2, y, -0.05, -w / 2, y + h, -0.05, w / 2, y + h, -0.05); b.pop(); }
 /** tram shelter, open towards the road (-x) */
-export function shelter(b) { b.mat(T.metal, 0x5a5e60); for (const z of [-2.4, 0, 2.4]) { b.box(0.55, 0, z, 0.08, 2.45, 0.08, 'nsew'); b.box(-0.6, 0, z, 0.06, 2.45, 0.06, 'nsew'); } b.box(-0.05, 2.45, 0, 1.6, 0.12, 5.2, 'nsewtb'); b.mat(T.glass, 0xffffff); for (const z of [-1.2, 1.2]) { b.quad(0.5, 0.3, z - 1.1, 0.5, 0.3, z + 1.1, 0.5, 2.3, z + 1.1, 0.5, 2.3, z - 1.1, 0.06, 0.06, 0.7, 0.7); b.quad(0.6, 0.3, z + 1.1, 0.6, 0.3, z - 1.1, 0.6, 2.3, z - 1.1, 0.6, 2.3, z + 1.1, 0.06, 0.06, 0.7, 0.7); } b.mat(T.plain, 0xb07a4c); b.box(0.28, 0.45, 0, 0.36, 0.06, 3.4, 'nsewtb'); b.glow = 0.4; b.mat(T.castle, 0xffe0b0); b.quad(-0.5, 0.5, 2.52, 0.4, 0.5, 2.52, 0.4, 2.1, 2.52, -0.5, 2.1, 2.52, 0.2, 0.5, 1.1, 2.1); b.glow = 0; }
+export function shelter(b) { b.mat(T.metal, 0x5a5e60); for (const z of [-2.4, 0, 2.4]) { b.box(0.55, 0, z, 0.08, 2.45, 0.08, 'nsew'); b.box(-0.6, 0, z, 0.06, 2.45, 0.06, 'nsew'); } b.box(-0.05, 2.45, 0, 1.6, 0.12, 5.2, 'nsewtb'); b.mat(T.glass, 0xffffff); for (const z of [-1.2, 1.2]) { b.quad(0.5, 0.3, z - 1.1, 0.5, 0.3, z + 1.1, 0.5, 2.3, z + 1.1, 0.5, 2.3, z - 1.1, 0.06, 0.06, 0.7, 0.7); b.quad(0.6, 0.3, z + 1.1, 0.6, 0.3, z - 1.1, 0.6, 2.3, z - 1.1, 0.6, 2.3, z + 1.1, 0.06, 0.06, 0.7, 0.7); } b.mat(T.plain, 0xb07a4c); b.box(0.28, 0.45, 0, 0.36, 0.06, 3.4, 'nsewtb'); b.mat(T.metal,0xb32c29);
+  b.box(-.05,2.4,0,1.65,.12,5.25,'nsew');
+  b.mat(T.metal,IRON); b.box(-.05,.37,2.4,1.12,1.87,.1,'wetb');
+  b.mat(T.signs,0xffffff); b.glow=.08;
+  b.quad(-.58,.44,2.46,.48,.44,2.46,.48,2.17,2.46,-.58,2.17,2.46,...uv(0,0,128,208));
+  b.quad(.48,.44,2.34,-.58,.44,2.34,-.58,2.17,2.34,.48,2.17,2.34,...uv(128,0,128,208));
+  b.glow=0; }
 
 // ---------------------------------------------------------------- simple cars (parked and in traffic)
 export const CARCOL = [0xf0f0ee, 0xc4c8cc, 0x8c9096, 0x54565c, 0x8c2c28, 0x34507c, 0xd8d0c0, 0x4c5c50, 0xb05a34, 0x6c84a0];
@@ -79,12 +125,12 @@ const SOFT = {
   van: { L: 5.1, W: 1.96, r: 0.34, wh: [0.88, 4.05], top: [[0, 0.76], [0.10, 0.90], [0.35, 0.98], [0.75, 1.10], [4.9, 1.14], [5.04, 1.10], [5.1, 0.98]], cab: [0.70, 5.03], roof: [[0.70, 1.05], [1.42, 1.80], [1.85, 1.96], [4.6, 1.95], [4.93, 1.90], [5.03, 1.12]], ws: 1.45, rs: 4.95, win: [[1.12, 2.05]] },
 };
 export const SOFTSIZE = Object.fromEntries(Object.entries(SOFT).map(([k, v]) => [k, [v.W / 2, v.L / 2]]));
-/** lite: parked cars, with fewer facets and plain dark windows */
+/** lite: parked cars use fewer facets and painted alloy wheels */
 export function softCar(b, type, col, { taxi = false, tail = 0xd8281c, lite = false } = {}) {
   const S = SOFT[type], W = S.W / 2, z0 = -S.L / 2, van = type === 'van';
   /** loft: rows of points, normals from the neighbours; paint(i, j) chooses the material of each patch */
   const loft = (rows, paint) => { const n = rows.length, m = rows[0].length, N = rows.map((r, i) => r.map((p, j) => { const a = rows[Math.max(0, i - 1)][j], c = rows[Math.min(n - 1, i + 1)][j], d = r[Math.max(0, j - 1)], e = r[Math.min(m - 1, j + 1)], ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = e[0] - d[0], vy = e[1] - d[1], vz = e[2] - d[2]; let x = vy * uz - vz * uy, y = vz * ux - vx * uz, z = vx * uy - vy * ux; const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; }));
-    for (let i = 0; i < n - 1; i++) for (let j = 0; j < m - 1; j++) { const k = paint(i, j); if (k === 0) b.mat(T.plain, col); else if (k === 1) lite ? b.mat(T.plain, 0x56626e) : b.mat(T.glass, 0x8f9298); else b.mat(T.plain, 0x191719); const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], c0 = b.n; for (const [a, c] of q) { const p = rows[a][c], w = N[a][c]; b.v(p[0], p[1], p[2], w[0], w[1], w[2], k === 1 ? 0.15 + 0.5 * (a - i) : p[2], k === 1 ? 0.15 + 0.5 * (c - j) : p[1], p[1] < 0.45 ? 0.55 : 1); } b.tri(c0, c0 + 2, c0 + 1); b.tri(c0, c0 + 3, c0 + 2); } };
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < m - 1; j++) { const k = paint(i, j); if (k === 0) b.mat(T.plain, col); else if (k === 1) b.mat(T.glass, 0x8f9298); else b.mat(T.plain, 0x191719); const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], c0 = b.n; for (const [a, c] of q) { const p = rows[a][c], w = N[a][c]; b.v(p[0], p[1], p[2], w[0], w[1], w[2], k === 1 ? 0.15 + 0.5 * (a - i) : p[2], k === 1 ? 0.15 + 0.5 * (c - j) : p[1], p[1] < 0.45 ? 0.55 : 1); } b.tri(c0, c0 + 2, c0 + 1); b.tri(c0, c0 + 3, c0 + 2); } };
   const both = h => [...h, ...h.slice(0, -1).reverse().map(p => [-p[0], p[1], p[2]])], st = lite ? [0, 0.12, 0.6, 1.3] : [0, 0.05, 0.14, 0.32, 0.7, 1.2, 1.9, 2.6, 3.3]; for (const d of lite ? [0.7, 0.12, 0] : [0.75, 0.34, 0.14, 0.05, 0]) st.push(S.L - d); st.sort((a, c) => a - c);
   const body = st.map(s => { const e = Math.min(s, S.L - s), w = W * (0.86 + 0.14 * Math.min(1, Math.sqrt(e / 0.5))), y = line(S.top, s), yb = 0.20 + 0.10 * Math.max(0, 1 - e / 0.3), bow = 0.13 * Math.max(0, 1 - s / 0.9) - 0.09 * Math.max(0, 1 - (S.L - s) / 0.9), P = [[w * 0.93, yb], [w, yb + 0.16], [w, y * 0.72], [w * 0.955, y - 0.05], [w * 0.80, y + 0.005], [0, y + 0.03]]; return both(P.map(([x, h]) => [x, h, z0 + s + bow * (x / W) ** 2])); });
   loft(body, (i, j) => j === 0 || j === 9 ? 2 : 0); // flat-faced nose and tail, folded at the same places as the body
@@ -94,12 +140,33 @@ export function softCar(b, type, col, { taxi = false, tail = 0xd8281c, lite = fa
   const cab = cs.map(s => { const y = line(S.roof, s), y0 = line(S.top, s) - 0.03, h = Math.max(0.02, y - y0), k = Math.min(1, h / 0.35), wb = W * (van ? 0.95 : 0.90), wr = W * (van ? 0.86 : 0.70), bow = 0.2 * Math.max(0, 1 - (s - S.cab[0]) / 1.3) - 0.10 * Math.max(0, 1 - (S.cab[1] - s) / 0.8), wt = wb + (wr - wb) * k; return both([[wb, y0], [wb - (wb - wt) * 0.18, y0 + h * 0.14], [wt + 0.02, y - 0.09 * k], [wt * 0.86, y - 0.012], [0, y + 0.012]].map(([x, u]) => [x, u, z0 + s + bow * (x / W) ** 2])); });
   loft(cab, (i, j) => { const m = (cs[i] + cs[i + 1]) / 2, g = j < 4 ? j : 7 - j; if (g >= 2) return m < S.ws || (m > S.rs && !(van && g < 2)) ? 1 : 0; if (g === 1) return inWin(cs[i], cs[i + 1]) ? 1 : m > S.win[0][0] && m < S.win[S.win.length - 1][1] ? 2 : 0; return 0; });
   // wheels in dark arches
-  for (const s of S.wh) for (const k of [-1, 1]) { b.push(k * (W + 0.006), S.r, z0 + s, k > 0 ? -PI / 2 : PI / 2); b.mat(T.plain, 0x100f10); disc(b, 0, 0.02, 0, S.r + 0.055, lite ? 9 : 16); if (lite) { b.mat(T.plain, 0x8f9194); disc(b, 0, 0, 0.02, S.r * 0.64, 8); } else { b.mat(T.plain, 0x2c2a2b); disc(b, 0, 0, 0.012, S.r, 14); b.mat(T.plain, 0xa9abae); disc(b, 0, 0, 0.02, S.r * 0.66, 12); b.mat(T.plain, 0x3a3a3c); for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2 + 0.3; disc(b, Math.cos(a) * S.r * 0.40, Math.sin(a) * S.r * 0.40, 0.026, S.r * 0.13, 5); } } b.pop(); }
+  for (const s of S.wh) for (const k of [-1, 1]) { b.push(k * (W + 0.006), S.r, z0 + s, k > 0 ? -PI / 2 : PI / 2); b.mat(T.plain, 0x100f10); disc(b, 0, 0.02, 0, S.r + 0.055, lite ? 9 : 16); if (lite) { b.mat(T.signs,0xffffff);
+      const r=S.r*.8;
+      b.quad(-r,-r,.02,r,-r,.02,r,r,.02,-r,r,.02,...uv(128,208,128,128)); } else { b.mat(T.plain, 0x2c2a2b); disc(b, 0, 0, 0.012, S.r, 14); b.mat(T.plain, 0xa9abae); disc(b, 0, 0, 0.02, S.r * 0.66, 12); b.mat(T.plain, 0x3a3a3c); for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2 + 0.3; disc(b, Math.cos(a) * S.r * 0.40, Math.sin(a) * S.r * 0.40, 0.026, S.r * 0.13, 5); } } b.pop(); }
   // lamps, grille and plates follow the curve of the nose and tail
   const cut = (x0, x1) => [x0, ...KN.filter(x => x > x0 + 0.01 && x < x1 - 0.01), x1], strip = f => (x0, x1, y0, y1, d = 0) => { const X = cut(x0, x1); for (let i = 0; i < X.length - 1; i++) f(X[i], X[i + 1], y0, y1, d + 0.008); };
   const front = strip((x0, x1, y0, y1, d) => { const a = z0 + zAt(x0, 0.13) - d, c = z0 + zAt(x1, 0.13) - d; b.quad(x1, y0, c, x0, y0, a, x0, y1, a, x1, y1, c); }), rear = strip((x0, x1, y0, y1, d) => { const a = -z0 - zAt(x0, 0.09) + d, c = -z0 - zAt(x1, 0.09) + d; b.quad(x0, y0, a, x1, y0, c, x1, y1, c, x0, y1, a); }), yl = van ? 0.64 : 0.55, yt = van ? 0.74 : 0.63;
   b.mat(T.plain, 0x1a181a); front(-0.42 * S.W / 1.8, 0.42 * S.W / 1.8, 0.30, 0.44); for (const k of [-1, 1]) { const a = k > 0 ? [W * 0.42, W * 0.82] : [-W * 0.82, -W * 0.42], c = k > 0 ? [W * 0.50, W * 0.84] : [-W * 0.84, -W * 0.50]; b.mat(T.plain, 0xfff6e4); b.glow = 0.16; front(...a, yl - 0.05, yl + 0.06, 0.004); b.mat(T.plain, tail); b.glow = 0.05; rear(...c, yt, yt + 0.13, 0.004); b.glow = 0; }
-  b.mat(T.plain, 0xfff8e8); front(-0.25, 0.25, 0.45, 0.55, 0.01); rear(-0.25, 0.25, 0.46, 0.56, 0.01); b.mat(T.plain, 0x1a181a); rear(-W * 0.8, W * 0.8, 0.29, 0.38, 0.01);
+  b.mat(T.signs,0xffffff);
+  const number=Math.floor(Math.abs(b.ox*3+b.oz+col))%4;
+  const plate=uv((number%2)*128,336+(number>>1)*32,128,32);
+  for(const k of [-1,1]) {
+    const z=k*(-z0+.025), x=k*.26;
+    b.quad(-x,.44,z,x,.44,z,x,.56,z,-x,.56,z,...plate);
+  } b.mat(T.plain, 0x1a181a); rear(-W * 0.8, W * 0.8, 0.29, 0.38, 0.01);
+  if (lite) {
+    b.mat(T.plain,0x262528);
+    front(-.29,.29,.56,van ? .7 : .63,.019);
+    b.mat(T.metal,0xb7b6af);
+    front(-.28,.28,.595,.616,.026);
+    for(const k of [-1,1]) {
+      b.mat(T.metal,0x969797);
+      for(const [,end] of S.win) b.box(k*(W-.009),van ? .92 : .78,z0+end-.2,.06,.044,.18,'ewt');
+      b.mat(T.plain,0x282828);
+      b.box(k*(W+.009),.32,0,.026,.067,S.L*.52,'ew');
+      b.box(k*(W+.046),van?1.06:.97,z0+S.win[0][0],.18,.108,.13);
+    }
+  }
   if (!van && !lite) { b.mat(T.plain, 0x1f1d1f); for (const k of [-1, 1]) b.box(k * (W * 0.97 + 0.06), 0.98, z0 + S.win[0][0] - 0.02, 0.16, 0.11, 0.09); }
   if (taxi) { b.glow = 0.35; b.mat(T.plain, 0xffb428); b.box(0, 1.45, z0 + 2.55, 0.52, 0.14, 0.2); b.glow = 0; }
 }

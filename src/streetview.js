@@ -5,7 +5,8 @@ import { Builder } from './geo.js';
 import { T } from './layers.js';
 import { approaches, phase, signal, WALK } from './mobility.js';
 import { makeWalkers, walk } from './streetlife.js';
-import { worldMaterial, patch } from './shaders.js';
+import { transitMaterial } from './journeys.js';
+import { patch } from './shaders.js';
 import { uv } from './streetart.js';
 
 const red=0xcc2028, cream=0xffeed2, charcoal=0x262b30;
@@ -128,7 +129,7 @@ export class StreetView {
     this.bodies=batch(parent,new THREE.BoxGeometry(),patch(new THREE.MeshLambertMaterial(),{key:'people'}),MAX_PEOPLE*PARTS);
     this.lamps=batch(parent,new THREE.CircleGeometry(1,10),new THREE.MeshBasicMaterial(),approaches.length*5);
     this.lamps.userData.signal=true;
-    const mat=worldMaterial(), tweak=mat.userData.tweak;
+    const mat=transitMaterial(), tweak=mat.userData.tweak;
     mat.userData.tweak=sh=>{
       tweak(sh);
       sh.vertexShader=sh.vertexShader.replace('attribute vec4 aC;', 'attribute vec4 aC; attribute float route;')

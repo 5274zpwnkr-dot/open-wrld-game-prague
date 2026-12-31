@@ -53,7 +53,7 @@ html, body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hid
 #assists { position: absolute; top: var(--t); right: var(--r); display: flex; gap: 8px; }
 #assists button { min-width: 66px; height: 56px; padding: 0 10px; border: 1px solid #fff6; border-radius: 16px; background: #112338da; font-weight: 700; }
 #assists #b-density { min-width: 135px; }
-#assists button:not(#b-density)::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #ff8565; }
+#assists button[aria-pressed]::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #ff8565; }
 #assists button[aria-pressed=true]::before { background: #77f2c0; }
 #splash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 98%, #bff4ff91, #83deff99 34%, transparent 68%); animation: splash .72s both; }
 @keyframes splash { from { transform: translateY(60%); } 38% { transform: translateY(0); } to { opacity: 0; } }
@@ -63,4 +63,30 @@ html, body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hid
   #p-brake { right: calc(var(--r) + 80px); }
   #p-hand { right: calc(var(--r) + 160px); width: 56px; height: 56px; }
   #place b { font-size: 25px; } #map-open { width: 104px; height: 104px; }
+}
+
+#garage[inert] { visibility: hidden; }
+#assists #b-weather { display: flex; align-items: center; gap: 7px; color: #ffdaae; font-variant-numeric: tabular-nums; }
+#b-weather svg, #skies svg { width: 23px; height: 23px; stroke-width: 1.8; }
+#conditions { position: absolute; z-index: 4; inset: 0; display: flex; align-items: center; background: #100e1f42; padding: var(--t) var(--r) var(--b) var(--l); }
+#conditions section { width: min(390px, 55vw); border-radius: 23px; border: 1px solid #ffeede44; background: #151927f5; padding: 14px; display: grid; gap: 10px; box-shadow: 0 14px 60px #08051955; }
+#conditions button { min-width: 56px; min-height: 56px; color: inherit; background: #ffffff10; font: inherit; font-size: 14px; font-weight: 600; border: 1px solid #ffffff24; border-radius: 14px; padding: 0 5px; touch-action: manipulation; }
+#conditions button[aria-pressed=true] { border-color: #ffb677; color: #ffdaae; background: #ffad6026; }
+#sky-heading, #clock-controls, #skies, #hours { display: flex; align-items: center; gap: 7px; }
+#sky-heading { justify-content: space-between; padding-left: 4px; }
+#sky-title { font-size: 21px; letter-spacing: -.5px; }
+#conditions #clock-done { width: 76px; color: #2a1520; background: var(--hot); font-size: 16px; }
+#skies button, #hours button { flex: 1; }
+#conditions #skies button { display: grid; justify-items: center; align-content: center; gap: 5px; height: 70px; font-size: 12px; }
+#clock-value { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#clock-hour { flex: 1; min-width: 0; height: 56px; accent-color: #ffb677; touch-action: none; }
+#conditions #clock-cycle { width: 87px; }
+@media (max-width: 765px) {
+  #assists { gap: 4px; }
+  #assists button { min-width: 56px; font-size: 13px; padding: 0 6px; }
+  #assists #b-density { min-width: 112px; }
+}
+@media (max-height: 360px) {
+  #conditions section { gap: 5px; padding: 9px; }
+  #conditions #skies button { height: 60px; }
 }

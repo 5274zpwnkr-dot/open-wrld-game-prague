@@ -1,6 +1,6 @@
 # Prague Drive
 
-A free-driving 3D game set in Prague on a summer day, made for iPhone Safari in landscape.
+A free-driving 3D game set in Prague by day and night, made for iPhone Safari in landscape.
 
 Play: https://5274zpwnkr-dot.github.io/open-wrld-game-prague/
 
@@ -9,6 +9,67 @@ No build step: plain ES modules, Three.js 0.187.0 from a CDN, everything else ge
 - `?view=NAME` fixed viewpoints: bridge, castle, courtyard, karlova, orloj, square, dancing, theatre, wenceslas, malastrana, embankment, river, ring, tunnel, garage, cech, letna, bore, parking, palacky
 - `?debug=1` frame rate, draw calls, triangles, textures
 - `tools/` holds the automated checks (Node); the game itself does not need them
+
+## Update 6
+
+[Play Update 6](./?v=6.0) · [Rain at night](./?v=6.0&hour=23&weather=rain) · [Snow at noon](./?v=6.0&hour=12&weather=snow) · [Charles Bridge at sunset](./?view=bridge&hour=18.75&weather=clear)
+
+### Start a drive
+
+1. Choose a car and paint in the garage. Tap the **clock** for clear skies,
+   clouds, rain, fog or snow. Choose a time with the slider or a preset.
+   **Cycle on** advances one game minute each second you drive. Tap it to
+   hold the time fixed. **Done** saves the chosen settings on this device.
+   A new game defaults to a clear noon with the cycle running.
+2. Tap **Drive**. Slide the steering pad left and right. Use the accelerator,
+   brake and handbrake together as needed. Hold the brake at a stop to reverse.
+   The camera button switches between chase, bonnet and cockpit. The car
+   button returns to the garage without moving your car to a different road.
+3. Tap the **minimap** to pause. Choose one of 15 destinations or tap
+   anywhere on the map, then **Navigate**. The turquoise line follows
+   the road network to the nearest street. Instructions update after a
+   missed turn. Reopen the map to change the destination, end guidance
+   or choose a **Quick start**. A quick start moves the car and clears GPS.
+4. Explore the squares, courtyards and parks. The dashed map edge marks
+   the end of the driving area. A distance warning appears in the last
+   110 metres. Crossing the edge returns you to a road.
+
+### Weather, scenery and traffic
+
+- The sky, shadows, river reflections, fog and street lighting follow the
+  clock. Headlights switch on at dusk, in bad weather and under cover.
+  Wipers clear the cockpit glass in rain and snow. Wet and snowy roads
+  affect grip, braking and traffic speeds. Covered roads stay dry.
+- Listen for the river, passing tyres, weather and tram bells. Four launches
+  sail on the Vltava. South of Palackého most, a rail shuttle crosses between
+  Smíchov and Podolí above two driveable underpasses. Look for an express
+  bus on the ring and occasional cars pulling over on wide streets.
+- Prague is a hand-built, compressed map covering about 39 km of roads.
+  Pankrác and the Ruzyně terminal are distant scenery beyond the ring.
+  Routes and schedules are designed for the game. GPS uses the car's
+  position in the game and needs no location permission.
+
+### Checks
+
+Run the four original checks after changes, plus the feature tests.
+The browser runs the game directly from this folder.
+
+```sh
+sh tools/check.sh
+node tools/test-physics.mjs
+node tools/test-network.mjs
+node tools/test-ring.mjs
+node tools/test-traffic.mjs 10
+for test in freeroam mobility cars render climate navigation traction transit
+do
+  node "tools/test-$test.mjs"
+done
+```
+
+For reproducible views, combine `?view=bridge` with `&hour=18.75` or
+`&weather=rain`. An explicit hour fixes the clock. The five weather
+values are `clear`, `cloudy`, `rain`, `fog` and `snow`. Use `?debug=1`
+to see the main draw count, total calls and triangles.
 
 ## Update 5.5
 

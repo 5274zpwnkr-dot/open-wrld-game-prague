@@ -4,6 +4,7 @@
 // u is forward speed, v is sideways speed (+ = right) and r is the yaw rate (+ = clockwise).
 
 import { Damage } from './damage.js';
+import { isTunnel } from './roads.js';
 
 export const G = 9.81, RHO = 1.2, STEP = 1 / 120;
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -47,6 +48,14 @@ function tyre(a, peak) {
   return Math.min(1, f) * Math.sign(a);
 }
 
+// Fraction of dry grip. Water makes polished stone particularly slick.
+// Snow covers the surface underneath, so slush never applies two full losses.
+export function weatherGrip(wet, snow, loose = false, cobble = false) {
+  const rainLoss = loose ? .32 : cobble ? .36 : .24;
+  const packed = loose ? .58 : cobble ? .40 : .43;
+  return lerp(1 - rainLoss * clamp(wet, 0, 1), packed, clamp(snow, 0, 1));
+}
+
 export class Car {
   constructor(spec) {
     this.x = 0; this.y = 0; this.z = 0; this.h = 0; this.u = 0; this.v = 0; this.r = 0;
@@ -62,7 +71,14 @@ export class Car {
     this.tc = true; this.abs = true; this.grip = 1; this.dirt = 0; this.lock = 0; this.boost = 0;
     this.panels = {};
     this.frontGrip = this.rearGrip = 1;
+    this.weatherMu = 1;
+    this.setWeather(0, 0);
     this.setSpec(spec);
+  }
+  setWeather(wet, snow) {
+    this.asphaltMu = weatherGrip(wet, snow);
+    this.cobbleMu = weatherGrip(wet, snow, false, true);
+    this.looseMu = weatherGrip(wet, snow, true);
   }
   setSpec(s) {
     this.damage = this.panels[s.id] ||= new Damage();
@@ -92,7 +108,7 @@ export class Car {
     const rate = s.id === 'gt3' ? 18 : s.id === 'rs6' ? 13 : 15;
     const travel = s.id === 'gt3' ? 0.095 : 0.135;
     const y = this.corners, v = this.springV;
-    let pave = 0, dirt = 0, contact = 0;
+    let pave = 0, dirt = 0, contact = 0, weather = 0;
     this.frontGrip = this.rearGrip = 0;
     for (let i = 0; i < 4; i++) {
       const lo = (i < 2 ? 1 : -1) * s.L / 2, la = (i & 1 ? 1 : -1) * s.track / 2;
@@ -100,6 +116,10 @@ export class Car {
       let road = world.height(x, z, this.q);
       if (this.q.rsd > 0.1) pave++;
       const loose = world.freeRoam && this.q.sd > 0;
+      // At a tunnel mouth the front and rear tyres may have different grip.
+      const mu = this.asphaltMu === 1 || isTunnel(x, z) ? 1 :
+        loose ? this.looseMu : this.q.cobble ? this.cobbleMu : this.asphaltMu;
+      weather += mu;
       if (loose) {
         dirt++;
         road += 0.017 * Math.sin(x * 2.8 + z) * Math.sin(z * 3.2);
@@ -110,7 +130,7 @@ export class Car {
         contact++;
         // Each tyre contributes to its own axle. Transfer no braking or
         // cornering force through a wheel beyond suspension droop.
-        const weight = loose ? .28 : this.q.cobble ? .47 : .5;
+        const weight = mu * (loose ? .28 : this.q.cobble ? .47 : .5);
         if (i<2) this.frontGrip+=weight;
         else this.rearGrip+=weight;
       }
@@ -123,6 +143,7 @@ export class Car {
       this.wh[i] = Math.max(road, y[i] - travel);
     }
     this.onPave = pave; this.dirt = dirt / 4; this.grip = contact / 4;
+    this.weatherMu = weather / 4;
     this.vy = (v[0]+v[1]+v[2]+v[3])/4;
     this.y = (y[0]+y[1]+y[2]+y[3])/4;
     this.gPitch = Math.atan2(y[0]+y[1]-y[2]-y[3], 2*s.L);
@@ -143,7 +164,8 @@ export class Car {
     const rate = s.turnIn / (1 + spd / 38) * (Math.sign(input.steer) !== Math.sign(this.steerIn) || Math.abs(input.steer) < Math.abs(this.steerIn) ? 1.7 : 1);
     this.steerIn += clamp(input.steer - this.steerIn, -rate * dt, rate * dt);
     const beta = spd > 2 && u > 0 ? Math.atan2(v, u) : 0;
-    const down = 0.5 * RHO * s.Cl * spd * spd, mu = (this.surface === 1 ? 0.94 : 1) * (1 - 0.44 * this.dirt);
+    const down = 0.5 * RHO * s.Cl * spd * spd;
+    const mu = (this.surface === 1 ? 0.94 : 1) * (1 - 0.44 * this.dirt) * this.weatherMu;
     const ayMax = s.muF * mu * (G + down / s.mass);
     const dMax = Math.min(s.steerMax, s.L * ayMax / Math.max(9, u * u) + s.peakF * lerp(1.25, 0.62 + s.fast * sstep(58, 84, spd), sstep(16, 62, spd)));
     let delta = this.steerIn * dMax;

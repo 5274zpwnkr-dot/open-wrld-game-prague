@@ -1,6 +1,7 @@
 // Driver's view. Two batches of solid trim (fixed dash and rotating wheel)
 // share a single live instrument display. Dimensions are in camera metres.
 import * as THREE from 'three';
+import { windscreen } from './windscreen.js';
 
 const TAU=Math.PI*2;
 const trims={
@@ -208,9 +209,11 @@ export function cockpit(id) {
   screens.setIndex([0,1,2, 2,1,3, 4,5,6, 6,5,7]);
   const display=new THREE.Mesh(screens,new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
   rim.position.set(0,-.344,-.61);
-  group.add(dash,display,rim);
+  const glass=windscreen();
+  group.add(dash,display,rim,glass.mesh);
   let speed=-1, rpm=-1, gear=null;
-  return {group,update(car,camera,steer) {
+  return {group,update(car,camera,steer,dt,rain,snow) {
+    glass.update(dt,rain,snow,car.speed);
     const k=Math.tan(camera.fov*Math.PI/360)/.65;
     group.scale.set(k,k,1);
     rim.rotation.z=-steer*10.6;

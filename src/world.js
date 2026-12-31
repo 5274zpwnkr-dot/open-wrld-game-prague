@@ -10,7 +10,8 @@ import { buildField, findBlocks, sdAt } from './blocks.js';
 import { makeLots } from './lots.js';
 import { buildRoads, KERB } from './roadmesh.js';
 import { ObstacleGrid } from './physics.js';
-import { U, SUN, SUN_TAN, SUN_H, FIELD_SIZE, worldMaterial, foliageMaterial, leafDepthMaterial, skyMaterial, waterMaterial } from './shaders.js';
+import { bakeLamps } from './atmosphere.js';
+import { U, SUN_TAN, SUN_H, FIELD_SIZE, worldMaterial, foliageMaterial, leafDepthMaterial, skyMaterial, waterMaterial } from './shaders.js';
 import { buildLayers, waterNoise, cloudTexture } from './textures.js';
 import { onSetts } from './courts.js';
 import { buildHouses } from './buildings.js';
@@ -19,6 +20,7 @@ import { buildLandmarks, RESERVED } from './landmarks.js';
 import { buildSignals } from './streetlife.js';
 import { buildUnderground } from './underground.js';
 import { buildBridges } from './bridges.js';
+import { buildSkyline } from './skyline.js';
 
 const BIG = 264, SMALL = 132, HUGE = 264;
 export class World {
@@ -122,6 +124,7 @@ export class World {
       const x0 = S(i), x1 = S(i + 1), z0 = S(j), z1 = S(j + 1), ns = noise(i / 3, j / 3); b.cr = 96 + ns * 34; b.cg = 112 + ns * 20; b.cb = 76 + ns * 14; const k = b.n;
       for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) { const e = 25, hx = h2(x - e, z) - h2(x + e, z), hz = h2(x, z - e) - h2(x, z + e), l = Math.hypot(hx, 50, hz); b.v(x, h2(x, z), z, hx / l, 50 / l, hz / l, x, z); } b.tri(k, k + 3, k + 2); b.tri(k, k + 2, k + 1);
     }
+    buildSkyline(b);
     this.outer = b;
   }
 
@@ -174,6 +177,7 @@ export class World {
       if ((kind === 'shell' || kind === 'leaf') && nearRiver(s.center.x, s.center.z, kind === 'shell' ? BIG / 2 : HUGE / 2)) { m.layers.enable(1); const c = s.center; m.userData.mir = { x: c.x, z: c.z, r: s.radius, leaf: kind === 'leaf', far: kind === 'shell' && Math.abs(c.x + 590) < 160 && Math.abs(c.z + 290) < 130 }; this.mirror.push(m); } m.receiveShadow = true; if (kind === 'props' || kind === 'leaf') { m.castShadow = true; if (kind === 'leaf') m.customDepthMaterial = this.leafDepth ||= leafDepthMaterial(); }
       if (kind === 'detail' || kind === 'props' || kind === 'mid') { m.userData.detail = prepareDetail(g, b.starts, b.nearOnly); m.userData.far = kind === 'mid' ? 244 : kind === 'detail' ? 130 : 148; this.near.push(m); } else if (kind === 'leaf') { m.userData.leaf = true; this.near.push(m); } this.group.add(m); };
     add(this.parkingTile, 'shell');
+    bakeLamps(this.tiles);
     this.join(); add(this.outer, 'shell');
     for (const kind of ['shell', 'mid', 'detail', 'props', 'leaf']) for (const b of this.tiles[kind].values()) { add(b, kind); if (++i % 10 === 0) yield i / total; }
     this.tiles = null; this.group.add(this.sky);
@@ -186,17 +190,19 @@ export class World {
     // small props before the frame is drawn, including the first frame after a jump.
     const wide = cam.fov * cam.aspect > 143;
     const bank = R.riverSd(cam.position.x,cam.position.z) < 120;
-    const scale = Math.min(this.farScale, bank ? .52 : wide ? .545 : .63);
-    const x = cam.position.x, z = cam.position.z; for (let i = 0; i < this.near.length; i++) { const m = this.near[i], u = m.userData; m.visible = Math.hypot(u.x - x, u.z - z) - u.r * 0.72 < (u.leaf ? 195 + 575 * scale : u.far * scale); }
+    const scale = Math.min(this.farScale, bank ? .505 : wide ? .53 : .63);
+    const x = cam.position.x, z = cam.position.z; for (let i = 0; i < this.near.length; i++) { const m = this.near[i], u = m.userData; m.visible = Math.hypot(u.x - x, u.z - z) - u.r * 0.72 < (u.leaf ? 175 + 560 * scale : u.far * scale); }
     const near = 265 * Math.max(0.6, scale);
     // Long, flat tiles have oversized bounding spheres. Test their tighter
     // world-space boxes too, preserving nearby offscreen shadow casters.
     cam.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(this.projection.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    let tiles=0;
     for (const mesh of this.shells) {
       const u=mesh.userData, box=mesh.geometry.boundingBox;
       mesh.visible = this.frustum.intersectsBox(box);
       if (!mesh.visible) continue;
+      tiles++;
       const far=box.distanceToPoint(cam.position)>440;
       const close=Math.hypot(u.x-x,u.z-z)-u.r*.7 <= near;
       mesh.geometry.setDrawRange(0, far ? u.skyline : close ? Infinity : u.coarse);
@@ -212,8 +218,23 @@ export class World {
         mesh.visible = mesh.geometry.drawRange.count > 0;
       }
     }
+    // Leave room for the sky, water, car, traffic, weather, and finish
+    // passes even on the first frame after a fast camera change. The most
+    // distant vegetation goes first. Never cull road or building shells.
+    for (const m of this.near) if (m.visible) tiles++;
+    while (tiles>71) {
+      let best=0, drop=null;
+      for (const m of this.near) {
+        if (!m.visible) continue;
+        const distance=m.geometry.boundingBox.distanceToPoint(cam.position);
+        if (distance>Math.max(56,best)) { drop=m; best=distance; }
+      }
+      if (!drop) break;
+      drop.visible=false;
+      tiles--;
+    }
     // snap to whole shadow texels so that edges do not shimmer
-    const s = this.sun, k = 68 / s.shadow.mapSize.x; fx = Math.round(fx / k) * k; fz = Math.round(fz / k) * k; s.target.position.set(fx, fy, fz); s.position.set(fx + SUN.x * 110, fy + SUN.y * 110, fz + SUN.z * 110); this.sky.position.copy(cam.position);
+    const s = this.sun, k = 68 / s.shadow.mapSize.x; fx = Math.round(fx / k) * k; fz = Math.round(fz / k) * k; s.target.position.set(fx, fy, fz); s.position.copy(s.target.position).addScaledVector(U.uSun.value,110); this.sky.position.copy(cam.position);
   }
   riverNear(x, z) { return R.riverSd(x, z); }
   renderReflection(renderer, scene, cam) {

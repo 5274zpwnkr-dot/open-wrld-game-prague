@@ -1,4 +1,5 @@
 // Everything that lines the streets: railings, hedges, lamps, trees, tram wires, cafés, signs, boats and the tunnel.
+import { buildRailway } from './railway.js';
 import { hasStop } from './mobility.js';
 import { terrainHeight } from './ground.js';
 import { furnishCourts } from './courts.js';
@@ -177,11 +178,11 @@ const GREEN = [0x8c9a6c, 0x98a070, 0x849468];
 const castleBox = (x, z) => inBox([SITES.castle[0], SITES.castle[1] - 6, 190, 62, SITES.castle[2]], x, z) || inBox([SITES.petrin[0], SITES.petrin[1], 14, 14, 0], x, z) || inBox([SITES.tower[0], SITES.tower[1], 18, 18, 0], x, z);
 // ---------------------------------------------------------------- river life
 function river(W) {
-  const R = rng(3), E = edges.filter(e => e.name === 'Smetanovo nábřeží');
+  const R = rng(3);
   const moor = [[-104, 196, 0], [-103, 96, 1], [-94, -78, 0], [-52, 575, 1], [-46, 706, 0], [340, -375, 1], [560, -381, 0], [-222, 470, 1]];
   for (const [x, z, k] of moor) { let bx = x, bz = z, best = -99; for (let a = 0; a < 40; a++) { const X = x - 14 + a * 0.7, d = riverSd(X, z); if (Math.abs(d + 9) < Math.abs(best + 9)) { best = d; bx = X; } } const e2 = 4, gx = riverSd(bx + e2, bz) - riverSd(bx - e2, bz), gz = riverSd(bx, bz + e2) - riverSd(bx, bz - e2), b = W.shell(bx, bz); if (z < -300) { bz = z + 0; for (let a = 0; a < 40; a++) if (riverSd(bx, z - 14 + a * 0.7) < -8) { bz = z - 14 + a * 0.7; } } b.frame(bx, 0, bz, Math.atan2(gz, gx)); steamer(b, k ? 27 : 34, k ? 0x2c5a80 : 0xa83228); }
   for (let i = 0; i < 9; i++) { const b = W.shell(-168, 250); b.frame(-170.5 + (i % 2) * 1.2, 0.02, 236 + i * 3.1 - 4, PI / 2 + (R() - 0.5) * 0.2); rowBoat(b, [0xc84038, 0xe8c060, 0x4878a0, 0xf4ecd8][i % 4]); }
-  for (let i = 0; i < 12; i++) { const x = -140 + (R() - 0.5) * 80, z = -10 + R() * 420, b = W.shell(x, z); if (riverSd(x, z) > -12 || Math.abs(z - 297) < 14 || Math.abs(z + 32) < 16) continue; b.frame(x, 0.02, z, R() * 6); rowBoat(b, [0xc84038, 0xe8c060, 0x4878a0, 0xf4ecd8][i % 4]); }
+  for (let i = 0; i < 12; i++) { const x = -140 + (R() - 0.5) * 80, z = -10 + R() * 420, b = W.shell(x, z); if (z<122 || riverSd(x, z) > -12 || Math.abs(z - 297) < 14 || Math.abs(z + 32) < 16) continue; b.frame(x, 0.02, z, R() * 6); rowBoat(b, [0xc84038, 0xe8c060, 0x4878a0, 0xf4ecd8][i % 4]); }
   { const b = W.shell(-170, 250); b.frame(-172, 0, 248, 0.1); b.mat(T.plain, 0xb08c68); b.box(3, 0.1, 0, 1.6, 0.25, 34); }
   // two weirs with a line of white water
   for (const [ax, az, bx, bz] of [[-262, 112, -98, 168], [-236, 452, -88, 402]]) { const L = Math.hypot(bx - ax, bz - az), n = Math.round(L / 6), ux = (bx - ax) / L, uz = (bz - az) / L; for (let i = 0; i < n; i++) { const s = i * L / n, t = (i + 1) * L / n, b = W.shell(ax + ux * s, az + uz * s), nx = uz, nz = -ux, P = (d, k, y) => [ax + ux * k + nx * d, y, az + uz * k + nz * d]; if (i > 1 && i < 4) continue; const j = () => (R() - 0.5) * 0.9; b.mat(T.sand, 0xb8a488, 0.6, 0.8); b.quad(...P(0, t, -0.4), ...P(0, s, -0.4), ...P(0.5, s, 0.42), ...P(0.5, t, 0.42)); b.quad(...P(0.5, t, 0.42), ...P(0.5, s, 0.42), ...P(1.4, s, 0.4), ...P(1.4, t, 0.4)); b.mat(T.plaster, 0xffffff, 1, 1); b.quad(...P(1.4, t, 0.38), ...P(1.4, s, 0.38), ...P(3.4 + j(), s, 0.05), ...P(3.4 + j(), t, 0.05)); b.mat(T.plaster, 0xdfe8ea); b.quad(...P(3.4, t, 0.05), ...P(3.4, s, 0.05), ...P(5.4 + j() * 2, s, 0.02), ...P(5.4 + j() * 2, t, 0.02)); } }
@@ -189,6 +190,6 @@ function river(W) {
 export function* buildProps(W) {
   // quick test whether a point lies inside a house plot
   const cells = new Map(); for (const l of W.lots) { const x = (l.p[0][0] + l.p[2][0]) / 2, z = (l.p[0][1] + l.p[2][1]) / 2, k = Math.floor(x / 24) * 1000 + Math.floor(z / 24); (cells.get(k) || cells.set(k, []).get(k)).push([x, z]); } W.lotAt = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = cells.get((Math.floor(x / 24) + a) * 1000 + Math.floor(z / 24) + b); if (c) for (const p of c) if (Math.hypot(p[0] - x, p[1] - z) < 11.5) return true; } return false; };
-  alongStreets(W); yield 0.3; ringRoad(W); yield 0.4; squares(W); river(W); yield 0.45; for (const p of woods(W)) yield 0.45 + p * 0.55;
+  alongStreets(W); yield 0.3; ringRoad(W); yield 0.4; squares(W); river(W); buildRailway(W); yield 0.45; for (const p of woods(W)) yield 0.45 + p * 0.55;
   furnishCourts(W);
 }

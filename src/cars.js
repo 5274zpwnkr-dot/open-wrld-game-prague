@@ -80,7 +80,8 @@ vec3 mirror( vec3 d ) {
   float tun = step( abs( vWP.x ), 455.0 ) * step( abs( vWP.z + 1130.0 ), 15.0 ); if ( tun > 0.5 ) { float l = smoothstep( 0.55, 0.7, d.y ) * smoothstep( 0.2, 0.0, abs( abs( d.z ) - 0.45 ) ) * step( 0.42, fract( ( vWP.x + d.x / max( d.y, 0.2 ) * 6.0 ) / 12.0 ) ); return mix( vec3( 0.10, 0.08, 0.06 ), vec3( 0.42, 0.32, 0.22 ), smoothstep( -0.2, 0.3, d.y ) ) + vec3( 5.0, 4.0, 2.8 ) * l; }
   float a = atan( d.z, d.x ), h = 0.10 + 0.05 * sin( a * 5.0 + vWP.x * 0.02 ) + 0.035 * sin( a * 13.0 - vWP.z * 0.03 ), city = 1.0 - smoothstep( h - 0.03, h + 0.03, d.y );
   vec3 sky = skyBase( vec3( d.x, max( d.y, 0.0 ), d.z ) ), wall = mix( vec3( 0.16, 0.13, 0.14 ), vec3( 0.55, 0.36, 0.20 ), 0.5 - 0.5 * dot( normalize( d.xz + 1e-4 ), normalize( uSun.xz ) ) ), road = vec3( 0.10, 0.085, 0.08 );
-  return mix( mix( sky, wall, city * 0.85 ), road, smoothstep( 0.02, -0.12, d.y ) ); }
+  float fill=.23+.77*max(uDay,uShowroom);
+  return mix( mix( sky, wall*fill, city * 0.85 ), road*fill, smoothstep( 0.02, -0.12, d.y ) ); }
 `;
 const PRE = /* glsl */`
   float kind = vKind; vec3 base = vCol * vCol, ln = normalize( vLN ); float gloss = 1.0, metal = 0.0, emit = 0.0; vec3 glow = vec3( 0.0 );
@@ -93,9 +94,9 @@ const PRE = /* glsl */`
     vec2 gS = max( abs( dFdx( vec2( vLP.z, vLP.y ) ) ), abs( dFdy( vec2( vLP.z, vLP.y ) ) ) ); float px = max( max( length( dFdx( vLP ) ), length( dFdy( vLP ) ) ), 1e-5 ); vec2 g = face ? vec2( px / 2.1, px / 1.6 ) : vec2( px / 5.2, px / 1.8 );
     vec4 ov = textureGrad( tOv, clamp( uv, 0.004, 0.996 ) * 0.5 + o, vec2( g.x * 0.5, 0.0 ), vec2( 0.0, g.y * 0.5 ) ); vec3 oc = ov.rgb / max( ov.a, 0.02 ); vec3 ol = pow( clamp( oc, 0.0, 1.0 ), vec3( 2.2 ) );
     base = mix( base, ol, ov.a ); metal *= 1.0 - ov.a; float glass = smoothstep( 0.010, 0.030, oc.b - oc.r ) * step( oc.r, 0.3 ); gloss = mix( 1.0, max( glass, 0.12 ), ov.a );
-    if ( side > 0.5 || ln.y < 0.8 ) { float red = ov.a * smoothstep( 0.55, 0.8, oc.r ) * smoothstep( 0.30, 0.12, oc.g ) * step( uDim.w * 0.72, s ); glow += vec3( 1.0, 0.035, 0.015 ) * red * uBrake; }
+    if ( side > 0.5 || ln.y < 0.8 ) { float red = ov.a * smoothstep( 0.55, 0.8, oc.r ) * smoothstep( 0.30, 0.12, oc.g ) * step( uDim.w * 0.72, s ); glow += vec3( 1.0, 0.035, 0.015 ) * red * max(.38*uLamps,uBrake); }
     if ( s < uDim.w * 0.25 ) glow += vec3( 2.4, 2.3, 2.1 ) * ov.a * smoothstep( 0.95, 0.99, min( oc.r, min( oc.g, oc.b ) ) );
-  } else if ( kind < 1.5 ) gloss = 0.08; else if ( kind < 2.5 ) { gloss = 0.55; metal = 0.7; } else if ( kind < 3.5 ) glow = vec3( 1.0, 0.035, 0.015 ) * uBrake; else if ( kind > 4.5 && kind < 5.5 ) glow = vec3( 2.6, 2.5, 2.3 ); else if ( kind > 5.5 ) gloss = 1.0;
+  } else if ( kind < 1.5 ) gloss = 0.08; else if ( kind < 2.5 ) { gloss = 0.55; metal = 0.7; } else if ( kind < 3.5 ) glow = vec3( 1.0, 0.035, 0.015 ) * max(.38*uLamps,uBrake); else if ( kind > 4.5 && kind < 5.5 ) glow = vec3( 2.6, 2.5, 2.3 ); else if ( kind > 5.5 ) gloss = 1.0;
   if (kind > 6.5) glow=vec3(2.4,2.4,1.9)*uReverse;
   if (vWear > .015) {
     // Layer scratches across the dent on the original, undeformed surface.
@@ -113,9 +114,11 @@ const PRE = /* glsl */`
   diffuseColor.rgb = base * ( 1.0 - 0.55 * metal );
 `;
 const POST = /* glsl */`
-  { vec3 vd = normalize( vWP - uCam ); float nv = max( dot( - vd, wN ), 0.0 ), fr = 0.045 + 0.70 * pow( 1.0 - nv, 4.5 ); vec3 rf = reflect( vd, wN ), mr = mirror( rf ); float vis = fieldSun( vWP + vec3( 0.0, 0.6, 0.0 ), vec3( 0.0 ), 0.0 ) * ( 1.0 - step( abs( vWP.x ), 455.0 ) * step( abs( vWP.z + 1130.0 ), 15.0 ) );
+  { vec3 vd = normalize( vWP - uCam ); float nv = max( dot( - vd, wN ), 0.0 ), fr = 0.045 + 0.70 * pow( 1.0 - nv, 4.5 ); vec3 rf = reflect( vd, wN ), mr = mirror( rf ); float vis = uDirect * fieldSun( vWP + vec3( 0.0, 0.6, 0.0 ), vec3( 0.0 ), 0.0 ) * ( 1.0 - step( abs( vWP.x ), 455.0 ) * step( abs( vWP.z + 1130.0 ), 15.0 ) );
     float rs = max( dot( rf, uSun ), 0.0 ); outgoingLight = outgoingLight * ( 1.0 - fr * gloss ) + mr * fr * gloss; outgoingLight += mr * base * metal * 1.15 * ( 0.35 + 0.65 * nv ) + base * metal * vec3( 3.2, 2.3, 1.4 ) * pow( rs, 9.0 ) * vis;
-    outgoingLight += vec3( 26.0, 17.0, 9.0 ) * pow( rs, 520.0 ) * vis * gloss + vec3( 1.6, 1.0, 0.5 ) * pow( rs, 40.0 ) * vis * gloss * 0.5; outgoingLight *= mix( 0.62, 1.0, smoothstep( 0.05, 0.42, vLP.y ) ); outgoingLight += glow; }
+    outgoingLight += vec3( 26.0, 17.0, 9.0 ) * pow( rs, 520.0 ) * vis * gloss + vec3( 1.6, 1.0, 0.5 ) * pow( rs, 40.0 ) * vis * gloss * 0.5; outgoingLight *= mix( 0.62, 1.0, smoothstep( 0.05, 0.42, vLP.y ) ); outgoingLight += glow*(1.+.67*max(uLamps,uBeamOn));
+    outgoingLight+=base*(.4+.68*max(0.,wN.y))*uShowroom*(1.-uDirect);
+  }
 `;
 function carMaterial(u) {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff }); m.userData.tweak = sh => { Object.assign(sh.uniforms, u); };
@@ -218,6 +221,22 @@ export function buildCar(spec, paintIndex = 0) {
   const u = { uReverse:{value:0}, tOv: { value: tex }, uPaint: { value: new THREE.Color(paint.color) }, uMetal: { value: paint.metal }, uBrake: { value: 0.35 }, uW: { value: new THREE.Vector4(B.sF, B.sR, B.wy, B.Ra) }, uDim: { value: new THREE.Vector4(B.zf, 0, SHAPES[id].W, spec.len) } };
   const mat = carMaterial(u), group = new THREE.Group(), body = new THREE.Group(), mesh = new THREE.Mesh(B.geo, mat); mesh.castShadow = mesh.receiveShadow = true; body.add(mesh); group.add(body); const wg = buildWheel(id, spec), wheels = [], W = SHAPES[id].W, T = SHAPES[id].tyre;
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = new THREE.Group(), s = new THREE.Group(), w = new THREE.Mesh(wg, mat); w.castShadow = true; if (x < 0) w.rotation.y = PI; s.add(w); p.add(s); p.position.set(x * (W - T / 2 - 0.022), spec.wheelR, z * spec.L / 2); group.add(p); wheels.push({ pivot: p, spin: s, y: spec.wheelR }); }
-  const bg = new THREE.PlaneGeometry(spec.wid * 1.28, spec.len * 1.12), bm = new THREE.MeshBasicMaterial({ map: blobTexture(), color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), blob = new THREE.Mesh(bg, bm); blob.rotation.x = -PI / 2; blob.position.set(0, 0.03, B.zf + spec.len / 2); blob.renderOrder = 2; group.add(blob);
-  return { group, body, wheels, id, updateDamage, paint: paintIndex, setPaint(i) { const p = PAINTS[id][i] || PAINTS[id][0]; u.uPaint.value.set(p.color); u.uMetal.value = p.metal; this.paint = i; }, setBrake(b,reverse=false) { u.uReverse.value=reverse?1:0; u.uBrake.value += ((b ? 3.4 : 0.42) - u.uBrake.value) * 0.45; }, dispose() { B.geo.dispose(); wg.dispose(); bg.dispose(); bm.dispose(); tex.dispose(); mat.dispose(); } };
+  const bg = new THREE.PlaneGeometry(spec.wid * 1.31, spec.len * 1.35), bm = new THREE.MeshBasicMaterial({ map: blobTexture(), color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), blob = new THREE.Mesh(bg, bm); blob.rotation.x = -PI / 2; blob.position.set(0, 0.03, B.zf + spec.len / 2); blob.renderOrder = 2; group.add(blob);
+  // Follow the plane through the four tyre samples, independent of body
+  // pitch and suspension travel. Fade the contact shadow when airborne.
+  function contactShadow(road, height) {
+    if (!road) {
+      blob.rotation.set(-PI/2,0,0);
+      blob.position.y=.03;
+      bm.opacity=.62;
+      return;
+    }
+    const base=(road[0]+road[1]+road[2]+road[3])*.25;
+    const rise=(road[0]+road[1]-road[2]-road[3])/(2*spec.L);
+    const bank=(road[1]+road[3]-road[0]-road[2])/(2*spec.track);
+    blob.rotation.set(-PI/2+Math.atan(rise),0,Math.atan(bank),'ZXY');
+    blob.position.y=base-height+.038-rise*blob.position.z;
+    bm.opacity=.73*Math.max(0,1-Math.max(0,height-base)*1.25);
+  }
+  return { group, body, wheels, id, updateDamage, contactShadow, paint: paintIndex, setPaint(i) { const p = PAINTS[id][i] || PAINTS[id][0]; u.uPaint.value.set(p.color); u.uMetal.value = p.metal; this.paint = i; }, setBrake(b,reverse=false) { u.uReverse.value=reverse?1:0; u.uBrake.value += ((b ? 3.4 : 0.42) - u.uBrake.value) * 0.45; }, dispose() { B.geo.dispose(); wg.dispose(); bg.dispose(); bm.dispose(); tex.dispose(); mat.dispose(); } };
 }

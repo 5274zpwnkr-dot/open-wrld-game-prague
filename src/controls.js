@@ -38,13 +38,13 @@ export function initControls() {
     pointers.set(e.pointerId, k === 'steer' ? null : k); refresh(); };
   const end = e => { if (e.pointerId === steering) releaseSteering(); if (pointers.delete(e.pointerId)) refresh(); };
   zone.addEventListener('pointerdown', start); addEventListener('pointermove', move, { passive: true }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) addEventListener(t, end);
-  addEventListener('keydown', e => { if (e.repeat || e.metaKey || e.ctrlKey) return; const k = MAP[e.code]; if (k) { keys.add(k); apply(); e.preventDefault(); } else if (e.code === 'KeyC') handlers.camera?.(); else if (e.code === 'KeyR') handlers.reset?.(); });
+  addEventListener('keydown', e => { if (e.target.type==='range' || e.repeat || e.metaKey || e.ctrlKey) return; const k = MAP[e.code]; if (k) { keys.add(k); apply(); e.preventDefault(); } else if (e.code === 'KeyC') handlers.camera?.(); else if (e.code === 'KeyR') handlers.reset?.(); });
   addEventListener('keyup', e => { const k = MAP[e.code]; if (k) { keys.delete(k); apply(); } });
   for (const t of ['blur', 'pagehide']) addEventListener(t, releaseAll); document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
   // no zooming, scrolling, selecting or long-press menus on iOS
   for (const t of ['gesturestart', 'gesturechange', 'gestureend', 'contextmenu', 'selectstart', 'dblclick']) document.addEventListener(t, e => e.preventDefault(), { passive: false });
-  document.addEventListener('touchmove', e => { if (!e.target.closest('.scroll')) e.preventDefault(); }, { passive: false });
-  let last = 0; document.addEventListener('touchend', e => { const n = Date.now(); if (n - last < 350 && !e.target.closest('button, .scroll')) e.preventDefault(); last = n; }, { passive: false });
+  document.addEventListener('touchmove', e => { if (!e.target.closest('.scroll, input')) e.preventDefault(); }, { passive: false });
+  let last = 0; document.addEventListener('touchend', e => { const n = Date.now(); if (n - last < 350 && !e.target.closest('button, .scroll, input')) e.preventDefault(); last = n; }, { passive: false });
 }
 
 // ---------------------------------------------------------------- steering by tilting the phone

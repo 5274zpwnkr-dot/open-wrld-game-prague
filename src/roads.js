@@ -8,6 +8,9 @@
 import { junctions, routes, parking, bore } from './districts.js';
 
 export const WORLD_HALF = 1320;
+// Keep the ground sample under all four wheels at the end of the grid.
+export const DRIVE_LIMIT = WORLD_HALF - 6;
+export const mapMargin = (x,z) => DRIVE_LIMIT - Math.max(Math.abs(x),Math.abs(z));
 
 // ---------------------------------------------------------------- river
 // Centreline from south to north, then bending east. [x, z, half width]

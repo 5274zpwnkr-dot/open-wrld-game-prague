@@ -1,5 +1,6 @@
 // The sights of Prague: where they stand and how they are built.
 import { T } from './layers.js';
+import { rail } from './transit.js';
 import { uv } from './streetart.js';
 import { terrain, edges, edgeAt } from './roads.js';
 import { tube, disc } from './kit.js';
@@ -12,6 +13,7 @@ export const SITES = {
 };
 // plots kept free of ordinary houses: [x, z, half x, half z, heading]
 export const RESERVED = [
+  [(rail.west+rail.east)/2, rail.z, (rail.east-rail.west)/2+28, 8, 0], // rail right of way
   [-452, -132, 29, 19, 0.12], [-32, 321, 30, 21, -0.36], [12, 670, 21, 20, -0.10], [338, -119, 27, 17, 0.05], [160, -108, 17, 13, -0.12], [628, 480, 52, 24, -0.668], [884, 172, 26, 26, 0], [456, -83, 8, 15, 0], [62, 800, 26, 18, 0.05],
 ];
 const STONE = 0xf4e2c4, SOOT = 0xeedcc0, CREAM = 0xfbf0da, SLATE = 0x7e828e, COPPER = 0xe6fff0, GOLD = 0xffffff, TILE = 0xf0b89c;

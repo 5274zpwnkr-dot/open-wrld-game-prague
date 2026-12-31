@@ -1,6 +1,8 @@
 // Twin instruments: tachometer, speed, round minimap and the Czech place names.
 import * as R from './roads.js';
 import { SITES } from './landmarks.js';
+import { gps } from './navigation.js';
+import { traceRoute, createGuidance } from './routeview.js';
 const $ = id => document.getElementById(id), SC = 0.6, HALF = R.WORLD_HALF, SIZE = Math.round(HALF * 2 * SC);
 // kinds of sign: 0 spires, 1 castle, 2 dome or hall, 3 lookout tower
 const KIND = { castle: 1, nicholas: 2, petrin: 3, theatre: 2, dancing: 2, tyn: 0, museum: 2, tower: 3, vysehrad: 0, powder: 0 }, MARKS = Object.entries(KIND).map(([k, v]) => [SITES[k][0], SITES[k][1], v]);
@@ -13,6 +15,10 @@ function drawBase() {
   const path = e => { g.beginPath(); for (let i = 0; i < e.n; i++) i ? g.lineTo(e.x[i], e.z[i]) : g.moveTo(e.x[i], e.z[i]); g.stroke(); }; g.lineCap = g.lineJoin = 'round';
   for (const p of R.PLAZAS) { g.fillStyle = '#e9d9bd'; g.beginPath(); p.poly.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.fill(); }
   for (const e of R.edges) { g.strokeStyle = '#2b2026'; g.lineWidth = (e.ring ? 26 : Math.max(9, e.w)) + 9; path(e); } for (const pass of [0, 1]) for (const e of R.edges) if ((e.main || e.ring) === !!pass) { g.strokeStyle = e.ring ? '#ffb469' : e.main ? '#fff1da' : '#d9c7ad'; g.lineWidth = e.ring ? 24 : Math.max(9, e.w); path(e); }
+  // Show the actual recovery boundary on both maps.
+  const limit=R.DRIVE_LIMIT;
+  g.setLineDash([17,15]); g.lineWidth=7; g.strokeStyle='#ffae73';
+  g.strokeRect(-limit,-limit,2*limit,2*limit);
   return c;
 }
 function mark(g, x, y, k) {
@@ -54,7 +60,7 @@ function needle(g, x, fraction, value) {
 }
 
 export class Hud {
-  constructor() { this.map = $('map'); this.g = this.map.getContext('2d'); this.px = Math.min(2, devicePixelRatio || 1); this.map.width = this.map.height = Math.round(112 * this.px); base ||= drawBase(); this.zoom = 1; this.k = -1; this.gear = ''; this.rev = -1; this.hot = null; this.area = null; this.cand = ''; this.candT = 0; this.dials = $('speed').getContext('2d'); this.els = { place: $('place'), pn: $('place-n'), ps: $('place-s') }; this.q = {}; this.tick = 0; }
+  constructor() { this.guidance = createGuidance(); this.map = $('map'); this.g = this.map.getContext('2d'); this.px = Math.min(2, devicePixelRatio || 1); this.map.width = this.map.height = Math.round(112 * this.px); base ||= drawBase(); this.zoom = 1; this.k = -1; this.gear = ''; this.rev = -1; this.hot = null; this.area = null; this.cand = ''; this.candT = 0; this.dials = $('speed').getContext('2d'); this.els = { place: $('place'), pn: $('place-n'), ps: $('place-s') }; this.q = {}; this.tick = 0; }
   /** once per frame */
   update(dt, car, heading, cars) {
     const speed = Math.round(car.kmh), gear = car.reverse ? 'R' : speed < 1 ? 'N' : String(car.gear);
@@ -67,17 +73,38 @@ export class Hud {
       needle(g,53,speed/320,String(speed));
       needle(g,159,rev/(Math.ceil(car.s.redline/1000)*1000),gear);
     }
+    this.guidance(dt, car);
     if ((this.tick++ & 1) === 0) this.minimap(car, heading, cars); this.places(dt, car);
   }
   minimap(car, h, cars) {
     const g = this.g, p = this.px, c = 56, want = 0.30 - Math.min(0.15, car.speed * 0.0024); this.zoom += (Math.min(0.30, want) - this.zoom) * (this.zoom > 0.9 ? 1 : 0.04); const z = this.zoom, cy = 66;
     g.setTransform(p, 0, 0, p, 0, 0); g.clearRect(0, 0, 112, 112); g.save(); g.beginPath(); g.arc(c, c, 54, 0, 7); g.clip(); g.fillStyle = '#4a3b41'; g.fillRect(0, 0, 112, 112);
     g.translate(c, cy); g.rotate(-h); g.scale(z, z); g.translate(-car.x, -car.z); const r = 78 / z, sx = Math.max(0, (car.x - r + HALF) * SC), sy = Math.max(0, (car.z - r + HALF) * SC), ex = Math.min(SIZE, (car.x + r + HALF) * SC), ey = Math.min(SIZE, (car.z + r + HALF) * SC); g.imageSmoothingEnabled = true; if (ex > sx && ey > sy) g.drawImage(base, sx, sy, ex - sx, ey - sy, sx / SC - HALF, sy / SC - HALF, (ex - sx) / SC, (ey - sy) / SC);
+    if (gps.route) traceRoute(g, gps.route, z, gps.cursor, true);
     if (cars) { g.fillStyle = '#8c4a3a'; for (const q of cars) if (q.active) { const s = 2.1 / z; g.beginPath(); g.arc(q.x, q.z, s, 0, 7); g.fill(); } } g.restore();
     const cs = Math.cos(-h), sn = Math.sin(-h); for (const [x, y, kind] of MARKS) { const dx = (x - car.x) * z, dz = (y - car.z) * z; let a = c + dx * cs - dz * sn, b = cy + dx * sn + dz * cs; const u = a - c, v = b - c, d = Math.hypot(u, v), far = kind === 1 ? 1e9 : 90; if (d > far) continue; if (d > 45) { a = c + u / d * 45; b = c + v / d * 45; g.globalAlpha = kind === 1 ? 1 : 1 - (d - 45) / 55; } mark(g, a, b, kind); g.globalAlpha = 1; }
     g.lineWidth = 2; g.strokeStyle = 'rgba(255,238,214,.7)'; g.beginPath(); g.arc(c, c, 54, 0, 7); g.stroke(); g.fillStyle = '#ffffff'; g.strokeStyle = '#2b2026'; g.lineWidth = 2; g.beginPath(); g.moveTo(c, cy - 9); g.lineTo(c + 6.5, cy + 7); g.lineTo(c, cy + 3.5); g.lineTo(c - 6.5, cy + 7); g.closePath(); g.stroke(); g.fill();
   }
   places(dt, car) {
+    const margin=R.mapMargin(car.x,car.z);
+    if (margin<=110) {
+      // Only off-road driving reaches this strip. Explain the recovery
+      // before it happens and show the remaining distance as the car moves.
+      const distance=Math.max(0,Math.round(margin/5)*5);
+      if (this.edgeDistance!==distance) {
+        this.edgeDistance=distance;
+        this.els.pn.textContent='Map edge · '+distance+' m';
+        this.els.ps.textContent='Crossing it returns you to the nearest road';
+        this.els.place.classList.add('on');
+      }
+      return;
+    }
+    if (this.edgeDistance!==undefined) {
+      this.edgeDistance=undefined;
+      this.els.place.classList.remove('on');
+      this.area=this.cand=null;
+      this.showT=0;
+    }
     if (this.showT > 0 && (this.showT -= dt) <= 0) this.els.place.classList.remove('on'); if ((this.tick % 12) !== 0) return; const q = R.query(car.x, car.z, this.q), e = q.edge >= 0 && q.sd < 5 ? R.edges[q.edge] : null, n = R.areaName(car.x, car.z, e); if (n !== this.cand) { this.cand = n; this.candT = 0; return; } this.candT += dt * 12;
     if (this.candT > 0.45 && n !== this.area) { this.area = n; this.els.pn.textContent = n; const st = e && !e.ring && !e.bridge && e.name !== n ? e.name : ''; this.els.ps.textContent = st; this.els.place.classList.add('on'); this.showT = 3; }
   }

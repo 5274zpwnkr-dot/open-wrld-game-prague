@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// Short-lived tyre dust. A fixed particle pool costs one draw only off road.
+// Short-lived tyre dust and road spray. A fixed particle pool costs one draw only off road.
 const COUNT = 36;
 export class Dust {
   constructor() {
@@ -11,7 +11,7 @@ export class Dust {
     geometry.setAttribute('life', new THREE.BufferAttribute(this.life, 1));
     const material = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { pixels: { value: 1 } },
+      uniforms: { pixels: { value: 1 }, spray: { value: 0 } },
       vertexShader: `
         uniform float pixels;
         attribute float life;
@@ -24,9 +24,10 @@ export class Dust {
         }`,
       fragmentShader: `
         varying float opacity;
+        uniform float spray;
         void main() {
           float d = length(gl_PointCoord - .5);
-          gl_FragColor = vec4(.58,.42,.26,opacity * (1. - smoothstep(.02,.5,d)));
+          gl_FragColor = vec4(mix(vec3(.58,.42,.26),vec3(.54,.65,.72),spray),opacity * (1. - smoothstep(.02,.5,d)));
           #include <colorspace_fragment>
         }`
     });
@@ -35,9 +36,9 @@ export class Dust {
     this.mesh.visible = false;
     this.next = this.time = 0;
   }
-  update(car,dt,pixels) {
+  update(car,dt,pixels,spray=0) {
     const p = this.positions;
-    const rate = car.grip * car.dirt * Math.min(42, Math.max(0,car.speed + car.spin - 2) * 3);
+    const rate = car.grip * Math.max(car.dirt,spray) * Math.min(42, Math.max(0,car.speed + car.spin - 2) * 3);
     this.time += dt * rate;
     while (this.time >= 1) {
       this.time--;
@@ -59,6 +60,7 @@ export class Dust {
     this.mesh.visible = active;
     if (!active) return;
     this.mesh.material.uniforms.pixels.value = pixels;
+    this.mesh.material.uniforms.spray.value = spray;
     p.needsUpdate = this.mesh.geometry.attributes.life.needsUpdate = true;
   }
 }

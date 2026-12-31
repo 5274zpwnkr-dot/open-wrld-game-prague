@@ -88,9 +88,9 @@ export function shelter(b) { b.mat(T.metal, 0x5a5e60); for (const z of [-2.4, 0,
 export const CARCOL = [0xf0f0ee, 0xc4c8cc, 0x8c9096, 0x54565c, 0x8c2c28, 0x34507c, 0xd8d0c0, 0x4c5c50, 0xb05a34, 0x6c84a0];
 
 // ---------------------------------------------------------------- trees
-function card(b, cx, cy, cz, dx, dy, dz, hw, C, r) {
+function card(b, cx, cy, cz, dx, dy, dz, hw, C, r, hh=hw) {
   let rx = -dz, rz = dx; const l = Math.hypot(rx, rz) || 1; if (l < 0.05) { rx = 1; rz = 0; } else { rx /= l; rz /= l; } const ux = dy * rz, uy = dz * rx - dx * rz, uz = -dy * rx, k = b.n, s = uy < 0 ? -1 : 1;
-  for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = cx + (rx * i + ux * j * s) * hw, y = cy + uy * j * s * hw, z = cz + (rz * i + uz * j * s) * hw; let nx = x - C[0], ny = y - C[1] + r * 0.25, nz = z - C[2]; const m = Math.hypot(nx, ny, nz) || 1; b.v(x, y, z, nx / m, ny / m, nz / m, (i + 1) / 2, (j + 1) / 2, Math.min(1, Math.max(0.42, 0.72 + 0.38 * (y - C[1]) / r))); }
+  for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const x = cx + (rx * i + ux * j * s) * hw, y = cy + uy * j * s * hh, z = cz + (rz * i + uz * j * s) * hw; let nx = x - C[0], ny = y - C[1] + r * 0.25, nz = z - C[2]; const m = Math.hypot(nx, ny, nz) || 1; b.v(x, y, z, nx / m, ny / m, nz / m, (i + 1) / 2, (j + 1) / 2, Math.min(1, Math.max(0.42, 0.72 + 0.38 * (y - C[1]) / r))); }
   b.tri(k, k + 1, k + 2); b.tri(k, k + 2, k + 3);
 }
 const GREENS = [0xb0c094, 0xbcc49a, 0xa2b48c, 0xc8c090, 0x98ae88, 0xb8c6a0];
@@ -104,7 +104,7 @@ export function tree(L, near, x, y, z, h, r, R, q = 1, col) {
   if (q) { card(L, x, cy + r * 0.42, z, Math.cos(a0) * 0.35, 0.94, Math.sin(a0) * 0.35, r * 0.8, C, r); if (q > 1) card(L, x, cy + r * 0.05, z, 0.02, -1, 0.05, r * 0.8, C, r); } L.wind = 0;
 }
 /** slim conifer or poplar made of crossed cards */
-export function tall(L, near, x, y, z, h, r, R, fir = true) { trunk(L, x, z, y - 0.5, y + h * 0.25, 0.18, !near, 0x9a8468); L.mat(fir ? T.fir : T.leaf, fir ? 0xa8bc94 : 0xb0c880); L.wind = 0.6; const n = 4, a0 = R() * 3; for (let i = 0; i < n; i++) { const t = i / (n - 1), k = fir ? r * (1.2 - 0.66 * t) : r * (0.8 + 0.4 * Math.sin(t * PI)), cy = y + h * (0.24 + 0.66 * t), C = [x, cy, z]; for (let j = 0; j < 2; j++) { const a = a0 + i * 0.7 + j * PI / 2; card(L, x, cy, z, Math.cos(a), 0.12, Math.sin(a), k, C, k); } } L.wind = 0; }
+export function tall(L, near, x, y, z, h, r, R, fir = true) { trunk(L, x, z, y - 0.5, y + h * 0.84, 0.18, !near, 0x9a8468); L.mat(fir ? T.fir : T.leaf, fir ? 0xa8bc94 : 0xb0c880); L.wind = 0.6; const n = 4, a0 = R() * 3; for (let i = 0; i < n; i++) { const t = i / (n - 1), k = fir ? r * (1.2 - 0.66 * t) : r * (0.8 + 0.4 * Math.sin(t * PI)), cy = y + h * (0.24 + 0.66 * t), C = [x, cy, z]; for (let j = 0; j < 2; j++) { const a = a0 + i * 0.7 + j * PI / 2; card(L, x, cy, z, Math.cos(a), 0.12, Math.sin(a), k, C, k, Math.max(k,h*.205)); } } L.wind = 0; }
 
 // ---------------------------------------------------------------- boats
 export function rowBoat(b, col) { const P = (z, w, y) => [w, y, z], S = [[-1.9, 0.05, 0.55], [-1.2, 0.5, 0.42], [0, 0.66, 0.38], [1.3, 0.55, 0.42], [1.7, 0.42, 0.46]]; b.mat(T.plain, col, 0.8, 1); for (let i = 0; i < S.length - 1; i++) { const [z0, w0, y0] = S[i], [z1, w1, y1] = S[i + 1]; for (const s of [-1, 1]) { const q = [[s * w0 * 0.7, -0.1, z0], [s * w1 * 0.7, -0.1, z1], [s * w1, y1, z1], [s * w0, y0, z0]]; if (s < 0) { b.quad(...q[0], ...q[1], ...q[2], ...q[3]); b.quad(...q[1], ...q[0], ...q[3], ...q[2]); } else { b.quad(...q[1], ...q[0], ...q[3], ...q[2]); b.quad(...q[0], ...q[1], ...q[2], ...q[3]); } } b.quad(w0 * 0.8, 0.12, z0, -w0 * 0.8, 0.12, z0, -w1 * 0.8, 0.12, z1, w1 * 0.8, 0.12, z1); } b.mat(T.plain, 0xd8b48c); for (const z of [-0.6, 0.6]) b.box(0, 0.26, z, 1.1, 0.06, 0.3); b.mat(T.plain, col); b.quad(-0.42, -0.1, 1.7, 0.42, -0.1, 1.7, 0.42, 0.46, 1.7, -0.42, 0.46, 1.7); }

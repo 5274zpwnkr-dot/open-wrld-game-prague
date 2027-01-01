@@ -194,6 +194,11 @@ export function worldMaterial() {
         vec3 env = mix(vec3(.25,.195,.16),skyBase(refl),smoothstep(-.25,.36,refl.y));
         outgoingLight += diffuseColor.rgb*metalnessFactor*env*vC.a*(1.-.55*roughnessFactor);
       }
+      if (layer==${T.motor} && glassy<.05) {
+        vec3 ray=normalize(vWP-uCam), r=reflect(ray,wN);
+        vec3 bounce=mix(vec3(.055,.058,.063),skyBase(r),smoothstep(.09,.35,r.y));
+        outgoingLight+=bounce*(.058+.24*pow(1.-clamp(dot(-ray,wN),0.,1.),4.))*vC.a;
+      }
       if ( glassy > 0.02 ) {
         vec3 vd = normalize( vWP - uCam ), rf = reflect( vd, normalize( wN + vec3( 0.02 * sin( vWP.x * 3.1 + vWP.y * 2.0 ), 0.02, 0.02 * sin( vWP.z * 2.7 ) ) ) );
         float fr = 0.052 + 0.51 * pow( 1.0 - max( dot( - vd, wN ), 0.0 ), 4.0 ), vis = fieldSun( vWP, wN, 0.0 );

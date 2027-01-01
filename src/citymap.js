@@ -1,5 +1,5 @@
 // North-up overview. Reuse the minimap artwork and draw only when opened.
-import { WORLD_HALF, edges } from './roads.js';
+import { WORLD_HALF, edges, edgeAt } from './roads.js';
 import { SITES } from './landmarks.js';
 import { parking } from './districts.js';
 import { gps, distanceLabel, roadPoint, planRoute } from './navigation.js';
@@ -22,10 +22,45 @@ const places=['castle','bridge','hall','museum','dancing',
     return [x,z,name];
   });
 
-function paint(canvas,base,car,quick,route) {
-  const g=canvas.getContext('2d'), k=160/WORLD_HALF;
+const city={x:0,z:0,half:WORLD_HALF}, centre={x:174,z:-48,half:430};
+// Place names over their actual tangents. Use one label per street, even
+// where several short stretches of it meet in the centre.
+const labels=[
+  ['Karlova',52,-25],['Kaprova',71,-161],['Široká',104,-215],
+  ['Pařížská',218,-270],['Dlouhá',396,-226],['Celetná',384,-87],
+  ['Jilská',135,31],['Konviktská',14,136],['Národní',153,192],
+  ['Na Příkopě',402,23],['Křižovnická',-51,-108],['Rytířská',265,72],
+  ['Karlův most',-150,-34,12]
+].map(([name,x,z,offset=0])=>{
+  const {edge,s}=roadPoint(x,z);
+  const p=edgeAt(edge,s,{});
+  let angle=Math.atan2(p.tz,p.tx);
+  if(angle>Math.PI/2) angle-=Math.PI;
+  if(angle< -Math.PI/2) angle+=Math.PI;
+  return {name,x:p.x,z:p.z,angle,offset};
+});
+function streetLabels(g,k) {
+  g.font='bold 10px system-ui'; g.lineWidth=3.5;
+  for(const {name,x,z,angle,offset} of labels) {
+    g.save(); g.translate(k*x,k*z+offset); g.rotate(angle);
+    g.strokeStyle='#302229'; g.fillStyle='#ffefd5';
+    g.strokeText(name,0,0); g.fillText(name,0,0);
+    g.restore();
+  }
+  g.font='bold 11px system-ui';
+  for(const id of ['hall','powder','theatre']) {
+    const [x,z,,name]=SITES[id];
+    g.strokeStyle='#302229'; g.fillStyle='#ffb36b';
+    g.strokeText(name,k*x,k*z-16);g.fillText(name,k*x,k*z-16);
+    g.beginPath(); g.arc(k*x,k*z,3,0,Math.PI*2);g.stroke();g.fill();
+  }
+}
+
+function paint(canvas,base,car,quick,route,view) {
+  const g=canvas.getContext('2d'), k=160/view.half, extent=k*WORLD_HALF;
   g.setTransform(3,0,0,3,480,480);
-  g.drawImage(base,-160,-160,320,320);
+  g.translate(-view.x*k,-view.z*k);
+  g.drawImage(base,-extent,-extent,2*extent,2*extent);
   g.lineJoin=g.lineCap='round';
   g.strokeStyle='#ff9d4a';
   g.lineWidth=3.5;
@@ -38,7 +73,8 @@ function paint(canvas,base,car,quick,route) {
   g.textAlign='center'; g.textBaseline='middle';
   g.strokeStyle='#302229'; g.lineWidth=3;
   g.font='bold 11px system-ui';
-  for (const [label,x,z] of [['Dejvice',-704,-773],['Holešovice',684,-914],
+  if(view===centre) streetLabels(g,k);
+  else for (const [label,x,z] of [['Dejvice',-704,-773],['Holešovice',684,-914],
     ['Hradčany',-650,-300],['Staré Město',350,-35],['Smíchov',-583,710],['Nové Město',415,595]]) {
     g.strokeText(label,k*x,k*z);
     g.fillStyle='#ffefda'; g.fillText(label,k*x,k*z);
@@ -84,7 +120,12 @@ export function initCityMap(base,car,setOpen,drive) {
   pane.append(choices,actions);
   const go=el('map-go'), end=el('map-end');
   const instant=[];
-  let quick=false, page=0, preview=null;
+  const zoom=el('map-zoom');
+  let quick=false, page=0, preview=null, view=city;
+  zoom.onclick=()=>{
+    view=view===city ? centre : city;
+    show();
+  };
 
   function hide() {
     dialog.hidden=true;
@@ -92,7 +133,10 @@ export function initCityMap(base,car,setOpen,drive) {
     open.focus({preventScroll:true});
   }
   function show() {
-    paint(canvas,base,car,quick,preview);
+    zoom.hidden=quick;
+    zoom.textContent=view===city ? '＋ Old Town' : '− Whole city';
+    zoom.setAttribute('aria-pressed',view===centre);
+    paint(canvas,base,car,quick,preview,view);
     actions.firstElementChild.hidden=!!preview;
     go.hidden=!preview;
     end.hidden=!gps.route;
@@ -135,6 +179,7 @@ export function initCityMap(base,car,setOpen,drive) {
   }
   function tab(startsOnly) {
     quick=startsOnly;
+    if (quick) view=city;
     navTab.setAttribute('aria-pressed',!quick);
     quickTab.setAttribute('aria-pressed',quick);
     choices.hidden=actions.hidden=quick;
@@ -150,7 +195,8 @@ export function initCityMap(base,car,setOpen,drive) {
   canvas.onclick=e=>{
     if (quick) return;
     const r=canvas.getBoundingClientRect();
-    choose(((e.clientX-r.left)/r.width*2-1)*WORLD_HALF,((e.clientY-r.top)/r.height*2-1)*WORLD_HALF);
+    choose(view.x+((e.clientX-r.left)/r.width*2-1)*view.half,
+      view.z+((e.clientY-r.top)/r.height*2-1)*view.half);
   };
   go.onclick=()=>{
     if (preview && preview!==gps.route) gps.start(preview,car);
@@ -163,6 +209,7 @@ export function initCityMap(base,car,setOpen,drive) {
     navTab.focus({preventScroll:true});
   };
   open.onclick=()=>{
+    view=city;
     preview=gps.route;
     list();
     tab(false);

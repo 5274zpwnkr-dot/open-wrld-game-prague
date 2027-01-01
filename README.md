@@ -2,17 +2,47 @@
 
 A free-driving 3D game set in Prague by day and night, made for iPhone Safari in landscape.
 
-Play: https://5274zpwnkr-dot.github.io/open-wrld-game-prague/
+[Play Prague Drive](https://5274zpwnkr-dot.github.io/open-wrld-game-prague/?v=7.0)
 
-No build step: plain ES modules, Three.js 0.187.0 from a CDN, everything else generated in code.
+The game uses plain ES modules and Three.js 0.187.0 from a CDN. There is no build step. Art and sound are generated in code. The street data ships with the game.
 
 - `?view=NAME` fixed viewpoints: bridge, castle, courtyard, karlova, orloj, square, dancing, theatre, wenceslas, malastrana, embankment, river, ring, tunnel, garage, cech, letna, bore, parking, palacky
 - `?debug=1` frame rate, draw calls, triangles, textures
 - `tools/` holds the automated checks (Node); the game itself does not need them
 
-## Update 6
+## Update 7 · Old Town
 
-[Play Update 6](./?v=6.0) · [Rain at night](./?v=6.0&hour=23&weather=rain) · [Snow at noon](./?v=6.0&hour=12&weather=snow) · [Charles Bridge at sunset](./?view=bridge&hour=18.75&weather=clear)
+[Drive Karlova](./?v=7.0&at=-51,-25,90&hour=12&weather=clear) · [Rain at night](./?v=7.0&hour=23&weather=rain) · [Snow at noon](./?v=7.0&hour=12&weather=snow) · [Charles Bridge at sunset](./?view=bridge&hour=18.75&weather=clear)
+
+From Charles Bridge, follow Karlova past Liliová, Husova and Jilská
+towards Old Town Square. Turn north on Husova to explore the lanes
+towards Josefov. Tap the minimap and **＋ Old Town** for a closer view.
+Tap a road to preview directions, then **Navigate**. **− Whole city**
+returns to the full map. When driving without guidance, a red enamel
+sign briefly shows the street name after a turn.
+
+The road network now has 216 stretches between 128 junctions. The
+embankments change names along the way. All three player cars have
+reshaped wings, glass, door pulls and lights fitted to the curved body.
+Parked and moving vehicles share new panel details and wheel shapes.
+Granite fans, drainage courses and road wear are generated at startup.
+
+### Map data and scale
+
+Street data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+The adapted street database is available as editable source in
+[oldtown.js](./src/oldtown.js) and [roads.js](./src/roads.js), distributed
+under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+The reference was the 1 July 2019 [BBBike Prague extract](https://download.bbbike.org/osm/bbbike/Prag/)
+([archived copy](https://github.com/TomasHubelbauer/js-protobuf/blob/c62f51aedfa459955df4a0fb2850deae4dcefc24/Prag.osm.pbf)).
+No map service is contacted during play.
+
+Selected Old Town street centrelines were projected around 50.0872° N,
+14.4205° E, fitted to the game's existing river crossings, gates and
+squares, and simplified into curves. Short junctions are combined and
+some lanes are widened for two cars. Other districts remain hand-built.
+Free driving includes pedestrian areas and permits travel in either
+direction. Street access, traffic and signs are for play only.
 
 ### Start a drive
 
@@ -44,7 +74,7 @@ No build step: plain ES modules, Three.js 0.187.0 from a CDN, everything else ge
   sail on the Vltava. South of Palackého most, a rail shuttle crosses between
   Smíchov and Podolí above two driveable underpasses. Look for an express
   bus on the ring and occasional cars pulling over on wide streets.
-- Prague is a hand-built, compressed map covering about 39 km of roads.
+- The compressed map covers about 42.4 km of roads.
   Pankrác and the Ruzyně terminal are distant scenery beyond the ring.
   Routes and schedules are designed for the game. GPS uses the car's
   position in the game and needs no location permission.
@@ -60,7 +90,7 @@ node tools/test-physics.mjs
 node tools/test-network.mjs
 node tools/test-ring.mjs
 node tools/test-traffic.mjs 10
-for test in freeroam mobility cars render climate navigation traction transit
+for test in freeroam mobility cars render climate navigation traction transit streets
 do
   node "tools/test-$test.mjs"
 done

@@ -1,10 +1,12 @@
 // The one and only definition of Prague's streets, river and terrain.
 // Road surfaces, minimap, traffic lanes, reset points, collisions and building
-// placement are all derived from this file, so they can never disagree.
+// placement share one network. The Old Town geometry and embankment
+// names use © OpenStreetMap contributors data under ODbL 1.0 (see README).
 // No Three.js and no page access here: it also runs in Node for the tests.
 //
 // Units are metres. x = east, z = south (north is -z), y = up. The river is at y = 0.
 
+import { oldTown, oldStreets } from './oldtown.js';
 import { junctions, routes, parking, bore } from './districts.js';
 
 export const WORLD_HALF = 1320;
@@ -54,13 +56,13 @@ function ringParam(x, z) {
 
 // ---------------------------------------------------------------- nodes  id: [x, z, y]
 const N = {
-  ...junctions,
+  ...junctions, ...oldTown,
   // east embankment
   E0: [14, 905, 6], E1: [-22, 640, 6], E2: [-80, 292, 6], E3: [-76, -30, 6], E4: [-24, -192, 6], E45: [74, -304, 6],
   E5: [255, -343, 6], E6: [500, -349, 6], E7: [800, -362, 7],
   // Old Town
   OW: [190, -72, 7], ON: [226, -130, 7], OE: [276, -92, 7],
-  K1: [52, -60, 7], K2: [72, -168, 6.5], H1: [74, 72, 7], ML: [252, 40, 7], R1: [497, -215, 7],
+  R1: [497, -215, 7],
   P: [490, -78, 8], M: [335, 112, 8],
   // New Town
   NR: [110, 212, 7], W1: [468, 278, 14], MU: [598, 442, 21], KN: [135, 470, 8], KS: [122, 652, 8],
@@ -91,22 +93,17 @@ for (const [id, p] of Object.entries(RN)) {
 //   w stone wall    g guard rail              B bridge parapet        c open forecourt (bollards)
 // tr: tram tracks, tree: street trees, lamps: spacing of lamps
 export const ROADS = [
-  { n: 'Smetanovo nábřeží', w: 14, p: 4, k: 'asphalt', L: 'qqqqqqqq', R: 'bbbbbbbb', tr: 1, main: 1,
-    path: ['E0', 'PE', 'E1', [-34, 540], [-66, 420], 'E2', [-92, 190], [-90, 70], 'E3', [-58, -118], 'E4', [8, -246], 'E45', [160, -334], 'E5', [380, -349], 'E6', [650, -352], 'E7'] },
-  { n: 'Karlova', w: 7, p: 1.6, k: 'cobble', L: 'b', R: 'b', path: ['E3', [-30, -42], 'K1', [108, -58], [150, -78], 'OW'] },
-  { n: 'Kaprova', w: 8, p: 2, k: 'cobble', L: 'b', R: 'b', path: ['E4', [24, -182], 'K2', [150, -152], 'ON'] },
-  { n: 'Husova', w: 7, p: 1.6, k: 'cobble', L: 'b', R: 'b', path: ['NR', [86, 140], 'H1', [60, 0], 'K1', [62, -115], 'K2', [80, -235], 'E45'] },
-  { n: 'Pařížská', w: 13, p: 5, k: 'cobble', L: 'b', R: 'b', tree: 1, main: 1, path: ['ON', [236, -230], 'E5'] },
-  { n: 'Dlouhá', w: 7.5, p: 1.8, k: 'cobble', L: 'b', R: 'b', path: ['OE', [330, -158], [405, -205], 'R1'] },
-  { n: 'Celetná', w: 7.5, p: 2, k: 'cobble', L: 'b', R: 'b', path: ['OE', [345, -80], [420, -84], 'P'] },
-  { n: 'Revoluční', w: 13, p: 3.5, k: 'asphalt', L: 'b', R: 'b', tr: 1, main: 1, path: ['P', 'R1', 'E6'] },
-  { n: 'Na Příkopě', w: 12, p: 4.5, k: 'cobble', L: 'b', R: 'b', main: 1, path: ['P', [446, 6], 'M'] },
-  { n: 'Melantrichova', w: 7, p: 1.6, k: 'cobble', L: 'b', R: 'b', path: ['OW', [212, -12], 'ML', [300, 78], 'M'] },
-  { n: 'Rytířská', w: 7, p: 1.8, k: 'cobble', L: 'b', R: 'b', path: ['H1', [160, 46], 'ML'] },
+  { n: 'Smetanovo nábřeží',
+    names: ['Rašínovo nábřeží','Rašínovo nábřeží','Masarykovo nábřeží',
+      'Smetanovo nábřeží','Smetanovo nábřeží','Smetanovo nábřeží',
+      'Křižovnická','Křižovnická','17. listopadu','17. listopadu','17. listopadu',
+      'Dvořákovo nábřeží','Dvořákovo nábřeží','nábřeží Ludvíka Svobody'],
+    w: 14, p: 4, k: 'asphalt', L: 'qqqqqqqq', R: 'bbbbbbbb', tr: 1, main: 1,
+    path: ['E0', 'PE', 'E1', [-34, 540], [-66, 420], 'E2', [-92, 190], 'NAP', [-90, 70], 'ANN', 'E3', [-65, -58], 'PLA', [-34, -157], 'E4', 'SIR', 'E45', [160, -334], 'E5', 'MIL', [380, -349], 'E6', [650, -352], 'E7'] },
+  ...oldStreets,
   { n: 'Staroměstské náměstí', w: 8, p: 0, k: 'cobble', flush: 1, L: 'c', R: 'c', path: ['OW', 'ON'] },
   { n: 'Staroměstské náměstí', w: 8, p: 0, k: 'cobble', flush: 1, L: 'c', R: 'c', path: ['ON', 'OE'] },
   { n: 'Staroměstské náměstí', w: 8, p: 0, k: 'cobble', flush: 1, L: 'c', R: 'c', path: ['OE', 'OW'] },
-  { n: 'Národní', w: 13, p: 4, k: 'asphalt', L: 'b', R: 'b', tr: 1, main: 1, path: ['M', [222, 164], 'NR', [10, 256], 'E2'] },
   { n: 'Václavské náměstí', w: 20, p: 13, k: 'asphalt', L: 'b', R: 'b', tree: 2, main: 1, wide: 1, path: ['M', 'W1', 'MU'] },
   { n: 'Vodičkova', w: 12, p: 3, k: 'asphalt', L: 'b', R: 'b', tr: 1, main: 1, path: ['W1', [395, 345], [290, 408], 'KN'] },
   { n: 'Jindřišská', w: 12, p: 3, k: 'asphalt', L: 'b', R: 'b', main: 1, path: ['W1', [555, 200], 'JN', 'MG'] },
@@ -122,7 +119,7 @@ export const ROADS = [
   { n: 'Podolské nábřeží', w: 14, p: 3, k: 'asphalt', L: 's', R: 'q', main: 1, path: ['E0', [44, 1015], [96, 1068], 'JS'], L2: 't' },
   { n: 'Vinohradská', w: 12, p: 3, k: 'asphalt', L: 's', R: 's', main: 1, path: ['V1', [860, 338], 'ZZ', [972, 180], [950, 70], 'ZK'] },
 
-  { n: 'Malostranské nábřeží', w: 13, p: 3.5, k: 'asphalt', L: 'bbbbbb', R: 'qqqqqq', tr: 1, main: 1,
+  { n: 'Janáčkovo nábřeží', names: ['Hořejší nábřeží','Hořejší nábřeží','Janáčkovo nábřeží'], w: 13, p: 3.5, k: 'asphalt', L: 'bbbbbb', R: 'qqqqqq', tr: 1, main: 1,
     path: ['S0', 'PW', 'JB', [-224, 540], [-262, 425], 'LW'] },
   { n: 'Na Kampě', w: 8, p: 2, k: 'cobble', L: 'b', R: 'q', tree: 0, path: ['LW', [-279, 180], [-266, 70], 'CW', [-230, -122], [-207, -205], 'MW'] },
   { n: 'Mostecká', w: 8, p: 2, k: 'cobble', L: 'b', R: 'b', path: ['CW', [-315, -52], 'MN'] },
@@ -188,10 +185,10 @@ function resample(pts, step) {
   }
   return { pts: out, len };
 }
-function addEdge(r, a, b, dense, step, L, R) {
+function addEdge(r, a, b, dense, step, L, R, name = r.n) {
   const { pts, len } = resample(dense, step);
   const n = pts.length, e = {
-    id: edges.length, name: r.n, a, b, w: r.w, p: r.p, H: r.w / 2 + r.p, k: r.k, L, R, len, n, road: r,
+    id: edges.length, name, a, b, w: r.w, p: r.p, H: r.w / 2 + r.p, k: r.k, L, R, len, n, road: r,
     x: new Float32Array(n), z: new Float32Array(n), y: new Float32Array(n), bank: new Float32Array(n),
     tx: new Float32Array(n), tz: new Float32Array(n), step: len / (n - 1),
     main: !!r.main, ring: !!r.ring, bridge: r.bridge || null, flush: !!r.flush,
@@ -236,7 +233,7 @@ for (const r of ROADS) {
   let last = 0, stretch = 0;
   for (let i = 1; i < nP; i++) if (P[i].node !== undefined) {
     const code = (v) => v.length > 1 ? v[Math.min(stretch, v.length - 1)] : v;
-    addEdge(r, P[last].node, P[i].node, dense.slice(at[last], at[i] + 1), r.climb ? 3 : 4, code(r.L), code(r.R));
+    addEdge(r, P[last].node, P[i].node, dense.slice(at[last], at[i] + 1), r.climb ? 3 : 4, code(r.L), code(r.R), r.names?.[stretch]);
     last = i; stretch++;
   }
 }

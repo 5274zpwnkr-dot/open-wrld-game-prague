@@ -27,8 +27,8 @@ export function roadPoint(x,z,name) {
   return { edge, s, x:p.x, z:p.z, name:name || edge.name };
 }
 
-// Dijkstra from both ends of the starting street. There are fewer than 100
-// junctions. Keep a linked chain of the best incoming legs at each junction.
+// Dijkstra from both ends of the starting street.
+// Keep a linked chain of the best incoming legs at each junction.
 function legs(start,goal) {
   const e=start.edge, g=goal.edge;
   if (e===g) return [{edge:e,from:start.s,to:goal.s}];

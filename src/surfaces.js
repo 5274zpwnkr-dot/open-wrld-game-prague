@@ -5,7 +5,7 @@ import { LAYERS } from './layers.js';
 export const MAP_SIZE = 128;
 const profiles = {
   // relief, roughness, metallic fraction
-  plain:[0,.8,0], asphalt:[1.85,.78,0], cobble:[1.45,.58,0],
+  plain:[0,.8,0], motor:[.12,.285,.28], asphalt:[1.85,.78,0], cobble:[1.45,.58,0],
   setts:[1.65,.55,0], mosaic:[.86,.66,0], sand:[1.1,.84,0],
   grass:[1.2,.95,0], tiles:[1.25,.63,0], slate:[.92,.49,.05],
   copper:[.65,.46,.54], gold:[.43,.30,.93], metal:[.82,.38,.77],

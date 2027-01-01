@@ -50,6 +50,12 @@ const headingAt = (e, s) => { edgeAt(e, s, o); return Math.atan2(o.tx, -o.tz); }
 /** frame at distance s along e, d metres from its centre; +x points away from the road. null when the spot is taken by another street. */
 function spot(W, kind, e, s, d, { clear = 0.4, walk = true } = {}) {
   const h = headingAt(e, s), x = o.x - o.tz * d, z = o.z + o.tx * d; if (inPlaza(x, z, 1.5)) return null; query(x, z, q); if (walk && (q.edge !== e.id || q.rsd < clear || q.sd > -0.15 || q.rsd2 < clear + 1.2)) return null;
+  // The full apron must stay clear of furniture, including parked cars
+  // and trees whose centres would fall just outside the arch itself.
+  if (walk && W.courts.some(c => {
+    const dx=x-c.x, dz=z-c.z, depth=dx*c.nx+dz*c.nz;
+    return depth > -7 && depth < 1 && Math.abs(dx*c.nz-dz*c.nx) < c.half+2.2;
+  })) return null;
   const y = q.y + (walk ? KERB : 0), b = W[kind](x, z); b.frame(x, y, z, d > 0 ? h : h + PI); return { b, x, y, z, h: d > 0 ? h : h + PI };
 }
 const again = (b, p) => b.frame(p.x, p.y, p.z, p.h);

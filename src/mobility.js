@@ -35,8 +35,8 @@ for (const [i,n] of nodes.entries()) {
 // Short, bidirectional services on contiguous portions of the game's tracks.
 // Each terminal has a crossover. The driver changes cabs during the layover.
 const services=[
-  [17,'E0 PE E1 E2 E3 E4 E45 E5 E6',.53,-1],
-  [9,'LW E2 NR M',.20,1],
+  [17,'E0 PE E1 E2 NAP ANN E3 PLA E4 SIR E45 E5 MIL E6',.53,-1],
+  [9,'LW E2 DIV NR JUN M',.20,1],
   [7,'A0 PW PE S1',.52,1],
   [26,'LT LTW LS LE PT',.37,-1]
 ];

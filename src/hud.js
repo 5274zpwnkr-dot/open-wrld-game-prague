@@ -93,6 +93,7 @@ export class Hud {
       const distance=Math.max(0,Math.round(margin/5)*5);
       if (this.edgeDistance!==distance) {
         this.edgeDistance=distance;
+        this.els.place.classList.remove('street');
         this.els.pn.textContent='Map edge · '+distance+' m';
         this.els.ps.textContent='Crossing it returns you to the nearest road';
         this.els.place.classList.add('on');
@@ -105,8 +106,30 @@ export class Hud {
       this.area=this.cand=null;
       this.showT=0;
     }
-    if (this.showT > 0 && (this.showT -= dt) <= 0) this.els.place.classList.remove('on'); if ((this.tick % 12) !== 0) return; const q = R.query(car.x, car.z, this.q), e = q.edge >= 0 && q.sd < 5 ? R.edges[q.edge] : null, n = R.areaName(car.x, car.z, e); if (n !== this.cand) { this.cand = n; this.candT = 0; return; } this.candT += dt * 12;
-    if (this.candT > 0.45 && n !== this.area) { this.area = n; this.els.pn.textContent = n; const st = e && !e.ring && !e.bridge && e.name !== n ? e.name : ''; this.els.ps.textContent = st; this.els.place.classList.add('on'); this.showT = 3; }
+    if (this.showT>0 && (this.showT-=dt)<=0) this.els.place.classList.remove('on');
+    if (this.tick%12!==0) return;
+    const q=R.query(car.x,car.z,this.q), e=q.edge>=0 && q.sd<5 ? R.edges[q.edge] : null;
+    const area=R.areaName(car.x,car.z,e);
+    const street=e && !e.ring && !e.bridge && e.name!==area ? e.name : '';
+    // Wait until the car has cleared a junction before identifying a turn.
+    if(area!==this.cand || street!==this.candStreet) {
+      this.cand=area;
+      this.candStreet=street;
+      this.candT=0;
+      return;
+    }
+    this.candT+=dt*12;
+    if(this.candT<=.45) return;
+    const changed=area!==this.area;
+    if(!changed && (!street || street===this.street)) return;
+    this.street=street;
+    this.area=area;
+    if(!changed && gps.route) return;
+    this.els.place.classList.toggle('street',!changed);
+    this.els.pn.textContent=changed ? area : street;
+    this.els.ps.textContent=changed ? street : '';
+    this.els.place.classList.add('on');
+    this.showT=changed ? 3 : 1.8;
   }
   get mapBase() { return base; }
   again() { this.area = null; this.cand = ''; this.zoom = 1; }

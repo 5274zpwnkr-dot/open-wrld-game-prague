@@ -139,6 +139,18 @@ export class Builder {
         else { out[a++]=out[sky]; out[sky++]=I[q+t]; }
       }
     }
+    // River reflections look up at rooflines from below the quay. Group
+    // horizontal road surfaces last so the mirror can skip them in one draw.
+    let river=0;
+    for(let i=0;i<sky;i+=3) {
+      const layer=this.L[out[i]*4];
+      if(layer===T.asphalt || layer===T.cobble || layer===T.mosaic ||
+         layer===T.chevron || layer===T.setts || layer===T.paint) continue;
+      for(let j=0;j<3;j++) {
+        const a=out[river]; out[river++]=out[i+j]; out[i+j]=a;
+      }
+    }
+    this.river=river;
     this.skyline=sky;
     this.idx = out; return a;
   }

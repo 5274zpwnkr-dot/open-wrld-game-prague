@@ -7,10 +7,12 @@ export const uv = (x, y, w, h, pad = 1) =>
   [(x+pad)/512, 1-(y+h-pad)/512, (x+w-pad)/512, 1-(y+pad)/512];
 
 const names = [...new Set([...edges.map(e => e.name), ...PLAZAS.map(p => p.n)])];
-const plateHeight = Math.floor(512 / Math.ceil(names.length / 2));
+// A near-physical aspect ratio keeps the diacritics legible on long names.
+const columns=4, plateWidth=512/columns;
+const plateHeight = Math.floor(512 / Math.ceil(names.length / columns));
 export function streetPlate(name) {
   const i = names.indexOf(name);
-  return i < 0 ? null : uv(i%2 * 256, (i>>1)*plateHeight, 256, plateHeight);
+  return i < 0 ? null : uv(i%columns*plateWidth, Math.floor(i/columns)*plateHeight, plateWidth, plateHeight);
 }
 
 function rect(g, colour, x, y, w, h) {
@@ -32,10 +34,10 @@ function enamel(g, colour, text, x, y, w, h) {
 function plaques(g,m) {
   rect(m,'#808080',0,0,512,512);
   names.forEach((name,i) => {
-    const x = i%2 * 256, y = (i>>1)*plateHeight;
+    const x = i%columns*plateWidth, y = Math.floor(i/columns)*plateHeight;
     // The painted letters are wider on the canvas than on the wall.
-    g.save(); g.translate(x,y); g.scale(2.7,1);
-    enamel(g,'#b51c21',name.toUpperCase(),0,0,256/2.7,plateHeight);
+    g.save(); g.translate(x,y); g.scale(1.13,1);
+    enamel(g,'#b51c21',name.toUpperCase(),0,0,plateWidth/1.13,plateHeight);
     g.restore();
   });
 }

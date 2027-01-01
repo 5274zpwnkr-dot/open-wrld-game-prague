@@ -11,7 +11,7 @@ export function inPlaza(x, z, m = 0) {
   } return null;
 }
 const surfLayer = e => e.k === 'cobble' ? T.cobble : e.k === 'bridge' ? T.setts : T.asphalt;
-const surfTint = e => e.k === 'cobble' ? 0xe6dccf : e.k === 'bridge' ? 0xf0e2cc : e.ring ? 0xd6d6da : 0xe4e2e2;
+const surfTint = e => e.k === 'cobble' ? 0xebe9e6 : e.k === 'bridge' ? 0xf0e2cc : e.ring ? 0xd6d6da : 0xe4e2e2;
 
 /** Work out how far each road is cut back at its junctions. */
 export function junctions() {
@@ -114,6 +114,12 @@ export function buildRoads(W) {
       }
       prev = cur;
     }
+    if (e.k==='cobble' && !e.flush && s1-s0>6) {
+      // Two courses of darker, straight drainage setts along the kerbs.
+      const b=W.mid(e.x[e.n>>1],e.z[e.n>>1]);
+      b.mat(T.setts,0x939497);
+      for(const side of [-1,1]) stripe(b,e,s0,s1,side*(h-.17),.37,.019,3.8);
+    }
     wear(W, e, s0, s1);
     markings(W, e, s0, s1);
   }
@@ -167,7 +173,9 @@ function kerbStrip(b, m, e, code, pts, nr, w, ss, sd) {
   const a0 = p, a1 = q2, b0 = A(p, nr[0], 0.02, K), b1 = A(q2, nr[1], 0.02, K), c0 = A(p, nr[0], k, K), c1 = A(q2, nr[1], k, K), d0 = A(p, nr[0], w, K), d1 = A(q2, nr[1], w, K);
   const Q = (x, y, z, w2, u0, v0, u1, v1, b = m) => sd < 0 ? b.quad(...x, ...y, ...z, ...w2, u0, v0, u1, v1) : b.quad(...y, ...x, ...w2, ...z, u0, v0, u1, v1);
   if (code !== 'g') { m.mat(T.sand, 0xc9c2b8, 0.8, 1); Q(a0, a1, b1, b0, ss[0], 0, ss[1], K); m.mat(T.sand, 0xd8d0c4); for (const q3 of [b0, b1, c0, c1]) q3[1] += 0.012; Q(b0, b1, c1, c0, ss[0], 0, ss[1], k); }
-  paveLayer(b, e, code); Q(code === 'g' ? a0 : a0.map((v, i) => i === 1 ? c0[1] : v), code === 'g' ? a1 : a1.map((v, i) => i === 1 ? c1[1] : v), d1, d0, ss[0], 0, ss[1], w, b);
+  paveLayer(b, e, code);
+  if (code==='b') { b.ao0=.93; b.ao1=.5; }
+  Q(code === 'g' ? a0 : a0.map((v, i) => i === 1 ? c0[1] : v), code === 'g' ? a1 : a1.map((v, i) => i === 1 ? c1[1] : v), d1, d0, ss[0], 0, ss[1], w, b);
 }
 function corner(b, m, e, code, p, q2, op, oq, y0, y1, u, l) {
   const K = code === 'g' ? 0.02 : KERB; m.mat(T.sand, 0xc9c2b8, 0.8, 1); m.quad(p[0], y0, p[1], q2[0], y1, q2[1], q2[0], y1 + K, q2[1], p[0], y0 + K, p[1], u, 0, u + l, K);

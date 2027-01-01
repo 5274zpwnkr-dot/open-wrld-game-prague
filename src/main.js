@@ -57,10 +57,10 @@ const reset = () => {
 };
 /** Swap the car model and its engine; the place on the map stays the same. */
 function setCar(id, paint) {
-  if (!model || model.id !== id) { cabin?.dispose(); cabin=null; const old = model; car.setSpec(SPECS[id]); model = buildCar(SPECS[id], paint); model.group.traverse(o=>o.layers.enable(3)); scene.add(model.group); if (old) { scene.remove(old.group); old.dispose(); } sound.engine(id); } else model.setPaint(paint);
-  if (garage) model.group.traverse(o => o.layers.enable(1));
+  if (!model || model.id !== id) { cabin?.dispose(); cabin=null; const old = model; car.setSpec(SPECS[id]); model = buildCar(SPECS[id], paint); model.group.traverse(o=>o.layers.isEnabled(0) && o.layers.enable(3)); scene.add(model.group); if (old) { scene.remove(old.group); old.dispose(); } sound.engine(id); } else model.setPaint(paint);
+  if (garage) model.group.traverse(o => o.layers.isEnabled(0) && o.layers.enable(1));
 }
-function openGarage() { if (cabin) cabin.group.visible=false; garage = true; syncConditions(); dust.mesh.visible = false; releaseAll(); car.u = car.v = car.r = 0; stage.group.visible = true; cars.group.visible = false; model.group.traverse(o => o.layers.enable(1)); $('hud').hidden = true; garageUI.show(true); }
+function openGarage() { if (cabin) cabin.group.visible=false; garage = true; syncConditions(); dust.mesh.visible = false; releaseAll(); car.u = car.v = car.r = 0; stage.group.visible = true; cars.group.visible = false; model.group.traverse(o => o.layers.isEnabled(0) && o.layers.enable(1)); $('hud').hidden = true; garageUI.show(true); }
 function closeGarage() { applyGrip(); garage = false; stage.group.visible = false; model.group.traverse(o => o.layers.disable(1)); camera.clearViewOffset(); camera.aspect = vw / vh; camera.updateProjectionMatrix(); garageUI.show(false); $('hud').hidden = false; cam.snap = true; car.sync(); acc = 0; car.rpm = car.s.idle; cars.group.visible = true; dash.again(); if (traffic.n === 0) traffic.fill(you, eye); if (saved.tilt && !tilting) setTilt(true); }
 const swapCamera = () => { camMode = (camMode+1)%3; saved.cam = camMode; save(); cam.snap = true; };
 
@@ -177,7 +177,7 @@ function advance(dt) {
 function drawGarage(dt) {
   model.contactShadow();
   const h = stage.frame(dt, camera, vw, vh), g = model.group; g.visible = true; g.position.set(STAGE.x, STAGE.y, STAGE.z); g.rotation.set(0, -h, 0, 'YXZ'); model.body.rotation.set(0, 0, 0); model.updateDamage(car.damage); model.setBrake(false);
-  for (let i = 0; i < 4; i++) { const w = model.wheels[i]; w.pivot.rotation.y = i < 2 ? 0.42 : 0; w.pivot.position.y = w.y; w.spin.rotation.x = 0; }
+  for (let i = 0; i < 4; i++) { const w = model.wheels[i]; w.pivot.rotation.y = i < 2 ? .18*Math.cos(stage.a) : 0; w.pivot.position.y = w.y; w.spin.rotation.x = 0; }
   U.uTime.value += dt; U.uTunnel.value = 0;
   lightScene(climate,world.sun,STAGE.x,STAGE.y,STAGE.z,h,0,true,true);
   precipitation.update(climate,false,canvas.height,ease.step>=1 || P.has('lite'));

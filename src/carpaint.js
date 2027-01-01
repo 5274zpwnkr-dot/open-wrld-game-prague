@@ -1,12 +1,12 @@
 // Painted car details, drawn in metres from four sides on one sheet (2048 x 1024):
 // top left = side view, bottom left = seen from above, top right = front, bottom right = rear.
 // Blue-black counts as shiny glass, neutral black as matt trim, pure red at the back as a lamp, pure white at the front as an LED.
-const GLASS = '#0c141c', BLACK = '#101010', GLOSS = '#0b1016', CHROME = '#c2c6ca', RED = '#e81410', DARKRED = '#5c0c0c', WHITE = '#ffffff', PLATE = '#e4e4dc', LINE = 'rgba(8,8,10,0.62)';
+const GLASS = '#0c141c', BLACK = '#101010', GLOSS = '#0b1016', CHROME = '#c2c6ca', RED = '#e81410', DARKRED = '#5c0c0c', WHITE = '#ffffff', PLATE = '#e4e4dc', LINE = 'rgba(8,8,10,0.74)';
 let g;
 const poly = (p, fill) => { g.fillStyle = fill; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.fill(); };
 /** rounded shape through the points */
 const soft = (p, fill, r = 0.03) => { g.fillStyle = fill; g.beginPath(); const n = p.length, m = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = Math.min(0.5, r / l); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }; for (let i = 0; i < n; i++) { const a = p[(i + n - 1) % n], b = p[i], c = p[(i + 1) % n], s = m(b, a), e = m(b, c); i ? g.lineTo(...s) : g.moveTo(...s); g.quadraticCurveTo(b[0], b[1], e[0], e[1]); } g.closePath(); g.fill(); };
-const line = (p, w = 0.009, col = LINE) => { g.strokeStyle = col; g.lineWidth = w; g.lineJoin = g.lineCap = 'round'; g.beginPath(); p.forEach((q, i) => i ? (q.length > 2 ? g.quadraticCurveTo(...q) : g.lineTo(q[0], q[1])) : g.moveTo(q[0], q[1])); g.stroke(); };
+const line = (p, w = 0.013, col = LINE) => { g.strokeStyle = col; g.lineWidth = w; g.lineJoin = g.lineCap = 'round'; g.beginPath(); p.forEach((q, i) => i ? (q.length > 2 ? g.quadraticCurveTo(...q) : g.lineTo(q[0], q[1])) : g.moveTo(q[0], q[1])); g.stroke(); };
 const rect = (x, y, w, h, fill) => { g.fillStyle = fill; g.fillRect(x - w / 2, y - h / 2, w, h); };
 const circle = (x, y, r, fill, ry = r) => { g.fillStyle = fill; g.beginPath(); g.ellipse(x, y, r, ry, 0, 0, 7); g.fill(); };
 const ring = (x, y, r, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.ellipse(x, y, r, r, 0, 0, 7); g.stroke(); };
@@ -84,6 +84,19 @@ export function paintCar(id) {
   const c = document.createElement('canvas'); c.width = 2048; c.height = 1024; g = c.getContext('2d'); const A = CARS[id], view = (ox, oy, sx, sy, tx, ty, f) => { g.save(); g.beginPath(); g.rect(ox, oy, 1024, 512); g.clip(); g.setTransform(sx, 0, 0, -sy, ox + tx * sx, oy + 512 - ty * sy); f(); g.restore(); };
   function rear() {
     A.rear();
+    // Highlight the crease above the licence recess and shade the valance.
+    const hatch=id!=='gt3', wagon=id==='rs6';
+    const y=hatch ? .545 : .43;
+    both(k=>{
+      line(mir([[.53,y],[.71,y+.013],[.9,y+.054]],k),.012,LINE);
+      line(mir([[.54,y+.014],[.7,y+.028],[.9,y+.064]],k),.009,'#fff6dc5c');
+      if(hatch) {
+        line(mir([[.61,.777],[.624,.63],[.577,.555]],k),.011,LINE);
+        line(mir([[.605,.939],[.563,1.026],[.536,1.29]],k),.011,LINE);
+      }
+    });
+    const plateY=wagon?.7:hatch?.62:.52;
+    line([[-.31,plateY+.074],[.31,plateY+.074]],.017,'rgba(8,9,12,.46)');
     if (id!=='gt3') {
       // Heated glass traces and rubber wiper blade.
       for(let j=0;j<7;j++) line([[-.505,1.08+j*.034],[.505,1.08+j*.034]],.0035,'rgba(188,129,84,.48)');

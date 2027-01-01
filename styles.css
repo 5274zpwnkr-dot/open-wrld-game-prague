@@ -28,7 +28,11 @@ html, body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hid
 #map { width: 100%; height: 100%; }
 #map-open svg { position: absolute; bottom: 1px; right: 1px; width: 26px; padding: 4px; background: #31232a; border: 1px solid var(--line); border-radius: 50%; color: var(--ink); }
 #city-map { position: absolute; inset: 0; display: flex; padding: var(--t) var(--r) var(--b) var(--l); gap: 3vw; align-items: center; justify-content: center; background: rgba(28,19,25,.96); }
-#overview { width: min(44vw, 100vh - var(--t) - var(--b)); height: auto; border-radius: 20px; border: 1px solid var(--line); }
+#map-sheet { position: relative; }
+#map-zoom { position: absolute; left: 3px; top: 3px; color: var(--ink); border: 0; background: transparent; padding: 0 11px; height: 56px; font: 700 14px system-ui; isolation: isolate; }
+#map-zoom::before { content: ''; position: absolute; inset: 9px 0; border-radius: 13px; z-index: -1; background: #251b24f7; border: 1px solid #ffb267; }
+#map-sheet a { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 3px 8px; border-radius: 6px 6px 0 0; font-size: 11px; color: #ffefda; background: #211a24ed; }
+#overview { display: block; width: min(44vw, 100vh - var(--t) - var(--b)); height: auto; border-radius: 20px; border: 1px solid var(--line); }
 #city-starts { display: grid; width: min(360px,42vw); gap: clamp(4px, 100vh - 334px, 10px); }
 #city-starts header { display: flex; align-items: center; justify-content: space-between; }
 #city-starts h2 { font-size: 24px; }
@@ -89,4 +93,20 @@ html, body { position: fixed; inset: 0; width: 100%; height: 100%; overflow: hid
 @media (max-height: 360px) {
   #conditions section { gap: 5px; padding: 9px; }
   #conditions #skies button { height: 60px; }
+}
+
+/* A short enamel street sign after a turn within the same district. */
+#place.street b {
+  border-radius: 4px;
+  padding: 6px 12px;
+  border: 1px solid #51151c;
+  outline: 1px solid #ffedd4;
+  outline-offset: -4px;
+  background: #951c25;
+  color: #fff6e6;
+  text-shadow: none;
+  box-shadow: 0 2px 6px #21131852;
+  font: bold 15px/1.35 Arial, sans-serif;
+  letter-spacing: .4px;
+  text-transform: uppercase;
 }

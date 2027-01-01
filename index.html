@@ -48,7 +48,11 @@
   <div id="note" role="status"></div>
 </div>
 <div id="city-map" role="dialog" aria-modal="true" aria-labelledby="city-title" hidden>
-  <canvas id="overview" width="960" height="960" aria-label="Prague road map with your position and four numbered starts"></canvas>
+  <div id="map-sheet">
+    <canvas id="overview" width="960" height="960" aria-label="Prague road map with your position and four numbered starts"></canvas>
+    <button id="map-zoom" type="button" aria-controls="overview" aria-pressed="false">＋ Old Town</button>
+    <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a>
+  </div>
   <div id="city-starts">
     <header><h2 id="city-title">Start a drive</h2><button id="city-close" aria-label="Resume driving"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button></header>
   </div>

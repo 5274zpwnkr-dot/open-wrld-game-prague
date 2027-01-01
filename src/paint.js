@@ -11,18 +11,69 @@ function blotch(g, S, n, r, dark, light, seed = 3) { // soft stains that wrap ro
   const R = rng(seed); for (let i = 0; i < n; i++) { const x = R() * S, y = R() * S, q = r * (0.4 + R()), c = R() < 0.5 ? dark : light; for (const ox of [0, S, -S]) for (const oy of [0, S, -S]) { if (x + ox < -q || x + ox > S + q || y + oy < -q || y + oy > S + q) continue; const k = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, q); k.addColorStop(0, c); k.addColorStop(1, c.replace(/[\d.]+\)$/, '0)')); g.fillStyle = k; g.fillRect(x + ox - q, y + oy - q, 2 * q, 2 * q); } }
 }
 painters.plain = (g, m, S) => { g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, S, S); blotch(g, S, 20, 120, 'rgba(0,0,0,0.05)', 'rgba(255,255,255,0.2)'); };
+// Shared coachwork sheet for moving and parked cars. White areas accept
+// each car's own paint. Black in the mask makes the top strip reflective.
+painters.motor = (g,m,S) => {
+  const gradient=(top,base,tones)=>{
+    const f=g.createLinearGradient(0,top,0,base);
+    for(const [at,color] of tones) f.addColorStop(at,color);
+    g.fillStyle=f;g.fillRect(0,top,S,base-top);
+  };
+  gradient(0,104,[[0,'#2a3a4b'],[.47,'#172839'],[1,'#0e1117']]);
+  m.fillStyle='black';m.fillRect(0,0,S,104);
+  gradient(104,246,[[0,'#ffffff'],[.55,'#f1f0ee'],[.62,'#959493'],[.7,'#eeeae8'],[1,'#999899']]);
+  gradient(246,512,[[0,'#ffffff'],[.31,'#ebeef4'],[.375,'#ffffff'],[.40,'#c2c6cb'],
+    [.57,'#e0e0e3'],[.77,'#cbcbd1'],[.83,'#fcfbf7'],[.89,'#8b8c90'],[1,'#3b3b40']]);
+  const seam=(...path)=>{
+    g.beginPath();
+    for(const [x,y] of path) g.lineTo(x,y);
+    g.strokeStyle='#25242a99';g.lineWidth=2;g.stroke();
+  };
+  seam([165,286],[160,425],[166,448],[335,448],[354,399],[397,353],[401,299]);
+  seam([290,276],[287,448]);
+  seam([49,356],[93,343],[164,341]);
+  seam([412,347],[463,345],[493,350]);
+  seam([301,126],[304,178],[318,185],[451,185],[464,177],[468,126]);
+  for(const x of [68,190,290,478]) {
+    g.fillStyle='#322e32'; g.fillRect(x-18,206,36,13);
+    g.fillStyle='#c01c21'; g.fillRect(x-14,208,28,5);
+  }
+};
 painters.asphalt = (g, m, S) => {
   g.fillStyle = '#53575a'; g.fillRect(0, 0, S, S); blotch(g, S, 26, 110, 'rgba(30,30,30,0.14)', 'rgba(150,145,140,0.10)', 5);
-  speckle(g, S, 8600, 0.45, 1.25, ['rgba(190,185,180,0.35)', 'rgba(30,30,32,0.4)', 'rgba(130,126,122,0.4)'], 6);
+  speckle(g, S, 8600, 0.45, 1.25, ['rgba(190,185,180,0.24)', 'rgba(30,30,32,0.4)', 'rgba(130,126,122,0.4)'], 6);
+  // Fine aggregate, tyre polish, a tarred seam and some older repairs.
+  speckle(g,S,14000,.24,.95,['#e2dac91f','#0a0a1040','#615b5550'],33);
+  for (const x of [.13,.29,.71,.87]) {
+    const band=g.createLinearGradient((x-.04)*S,0,(x+.04)*S,0);
+    band.addColorStop(0,'#1c1c2100'); band.addColorStop(.5,'#16151e29'); band.addColorStop(1,'#1c1c2100');
+    g.fillStyle=band; g.fillRect((x-.04)*S,0,.08*S,S);
+  }
   const R = rng(9); g.strokeStyle = 'rgba(28,27,29,0.5)'; for (let i = 0; i < 4; i++) { let x = R() * S, y = R() * S; g.lineWidth = 1 + R(); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 12; k++) { x += (R() - 0.5) * 34; y += (R() - 0.35) * 30; g.lineTo(x, y); } g.stroke(); }
   g.fillStyle = 'rgba(38,38,40,0.16)'; g.fillRect(S * 0.12, S * 0.55, S * 0.13, S * 0.2);
 };
-painters.cobble = (g, m, S) => { // small granite setts laid in overlapping arcs
-  g.fillStyle = '#4e4843'; g.fillRect(0, 0, S, S); const R = rng(21), rows = 26, cell = S / rows;
-  for (let j = -1; j <= rows; j++) for (let i = -1; i <= rows; i++) {
-    const bow = Math.sin((i + 0.5) / rows * Math.PI * 4) * cell * 0.9, r2 = rng((((i + rows) % rows) * 73 + ((j + rows) % rows) * 911) + 5), x = (i + (j & 1) * 0.5) * cell, y = j * cell + bow, l = 44 + r2() * 26, w = cell * (0.84 + r2() * 0.1), h = cell * (0.82 + r2() * 0.1), hue = 24 + r2() * 16;
-    for (const ox of [0, S, -S]) for (const oy of [0, S, -S]) { if (x + ox > S || x + ox + w < 0 || y + oy > S || y + oy + h < 0) continue; g.fillStyle = hsl(hue, 8 + r2() * 5, l); g.beginPath(); g.roundRect(x + ox + 1, y + oy + 1, w - 1, h - 1, 4.5); g.fill(); g.fillStyle = hsl(hue, 10, l + 9, 0.6); g.beginPath(); g.roundRect(x + ox + 3, y + oy + 2.5, w - 6, h * 0.42, 3); g.fill(); }
+painters.cobble = (g, m, S) => {
+  // Granite fans. Both ends of each joint share the same curved grid,
+  // even where alternate rows are staggered and the tile wraps.
+  const cols=21, rows=26, w=S/cols, h=S/rows;
+  const rise=x=>Math.abs(Math.sin(x*Math.PI*3/S))*h*1.38;
+  const corner=(x,y)=>[x,y+rise(x)];
+  g.fillStyle='#504f50'; g.fillRect(0,0,S,S);
+  for(let j=-3;j<rows;j++) for(let i=-1;i<cols;i++) {
+    const R=rng(9817+(i+cols)%cols*523+(j+rows)%rows*239);
+    const x=(i+.5*(j&1))*w, y=j*h;
+    const a=corner(x+1.1,y+1), b=corner(x+w-1,y+.8), c=corner(x+w-1,y+h-1), d=corner(x+1,y+h-1);
+    const l=41+R()*17, hue=R()<.54 ? 215 : 29;
+    const stone=(u,v)=>{g.lineTo(u+R()-.5,v+R()-.5)};
+    g.fillStyle=hsl(hue,2+R()*7,l);
+    g.beginPath(); g.moveTo(a[0]+2,a[1]); stone(b[0]-2,b[1]);
+    stone(b[0],b[1]+2); stone(c[0],c[1]-2); stone(c[0]-2,c[1]);
+    stone(d[0]+2,d[1]); stone(d[0],d[1]-2); stone(a[0],a[1]+2); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(a[0]+1,a[1]+6); g.lineTo(a[0]+2,a[1]+1);
+    g.lineTo(b[0]-2,b[1]+1); g.strokeStyle='rgba(255,244,218,.23)'; g.lineWidth=1.6; g.stroke();
   }
+  speckle(g,S,14800,.4,1.3,['#fff6df39','#27223538','#161e2224'],237);
+  blotch(g,S,54,46,'rgba(39,36,35,.18)','rgba(216,218,214,.12)',161);
 };
 painters.setts = (g, m, S) => { g.fillStyle = '#57504a'; g.fillRect(0, 0, S, S); const R = rng(4), n = 10, c = S / n; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const l = 50 + R() * 20, x = (i + (j & 1) * 0.5) * c, w = c - 3; for (const o of [0, -S]) { g.fillStyle = hsl(28 + R() * 8, 10, l); g.beginPath(); g.roundRect(x + o + 1.5, j * c + 1.5, w, c - 3, 6); g.fill(); g.fillStyle = hsl(32, 12, l + 8, 0.5); g.beginPath(); g.roundRect(x + o + 6, j * c + 5, w - 12, c * 0.4, 5); g.fill(); } } };
 painters.mosaic = (g, m, S) => { // the black-and-white mosaic pavement of Prague

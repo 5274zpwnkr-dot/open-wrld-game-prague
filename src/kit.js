@@ -130,23 +130,109 @@ export function softCar(b, type, col, { taxi = false, tail = 0xd8281c, lite = fa
   const S = SOFT[type], W = S.W / 2, z0 = -S.L / 2, van = type === 'van';
   /** loft: rows of points, normals from the neighbours; paint(i, j) chooses the material of each patch */
   const loft = (rows, paint) => { const n = rows.length, m = rows[0].length, N = rows.map((r, i) => r.map((p, j) => { const a = rows[Math.max(0, i - 1)][j], c = rows[Math.min(n - 1, i + 1)][j], d = r[Math.max(0, j - 1)], e = r[Math.min(m - 1, j + 1)], ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = e[0] - d[0], vy = e[1] - d[1], vz = e[2] - d[2]; let x = vy * uz - vz * uy, y = vz * ux - vx * uz, z = vx * uy - vy * ux; const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; }));
-    for (let i = 0; i < n - 1; i++) for (let j = 0; j < m - 1; j++) { const k = paint(i, j); if (k === 0) b.mat(T.plain, col); else if (k === 1) b.mat(T.glass, 0x8f9298); else b.mat(T.plain, 0x191719); const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], c0 = b.n; for (const [a, c] of q) { const p = rows[a][c], w = N[a][c]; b.v(p[0], p[1], p[2], w[0], w[1], w[2], k === 1 ? 0.15 + 0.5 * (a - i) : p[2], k === 1 ? 0.15 + 0.5 * (c - j) : p[1], p[1] < 0.45 ? 0.55 : 1); } b.tri(c0, c0 + 2, c0 + 1); b.tri(c0, c0 + 3, c0 + 2); } };
-  const both = h => [...h, ...h.slice(0, -1).reverse().map(p => [-p[0], p[1], p[2]])], st = lite ? [0, 0.12, 0.6, 1.3] : [0, 0.05, 0.14, 0.32, 0.7, 1.2, 1.9, 2.6, 3.3]; for (const d of lite ? [0.7, 0.12, 0] : [0.75, 0.34, 0.14, 0.05, 0]) st.push(S.L - d); st.sort((a, c) => a - c);
-  const body = st.map(s => { const e = Math.min(s, S.L - s), w = W * (0.86 + 0.14 * Math.min(1, Math.sqrt(e / 0.5))), y = line(S.top, s), yb = 0.20 + 0.10 * Math.max(0, 1 - e / 0.3), bow = 0.13 * Math.max(0, 1 - s / 0.9) - 0.09 * Math.max(0, 1 - (S.L - s) / 0.9), P = [[w * 0.93, yb], [w, yb + 0.16], [w, y * 0.72], [w * 0.955, y - 0.05], [w * 0.80, y + 0.005], [0, y + 0.03]]; return both(P.map(([x, h]) => [x, h, z0 + s + bow * (x / W) ** 2])); });
-  loft(body, (i, j) => j === 0 || j === 9 ? 2 : 0); // flat-faced nose and tail, folded at the same places as the body
-  const w0 = W * 0.86, KN = [-w0, -w0 * 0.955, -w0 * 0.8, 0, w0 * 0.8, w0 * 0.955, w0], zAt = (x, k) => { x = Math.max(-w0, Math.min(w0, x)); let i = 0; while (i < 5 && KN[i + 1] < x) i++; const t = (x - KN[i]) / (KN[i + 1] - KN[i]), q = u => k * (u / W) ** 2; return q(KN[i]) * (1 - t) + q(KN[i + 1]) * t; };
-  for (const [r, f] of [[body[0], -1], [body[body.length - 1], 1]]) { const y0 = r[0][1], y = r[5][1] - 0.03, T1 = [y * 0.72, y - 0.05, y + 0.005, y + 0.03, y + 0.005, y - 0.05, y * 0.72], z = x => f < 0 ? z0 + zAt(x, 0.13) : -z0 - zAt(x, 0.09); b.mat(T.plain, col); const c = b.n; for (let i = 0; i < 7; i++) { const x = KN[i], nx = x / W * 0.35; b.v(x, y0, z(x), nx, -0.1, f, x, y0, 0.6); b.v(x, T1[i], z(x), nx, 0.25, f, x, T1[i]); } for (let i = 0; i < 6; i++) { const q = c + i * 2; if (f > 0) { b.tri(q, q + 2, q + 3); b.tri(q, q + 3, q + 1); } else { b.tri(q, q + 3, q + 2); b.tri(q, q + 1, q + 3); } } }
+    for(let i=0;i<n-1;i++) for(let j=0;j<m-1;j++) {
+      const k=paint(i,j), c0=b.n;
+      if(k===0) b.mat(T.motor,col);
+      else if(k===1) b.mat(T.motor,0xffffff);
+      else b.mat(T.plain,0x15151c);
+      for(const [a,c] of [[i,j],[i+1,j],[i+1,j+1],[i,j+1]]) {
+        const p=rows[a][c], normal=N[a][c];
+        const flank=m===11 && (j<4 || j>=6);
+        const u=k===1 ? .2+.6*(a-i) : flank ? .5+p[2]/S.L : .05;
+        const v=k===1 ? .82+.154*(p[1]-.86)/(van ? 1.15 : .62) :
+          flank ? Math.min(.50,p[1]*(van?.403:.453)) : .505;
+        b.v(...p,...normal,u,v,p[1]<.35 ? .62 : 1);
+      }
+      b.tri(c0,c0+2,c0+1); b.tri(c0,c0+3,c0+2);
+    }
+  };
+  // Vary the overhangs, waist and glasshouse by vehicle type. The same
+  // cross-sections drive both moving traffic and the parked-car LOD.
+  const sedan=type==='sedan';
+  const both=h=>[...h,...h.slice(0,-1).reverse().map(p=>[-p[0],p[1],p[2]])];
+  const nose=van?.145:.235, tailBow=van?.095:.184, taper=van?.865:sedan?.745:.782;
+  const st=[0,.092,.32,S.wh[0],S.L*.49,S.wh[1],S.L-.30,S.L-.085,S.L];
+  if(!lite) st.push(.035,1.29,S.L-1.3,S.L-.034);
+  st.sort((a,b)=>a-b);
+  const body=st.map(s=>{
+    const e=Math.min(s,S.L-s), t=Math.min(1,e/.74);
+    const waist=van?.009:sedan?.046:.029;
+    const axle=Math.min(Math.abs(s-S.wh[0]),Math.abs(s-S.wh[1]));
+    const w=W*(taper+(1-taper)*Math.sqrt(t*(2-t))-waist*Math.min(1,axle*axle)*t);
+    const y=line(S.top,s), base=.169+.124*Math.max(0,1-e/.43);
+    const bow=nose*Math.max(0,1-s/1.1)**2-tailBow*Math.max(0,1-(S.L-s)/1.1)**2;
+    const section=[[w*.907,base],[w*.964,base+.105],[w,y*.72],[w*.955,y-.05],[w*.8,y+.005],[0,y+.03]];
+    return both(section.map(([x,h])=>[x,h,z0+s+bow*(x/W)**2]));
+  });
+  loft(body, (i,j)=>j===0 || j===9 ? 2 : 0);
+  const w0 = W * taper, KN = [-w0, -w0 * 0.955, -w0 * 0.8, 0, w0 * 0.8, w0 * 0.955, w0], zAt = (x, k) => { x = Math.max(-w0, Math.min(w0, x)); let i = 0; while (i < 5 && KN[i + 1] < x) i++; const t = (x - KN[i]) / (KN[i + 1] - KN[i]), q = u => k * (u / W) ** 2; return q(KN[i]) * (1 - t) + q(KN[i + 1]) * t; };
+  for (const [r, f] of [[body[0], -1], [body[body.length - 1], 1]]) { const y0 = r[0][1], y = r[5][1] - 0.03, T1 = [y * 0.72, y - 0.05, y + 0.005, y + 0.03, y + 0.005, y - 0.05, y * 0.72], z = x => f < 0 ? z0 + zAt(x,nose) : -z0 - zAt(x,tailBow); b.mat(T.motor, col); const c = b.n; for (let i = 0; i < 7; i++) { const x=KN[i], nx=x/W*.56, u=(f>0?.75:.25)+x/w0*.237;
+    b.v(x,y0,z(x),nx,-.14,f,u,.535,.68);
+    b.v(x,T1[i],z(x),nx,.31,f,u,.777);
+   } for (let i = 0; i < 6; i++) { const q = c + i * 2; if (f > 0) { b.tri(q, q + 2, q + 3); b.tri(q, q + 3, q + 1); } else { b.tri(q, q + 3, q + 2); b.tri(q, q + 1, q + 3); } } }
   const cs = [...new Set([S.cab[0], ...(lite ? [] : [(S.cab[0] + S.ws) / 2, (S.rs + S.cab[1]) / 2]), S.ws, ...S.win.flat(), S.rs, S.cab[1]])].sort((a, c) => a - c), inWin = (a, c) => S.win.some(w => a >= w[0] - 0.01 && c <= w[1] + 0.01);
-  const cab = cs.map(s => { const y = line(S.roof, s), y0 = line(S.top, s) - 0.03, h = Math.max(0.02, y - y0), k = Math.min(1, h / 0.35), wb = W * (van ? 0.95 : 0.90), wr = W * (van ? 0.86 : 0.70), bow = 0.2 * Math.max(0, 1 - (s - S.cab[0]) / 1.3) - 0.10 * Math.max(0, 1 - (S.cab[1] - s) / 0.8), wt = wb + (wr - wb) * k; return both([[wb, y0], [wb - (wb - wt) * 0.18, y0 + h * 0.14], [wt + 0.02, y - 0.09 * k], [wt * 0.86, y - 0.012], [0, y + 0.012]].map(([x, u]) => [x, u, z0 + s + bow * (x / W) ** 2])); });
+  const cab=cs.map(s=>{
+    const y=line(S.roof,s), y0=line(S.top,s)-.037;
+    const h=Math.max(.02,y-y0), k=Math.min(1,h/.35);
+    const sweep=Math.max(0,1-(s-S.cab[0])/1.3), back=Math.max(0,1-(S.cab[1]-s)/.88);
+    const wb=W*((van?.932:.896)-(van?.03:.117)*(sweep*sweep+back*back));
+    const wr=W*(van?.816:sedan?.615:.673), wt=wb+(wr-wb)*k;
+    const bow=.27*sweep-.176*back;
+    const section=[[wb,y0],[wb-.12*(wb-wt),y0+h*.14],[wt+.044,y-.115*k],[wt*.81,y-.017],[0,y+.014]];
+    return both(section.map(([x,u])=>[x,u,z0+s+bow*(x/W)**2]));
+  });
   loft(cab, (i, j) => { const m = (cs[i] + cs[i + 1]) / 2, g = j < 4 ? j : 7 - j; if (g >= 2) return m < S.ws || (m > S.rs && !(van && g < 2)) ? 1 : 0; if (g === 1) return inWin(cs[i], cs[i + 1]) ? 1 : m > S.win[0][0] && m < S.win[S.win.length - 1][1] ? 2 : 0; return 0; });
-  // wheels in dark arches
-  for (const s of S.wh) for (const k of [-1, 1]) { b.push(k * (W + 0.006), S.r, z0 + s, k > 0 ? -PI / 2 : PI / 2); b.mat(T.plain, 0x100f10); disc(b, 0, 0.02, 0, S.r + 0.055, lite ? 9 : 16); if (lite) { b.mat(T.signs,0xffffff);
-      const r=S.r*.8;
-      b.quad(-r,-r,.02,r,-r,.02,r,r,.02,-r,r,.02,...uv(128,208,128,128)); } else { b.mat(T.plain, 0x2c2a2b); disc(b, 0, 0, 0.012, S.r, 14); b.mat(T.plain, 0xa9abae); disc(b, 0, 0, 0.02, S.r * 0.66, 12); b.mat(T.plain, 0x3a3a3c); for (let i = 0; i < 5; i++) { const a = i / 5 * PI * 2 + 0.3; disc(b, Math.cos(a) * S.r * 0.40, Math.sin(a) * S.r * 0.40, 0.026, S.r * 0.13, 5); } } b.pop(); }
+  // Real tyre width is visible under the bumpers. A circular atlas fan
+  // gives both LODs alloy wheels and replaces dozens of tiny spoke meshes.
+  for(const s of S.wh) for(const k of [-1,1]) {
+    const n=lite ? 10 : 14, rad=S.r;
+    b.push(k*(W+.009),rad,z0+s,k>0 ? -PI/2 : PI/2);
+    b.mat(T.plain,0x151519);
+    disc(b,0,.026,-.002,rad+.033,n);
+    const points=[];
+    for(let i=0;i<=n;i++) {
+      const t=2*PI*i/n, x=Math.cos(t), y=Math.sin(t);
+      points.push([x,y]);
+      const a=b.n;
+      b.v(x*rad,y*rad,-.21,x,y,0,0,0,.44);
+      b.v(x*rad,y*rad,.008,x,y,0,0,0,.84);
+      if(i) { b.tri(a-2,a,a+1); b.tri(a-2,a+1,a-1); }
+    }
+    b.mat(T.signs,0xffffff);
+    const c=b.v(0,0,.026,0,0,1,.375,.46875);
+    for(const [x,y] of points) {
+      const a=b.v(x*rad*.776,y*rad*.776,.018,0,0,1,.375+x*.123,.46875+y*.123);
+      if(a>c+1) b.tri(c,a-1,a);
+    }
+    b.pop();
+  }
   // lamps, grille and plates follow the curve of the nose and tail
   const cut = (x0, x1) => [x0, ...KN.filter(x => x > x0 + 0.01 && x < x1 - 0.01), x1], strip = f => (x0, x1, y0, y1, d = 0) => { const X = cut(x0, x1); for (let i = 0; i < X.length - 1; i++) f(X[i], X[i + 1], y0, y1, d + 0.008); };
-  const front = strip((x0, x1, y0, y1, d) => { const a = z0 + zAt(x0, 0.13) - d, c = z0 + zAt(x1, 0.13) - d; b.quad(x1, y0, c, x0, y0, a, x0, y1, a, x1, y1, c); }), rear = strip((x0, x1, y0, y1, d) => { const a = -z0 - zAt(x0, 0.09) + d, c = -z0 - zAt(x1, 0.09) + d; b.quad(x0, y0, a, x1, y0, c, x1, y1, c, x0, y1, a); }), yl = van ? 0.64 : 0.55, yt = van ? 0.74 : 0.63;
-  b.mat(T.plain, 0x1a181a); front(-0.42 * S.W / 1.8, 0.42 * S.W / 1.8, 0.30, 0.44); for (const k of [-1, 1]) { const a = k > 0 ? [W * 0.42, W * 0.82] : [-W * 0.82, -W * 0.42], c = k > 0 ? [W * 0.50, W * 0.84] : [-W * 0.84, -W * 0.50]; b.mat(T.plain, 0xfff6e4); b.glow = 0.16; front(...a, yl - 0.05, yl + 0.06, 0.004); b.mat(T.plain, tail); b.glow = 0.05; rear(...c, yt, yt + 0.13, 0.004); b.glow = 0; }
+  const front = strip((x0, x1, y0, y1, d) => { const a = z0 + zAt(x0,nose) - d, c = z0 + zAt(x1,nose) - d; b.quad(x1, y0, c, x0, y0, a, x0, y1, a, x1, y1, c); }), rear = strip((x0, x1, y0, y1, d) => { const a = -z0 - zAt(x0,tailBow) + d, c = -z0 - zAt(x1,tailBow) + d; b.quad(x0, y0, a, x1, y0, c, x1, y1, c, x0, y1, a); }), yl = van ? 0.64 : 0.55, yt = van ? 0.74 : 0.63;
+  b.mat(T.plain,0x151619);
+  front(-W*.52,W*.52,.289,.458);
+  front(-W*.32,W*.32,.56,van?.7:.625);
+  b.mat(T.metal,0x959699);
+  front(-W*.31,W*.31,.592,.612,.009);
+  for(const k of [-1,1]) {
+    const span=(a,b)=>k===1 ? [a*W,b*W] : [-b*W,-a*W];
+    b.mat(T.plain,0x20232b);
+    front(...span(.31,taper-.027),yl-.044,yl+.081);
+    b.mat(T.plain,0xfff6e4); b.glow=.17;
+    front(...span(.345,taper-.058),yl+.018,yl+.058,.009);
+    front(...span(.453,.54),yl-.021,yl+.021,.009);
+    b.mat(T.plain,0x4a1517); b.glow=0;
+    rear(...span(.33,taper-.04),yt-.014,yt+.129);
+    b.mat(T.plain,tail); b.glow=.05;
+    rear(...span(.36,taper-.06),yt+.055,yt+.103,.01);
+    rear(...span(.53,taper-.067),yt+.006,yt+.049,.01);
+    b.glow=0;
+    const x=k*(W+.022), d=van?1.06:.975;
+    b.mat(T.plain,0x222328);
+    b.box(x,d,z0+S.win[0][0]+.019,.193,.094,.149,'nsewtb');
+    b.mat(T.metal,0xb8bfc2);
+    for(const [,end] of S.win) b.box(k*(W-.036),van?.92:.79,z0+end-.18,.052,.034,.155,'ewt');
+  }
   b.mat(T.signs,0xffffff);
   const number=Math.floor(Math.abs(b.ox*3+b.oz+col))%4;
   const plate=uv((number%2)*128,336+(number>>1)*32,128,32);
@@ -154,20 +240,6 @@ export function softCar(b, type, col, { taxi = false, tail = 0xd8281c, lite = fa
     const z=k*(-z0+.025), x=k*.26;
     b.quad(-x,.44,z,x,.44,z,x,.56,z,-x,.56,z,...plate);
   } b.mat(T.plain, 0x1a181a); rear(-W * 0.8, W * 0.8, 0.29, 0.38, 0.01);
-  if (lite) {
-    b.mat(T.plain,0x262528);
-    front(-.29,.29,.56,van ? .7 : .63,.019);
-    b.mat(T.metal,0xb7b6af);
-    front(-.28,.28,.595,.616,.026);
-    for(const k of [-1,1]) {
-      b.mat(T.metal,0x969797);
-      for(const [,end] of S.win) b.box(k*(W-.009),van ? .92 : .78,z0+end-.2,.06,.044,.18,'ewt');
-      b.mat(T.plain,0x282828);
-      b.box(k*(W+.009),.32,0,.026,.067,S.L*.52,'ew');
-      b.box(k*(W+.046),van?1.06:.97,z0+S.win[0][0],.18,.108,.13);
-    }
-  }
-  if (!van && !lite) { b.mat(T.plain, 0x1f1d1f); for (const k of [-1, 1]) b.box(k * (W * 0.97 + 0.06), 0.98, z0 + S.win[0][0] - 0.02, 0.16, 0.11, 0.09); }
   if (taxi) { b.glow = 0.35; b.mat(T.plain, 0xffb428); b.box(0, 1.45, z0 + 2.55, 0.52, 0.14, 0.2); b.glow = 0; }
 }
 /** wooden market hut with a striped or red roof; the counter faces +z */

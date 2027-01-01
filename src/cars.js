@@ -9,25 +9,25 @@ const PI = Math.PI, lerp = (a, b, t) => a + (b - a) * t;
 // curves: [distance from the front bumper, value]
 export const SHAPES = {
   golf: {
-    fo: 0.86, W: 0.895, bowF: 0.20, bowR: 0.10, arch: 0.055, tyre: 0.225, flare: 0.012,
+    fo: 0.86, W: 0.895, bowF: 0.245, bowR: 0.165, arch: 0.055, tyre: 0.225, flare: 0.012,
     w: [[0, 0.80], [0.03, 0.86], [0.1, 0.905], [0.25, 0.945], [0.5, 0.98], [0.9, 1], [1.5, 0.985], [2.3, 0.978], [3.1, 0.99], [3.5, 1], [3.85, 0.985], [4.08, 0.95], [4.22, 0.905], [4.29, 0.85]],
     yb: [[0, 0.27], [0.05, 0.21], [0.2, 0.17], [1, 0.16], [3.6, 0.17], [4.1, 0.21], [4.24, 0.225], [4.29, 0.26]],
     ys: [[0, 0.60], [0.03, 0.665], [0.1, 0.715], [0.3, 0.775], [0.8, 0.855], [1.3, 0.90], [2.5, 0.935], [3.5, 0.955], [4.05, 0.95], [4.2, 0.92], [4.26, 0.85], [4.29, 0.74]],
     yt: [[0, 0.625], [0.03, 0.70], [0.1, 0.765], [0.3, 0.845], [0.8, 0.935], [1.15, 0.985], [1.5, 0.99], [4.0, 0.99], [4.2, 0.96], [4.26, 0.88], [4.29, 0.76]],
-    cab: { s0: 1.02, s1: 4.25, bowF: 0.30, bowR: 0.10, y: [[1.02, 0.94], [1.2, 1.045], [1.6, 1.26], [1.98, 1.415], [2.35, 1.462], [2.8, 1.468], [3.4, 1.445], [3.84, 1.405], [3.93, 1.375], [4.04, 1.22], [4.16, 1.03], [4.25, 0.89]], wc: [[1.02, 0.66], [1.4, 0.755], [2, 0.80], [3.3, 0.80], [3.9, 0.755], [4.25, 0.70]], wr: [[1.02, 0.60], [1.6, 0.60], [2.2, 0.585], [3.3, 0.585], [3.9, 0.55], [4.25, 0.60]] },
+    cab: { s0: 1.02, s1: 4.25, bowF: 0.30, bowR: 0.10, y: [[1.02, 0.94], [1.2, 1.045], [1.6, 1.26], [1.98, 1.415], [2.35, 1.462], [2.8, 1.468], [3.4, 1.442], [3.84, 1.401], [3.93, 1.375], [4.04, 1.22], [4.16, 1.03], [4.25, 0.89]], wc: [[1.02, 0.66], [1.4, 0.755], [2, 0.80], [3.3, 0.80], [3.9, 0.755], [4.25, 0.70]], wr: [[1.02, 0.60], [1.6, 0.60], [2.2, 0.585], [3.3, 0.585], [3.9, 0.55], [4.25, 0.60]] },
     rim: 'golf', caliper: 0xb51a1a, mirror: [1.62, 1.0, 0.86],
   },
   rs6: {
-    fo: 0.94, W: 0.975, bowF: 0.17, bowR: 0.10, arch: 0.05, tyre: 0.285, flare: 0.026,
+    fo: 0.94, W: 0.975, bowF: 0.23, bowR: 0.16, arch: 0.05, tyre: 0.285, flare: 0.026,
     w: [[0, 0.84], [0.03, 0.89], [0.1, 0.925], [0.25, 0.955], [0.55, 0.985], [0.95, 1], [1.4, 0.972], [2.4, 0.945], [3.3, 0.965], [3.87, 1], [4.3, 0.985], [4.7, 0.945], [4.9, 0.90], [5, 0.85]],
     yb: [[0, 0.25], [0.05, 0.19], [0.2, 0.155], [1, 0.15], [4.2, 0.16], [4.75, 0.2], [4.92, 0.215], [5, 0.25]],
     ys: [[0, 0.61], [0.03, 0.69], [0.1, 0.745], [0.3, 0.80], [0.95, 0.875], [1.5, 0.905], [2.8, 0.935], [3.9, 0.965], [4.6, 0.955], [4.85, 0.935], [4.95, 0.87], [5, 0.76]],
     yt: [[0, 0.63], [0.03, 0.72], [0.1, 0.79], [0.3, 0.855], [0.95, 0.935], [1.4, 0.985], [1.8, 0.99], [4.6, 0.985], [4.85, 0.965], [4.95, 0.89], [5, 0.78]],
-    cab: { s0: 1.22, s1: 4.88, bowF: 0.32, bowR: 0.10, y: [[1.22, 0.93], [1.42, 1.04], [1.9, 1.25], [2.32, 1.392], [2.75, 1.445], [3.2, 1.452], [4.0, 1.415], [4.42, 1.372], [4.52, 1.335], [4.66, 1.17], [4.78, 1.03], [4.88, 0.91]], wc: [[1.22, 0.70], [1.7, 0.80], [2.4, 0.835], [3.8, 0.835], [4.5, 0.79], [4.88, 0.74]], wr: [[1.22, 0.63], [1.9, 0.63], [2.6, 0.61], [3.8, 0.60], [4.5, 0.565], [4.88, 0.62]] },
+    cab: { s0: 1.22, s1: 4.88, bowF: 0.32, bowR: 0.10, y: [[1.22, 0.93], [1.42, 1.04], [1.9, 1.25], [2.32, 1.392], [2.75, 1.445], [3.2, 1.452], [4.0, 1.407], [4.42, 1.364], [4.52, 1.335], [4.66, 1.17], [4.78, 1.03], [4.88, 0.91]], wc: [[1.22, 0.70], [1.7, 0.80], [2.4, 0.835], [3.8, 0.835], [4.5, 0.79], [4.88, 0.74]], wr: [[1.22, 0.63], [1.9, 0.63], [2.6, 0.61], [3.8, 0.60], [4.5, 0.565], [4.88, 0.62]] },
     rim: 'rs6', caliper: 0x26282b, mirror: [1.92, 1.0, 0.90],
   },
   gt3: {
-    fo: 1.0, W: 0.925, bowF: 0.30, bowR: 0.17, arch: 0.045, tyre: 0.29, flare: 0.014, sh: 0.86,
+    fo: 1.0, W: 0.925, bowF: 0.333, bowR: 0.225, arch: 0.045, tyre: 0.29, flare: 0.014, sh: 0.86,
     w: [[0, 0.74], [0.03, 0.80], [0.1, 0.855], [0.25, 0.90], [0.5, 0.938], [1.0, 0.962], [1.5, 0.94], [2.2, 0.932], [2.8, 0.96], [3.3, 0.995], [3.6, 1], [4.0, 0.975], [4.3, 0.93], [4.48, 0.87], [4.56, 0.80]],
     yb: [[0, 0.20], [0.05, 0.155], [0.2, 0.13], [1, 0.125], [3.7, 0.135], [4.25, 0.18], [4.48, 0.185], [4.56, 0.225]],
     ys: [[0, 0.46], [0.03, 0.525], [0.1, 0.59], [0.25, 0.675], [0.5, 0.765], [0.95, 0.845], [1.4, 0.86], [2.1, 0.855], [2.8, 0.885], [3.4, 0.925], [3.8, 0.905], [4.2, 0.835], [4.42, 0.755], [4.52, 0.66], [4.56, 0.56]],
@@ -73,18 +73,55 @@ class Mesh {
   }
 }
 // ---------------------------------------------------------------- material
-const VERT = 'attribute vec4 aDent; varying float vWear; attribute vec3 aCol; attribute float aKind; attribute float aSide; varying float vSide; varying vec3 vCol; flat varying float vKind; varying vec3 vLP; varying vec3 vLN;';
-const FRAG = /* glsl */`varying float vSide; varying vec3 vCol; flat varying float vKind; varying vec3 vLP; varying vec3 vLN; uniform sampler2D tOv; uniform vec3 uPaint; uniform float uMetal; uniform float uBrake; uniform float uReverse; varying float vWear; uniform vec4 uW; uniform vec4 uDim;
+const VERT = 'attribute vec4 aDent; varying float vWear; attribute vec3 aCol; attribute float aKind; attribute float aSide; varying float vSide; varying vec3 vCol; flat varying float vKind; varying vec3 vLP; varying vec3 vLN; varying vec3 vRay;';
+const FRAG = /* glsl */`varying float vSide; varying vec3 vCol; flat varying float vKind; varying vec3 vLP; varying vec3 vLN; varying vec3 vRay; uniform sampler2D tOv; uniform vec3 uPaint; uniform float uMetal; uniform float uBrake; uniform float uReverse; varying float vWear; uniform vec4 uW; uniform vec4 uDim;
+// Look through the tinted windows along the actual local view direction.
+// Rounded head restraints sit behind each window, without a transparency pass.
+float seatShadow(vec3 ray, vec3 centre) {
+  vec3 p=(vLP-centre)*vec3(6.,7.,9.), d=normalize(ray*vec3(6.,7.,9.));
+  vec3 gap=abs(p-d*min(dot(p,d),0.));
+  vec3 q=max(gap-vec3(.48,.43,.32),0.);
+  float rest=1.-smoothstep(.37,.59,length(q));
+  // The broader seat back rises to join the restraint.
+  p.y+=2.32;
+  gap=abs(p-d*min(dot(p,d),0.));
+  q=max(gap-vec3(.86,1.08,.24),0.);
+  return max(rest,1.-smoothstep(.35,.68,length(q)));
+}
+float interior(vec3 ray) {
+  float coupe=step(.96,uW.x), wagon=step(4.8,uDim.w);
+  vec3 head=vec3(.365,1.14-.148*coupe,uDim.x+2.35+.24*wagon);
+  float mask=max(seatShadow(ray,head),seatShadow(ray,head*vec3(-1.,1.,1.)));
+  if(coupe<.5) {
+    head+=vec3(.016,-.05,.97);
+    mask=max(mask,max(seatShadow(ray,head),seatShadow(ray,head*vec3(-1.,1.,1.))));
+  }
+  return mask;
+}
 // what the paint mirrors: sky above, a hazy skyline all around, dark road below
 vec3 mirror( vec3 d ) {
   float tun = step( abs( vWP.x ), 455.0 ) * step( abs( vWP.z + 1130.0 ), 15.0 ); if ( tun > 0.5 ) { float l = smoothstep( 0.55, 0.7, d.y ) * smoothstep( 0.2, 0.0, abs( abs( d.z ) - 0.45 ) ) * step( 0.42, fract( ( vWP.x + d.x / max( d.y, 0.2 ) * 6.0 ) / 12.0 ) ); return mix( vec3( 0.10, 0.08, 0.06 ), vec3( 0.42, 0.32, 0.22 ), smoothstep( -0.2, 0.3, d.y ) ) + vec3( 5.0, 4.0, 2.8 ) * l; }
-  float a = atan( d.z, d.x ), h = 0.10 + 0.05 * sin( a * 5.0 + vWP.x * 0.02 ) + 0.035 * sin( a * 13.0 - vWP.z * 0.03 ), city = 1.0 - smoothstep( h - 0.03, h + 0.03, d.y );
-  vec3 sky = skyBase( vec3( d.x, max( d.y, 0.0 ), d.z ) ), wall = mix( vec3( 0.16, 0.13, 0.14 ), vec3( 0.55, 0.36, 0.20 ), 0.5 - 0.5 * dot( normalize( d.xz + 1e-4 ), normalize( uSun.xz ) ) ), road = vec3( 0.10, 0.085, 0.08 );
-  float fill=.23+.77*max(uDay,uShowroom);
-  return mix( mix( sky, wall*fill, city * 0.85 ), road*fill, smoothstep( 0.02, -0.12, d.y ) ); }
+  // A low skyline in the clear coat. The reflected buildings move with
+  // the view ray and have soft edges to avoid flicker at driving speed.
+  float a=atan(d.z,d.x);
+  float phase=a*12.+dot(vWP.xz,vec2(.085,.062));
+  float lot=fract(phase), seed=.5+.5*sin(phase*1.71);
+  float h=.145+.15*seed+.055*(1.-abs(2.*lot-1.));
+  float city=1.-smoothstep(h-.027,h+.026,d.y);
+  float sunFacing=.5-.5*dot(normalize(d.xz+.0001),normalize(uSun.xz+.0001));
+  float fill=.19+.81*max(uDay,uShowroom);
+  vec3 wall=mix(vec3(.13,.16,.22),vec3(.85,.66,.47),sunFacing)*(.68+.5*seed);
+  float panes=.5+.5*cos(phase*12.566)*sin(d.y*71.);
+  wall*=1.-.36*panes;
+  wall+=vec3(.55,.28,.09)*uLamps*panes*step(.6,seed);
+  vec3 sky=skyBase(vec3(d.x,max(d.y,0.),d.z));
+  vec3 cityLight=mix(sky,wall*fill,city*.81);
+  vec3 road=mix(vec3(.028,.03,.036),vec3(.15,.14,.135),smoothstep(-.44,-.095,d.y));
+  return mix(road*fill,cityLight,smoothstep(-.125,.012,d.y));
+}
 `;
 const PRE = /* glsl */`
-  float kind = vKind; vec3 base = vCol * vCol, ln = normalize( vLN ); float gloss = 1.0, metal = 0.0, emit = 0.0; vec3 glow = vec3( 0.0 );
+  float kind = vKind; vec3 base = vCol * vCol, ln = normalize( vLN ); float gloss = 1.0, metal = 0.0, pane = 0.0; vec3 glow = vec3( 0.0 );
   if ( kind < 0.5 || ( kind > 3.5 && kind < 4.5 ) ) { base = uPaint * vec3( 0.86, 1.0, 1.30 ); metal = uMetal; }
   if ( kind < 0.5 ) {
     float s = vLP.z - uDim.x; if ( abs( vLP.x ) > uDim.z * 0.5 && min( length( vec2( s - uW.x, vLP.y - uW.z ) ), length( vec2( s - uW.y, vLP.y - uW.z ) ) ) < uW.w ) discard;
@@ -94,6 +131,11 @@ const PRE = /* glsl */`
     vec2 gS = max( abs( dFdx( vec2( vLP.z, vLP.y ) ) ), abs( dFdy( vec2( vLP.z, vLP.y ) ) ) ); float px = max( max( length( dFdx( vLP ) ), length( dFdy( vLP ) ) ), 1e-5 ); vec2 g = face ? vec2( px / 2.1, px / 1.6 ) : vec2( px / 5.2, px / 1.8 );
     vec4 ov = textureGrad( tOv, clamp( uv, 0.004, 0.996 ) * 0.5 + o, vec2( g.x * 0.5, 0.0 ), vec2( 0.0, g.y * 0.5 ) ); vec3 oc = ov.rgb / max( ov.a, 0.02 ); vec3 ol = pow( clamp( oc, 0.0, 1.0 ), vec3( 2.2 ) );
     base = mix( base, ol, ov.a ); metal *= 1.0 - ov.a; float glass = smoothstep( 0.010, 0.030, oc.b - oc.r ) * step( oc.r, 0.3 ); gloss = mix( 1.0, max( glass, 0.12 ), ov.a );
+    if (cab) {
+      pane = glass*ov.a;
+      // Sky tint fades into the shadow of the dashboard at the bottom.
+      base += vec3(.006,.009,.012)*smoothstep(.91,1.39,vLP.y)*pane;
+    }
     if ( side > 0.5 || ln.y < 0.8 ) { float red = ov.a * smoothstep( 0.55, 0.8, oc.r ) * smoothstep( 0.30, 0.12, oc.g ) * step( uDim.w * 0.72, s ); glow += vec3( 1.0, 0.035, 0.015 ) * red * max(.38*uLamps,uBrake); }
     if ( s < uDim.w * 0.25 ) glow += vec3( 2.4, 2.3, 2.1 ) * ov.a * smoothstep( 0.95, 0.99, min( oc.r, min( oc.g, oc.b ) ) );
   } else if ( kind < 1.5 ) gloss = 0.08; else if ( kind < 2.5 ) { gloss = 0.55; metal = 0.7; } else if ( kind < 3.5 ) glow = vec3( 1.0, 0.035, 0.015 ) * max(.38*uLamps,uBrake); else if ( kind > 4.5 && kind < 5.5 ) glow = vec3( 2.6, 2.5, 2.3 ); else if ( kind > 5.5 ) gloss = 1.0;
@@ -115,29 +157,123 @@ const PRE = /* glsl */`
 `;
 const POST = /* glsl */`
   { vec3 vd = normalize( vWP - uCam ); float nv = max( dot( - vd, wN ), 0.0 ), fr = 0.045 + 0.70 * pow( 1.0 - nv, 4.5 ); vec3 rf = reflect( vd, wN ), mr = mirror( rf ); float vis = uDirect * fieldSun( vWP + vec3( 0.0, 0.6, 0.0 ), vec3( 0.0 ), 0.0 ) * ( 1.0 - step( abs( vWP.x ), 455.0 ) * step( abs( vWP.z + 1130.0 ), 15.0 ) );
+    float coat=(kind<.5 || abs(kind-4.)<.1) ? 1. : 0.;
+    fr += .045*coat*(1.-.55*nv);
+    if(pane>.025) {
+      float seat=interior(normalize(vRay));
+      float tint=smoothstep(.81,1.25,vLP.y);
+      fr = mix(fr,.07+.155*pow(1.-nv,3.),pane);
+      outgoingLight+=vec3(.034,.054,.068)*tint*pane*(1.-.84*seat)*(.22+.78*max(uDay,uShowroom));
+      outgoingLight*=1.-seat*.60*pane;
+      mr=mix(mr,mr.bgr*.16+mr*.54,pane);
+    }
     float rs = max( dot( rf, uSun ), 0.0 ); outgoingLight = outgoingLight * ( 1.0 - fr * gloss ) + mr * fr * gloss; outgoingLight += mr * base * metal * 1.15 * ( 0.35 + 0.65 * nv ) + base * metal * vec3( 3.2, 2.3, 1.4 ) * pow( rs, 9.0 ) * vis;
     outgoingLight += vec3( 26.0, 17.0, 9.0 ) * pow( rs, 520.0 ) * vis * gloss + vec3( 1.6, 1.0, 0.5 ) * pow( rs, 40.0 ) * vis * gloss * 0.5; outgoingLight *= mix( 0.62, 1.0, smoothstep( 0.05, 0.42, vLP.y ) ); outgoingLight += glow*(1.+.67*max(uLamps,uBeamOn));
+    outgoingLight += coat*gloss*mr*(.034+.06*metal)*(1.-.8*pane)*smoothstep(-.22,.11,wN.y);
     outgoingLight+=base*(.4+.68*max(0.,wN.y))*uShowroom*(1.-uDirect);
   }
 `;
 function carMaterial(u) {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff }); m.userData.tweak = sh => { Object.assign(sh.uniforms, u); };
   // the detail lookup has to run before lighting, so it takes the place of the colour map
-  const orig = patch(m, { key: 'car', ao: '1.0', bias: '1.2', vert: VERT, vertMain: 'vCol = aCol; vKind = aKind; vSide = aSide; vWear = aDent.w; vLP = position - aDent.xyz; vLN = normal;', frag: FRAG, post: POST }), f = orig.onBeforeCompile; m.onBeforeCompile = sh => { f(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', PRE); }; return m;
+  const orig = patch(m, { key: 'car', ao: '1.0', bias: '1.2', vert: VERT, vertMain: 'vCol = aCol; vKind = aKind; vSide = aSide; vWear = aDent.w; vLP = position - aDent.xyz; vLN = normal; vRay = ( (modelMatrix*vec4(position,1.)).xyz-cameraPosition ) * mat3(modelMatrix);', frag: FRAG, post: POST }), f = orig.onBeforeCompile; m.onBeforeCompile = sh => { f(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', PRE); }; return m;
 }
 // ---------------------------------------------------------------- body
+// Project raised trim onto the actual triangulated bumper instead of
+// floating a straight bar across the corners. Only used at car creation.
+function lenses(M,id,W,zf,len) {
+  const pos=M.p, idx=M.i, end=idx.length;
+  const gt=id==='gt3', wagon=id==='rs6';
+  for(const rear of [true,false]) {
+    const face=rear ? 1 : -1, origin=zf+(rear ? len : 0);
+    const triangles=[];
+    for(let i=0;i<end;i+=3) {
+      const a=3*idx[i], b=3*idx[i+1], c=3*idx[i+2];
+      if((origin-pos[a+2])*face>.72) continue;
+      const x=pos[a], y=pos[a+1], z=pos[a+2];
+      const u=pos[b]-x, v=pos[b+1]-y, r=pos[c]-x, t=pos[c+1]-y;
+      const det=u*t-r*v;
+      if(det*face<1e-8) continue;
+      triangles.push({x,y,z,u,v,r,t,det,dz:pos[b+2]-z,ez:pos[c+2]-z});
+    }
+    function project(x,y,depth) {
+      let best=-.72;
+      for(const q of triangles) {
+        const a=x-q.x, b=y-q.y, u=(a*q.t-b*q.r)/q.det;
+        if (u<-.00001 || u>1.00001) continue;
+        const v=(b*q.u-a*q.v)/q.det;
+        if(v<-.00001 || u+v>1.00001) continue;
+        best=Math.max(best,(q.z+q.dz*u+q.ez*v-origin)*face);
+      }
+      return [x,y,origin+face*(best+depth)];
+    }
+    // A convex smoked bezel with a separate illuminated light guide.
+    function band(sign,start,finish,y,rise,h,col,kind,depth,bevel) {
+      const rows=bevel ? [[-.5,0],[-.35,.007],[.27,.009],[.5,0]] : [[-.5,0],[.5,0]];
+      M.grid(rows.map(([v,d])=>Array.from({length:13},(_,i)=>{
+        const t=i/12, x=lerp(start,finish,t);
+        return project(x*sign,y+rise*t*t+h*v*(.75+.25*Math.sin(t*PI)),depth+d);
+      })),col,kind,face!==sign);
+    }
+    if(rear) {
+      const y=gt?.689:wagon?.862:.849, start=gt?.385:wagon?.46:.407, finish=W*(gt?.86:.865);
+      for(const sign of [-1,1]) {
+        band(sign,start,finish,y,-.012,gt?.086:.123,0x510e14,6,.007,true);
+        band(sign,start+.024,finish-.009,y-.014,-.006,.029,0xe52323,3,.023,false);
+        if(!gt) {
+          if(wagon) {
+            for(let i=0;i<7;i++) {
+              const x=start+.045+i*.049;
+              M.grid([0,.045].map(v=>[0,.024].map(d=>project(sign*(x+d+v*.45),y+v,.024))),0xda1320,3,sign<0);
+            }
+          } else band(sign,.55,finish-.012,y+.031,-.013,.018,0xf42121,3,.023,false);
+        }
+      }
+      if(gt) band(1,-.417,.417,y-.014,0,.019,0xe3181c,3,.011,false);
+    } else if(!gt) {
+      for(const sign of [-1,1]) {
+        const a=wagon?.556:.395;
+        band(sign,a,W*.865,.668,.021,.104,0x192331,6,.008,true);
+        band(sign,a+.019,W*.84,.688,.022,.016,0xe8f5ff,5,.023,false);
+        for(const x of [a+.069,a+.147])
+          band(sign,x,x+.042,.655,.002,.025,0xd2e6ff,5,.021,false);
+      }
+    }
+  }
+}
+
 function buildBody(id, spec) {
-  const S = SHAPES[id], M = new Mesh(), W = S.W, len = spec.len, zf = -(spec.L / 2 + S.fo), sh = S.sh || 0.935;
-  const half = s => { const w = curve(S.w, s) * W, yb = curve(S.yb, s), ys = curve(S.ys, s), yt = curve(S.yt, s); return smoothLine([[w * 0.86, yb], [w * 0.968, yb + 0.055], [w * 0.972, lerp(yb, ys, 0.36)], [w, lerp(yb, ys, 0.66)], [w * 0.985, ys - 0.05], [w * sh, ys + 0.004], [w * 0.70, lerp(ys, yt, 0.55) + 0.004], [w * 0.36, lerp(ys, yt, 0.9) + 0.002], [0, yt]], 2); };
+  const S = SHAPES[id], M = new Mesh(), W = S.W, len = spec.len, zf = -(spec.L / 2 + S.fo), sh = S.sh || (id==='golf' ? .92 : .938);
+  // Distinct wheel shoulders and a tucked-in waist between the axles.
+  // Leave the bottom of the sill and the arch cut-outs at their physics heights.
+  const gt3=id==='gt3', wagon=id==='rs6';
+  const half = s => {
+    const w=curve(S.w,s)*W, yb=curve(S.yb,s), ys=curve(S.ys,s), yt=curve(S.yt,s);
+    const axle=s-S.fo, arch=Math.min(Math.abs(axle),Math.abs(axle-spec.L));
+    const flare=Math.exp(-((arch/.53)**2)), waist=Math.sin(PI*Math.max(0,Math.min(1,axle/spec.L)))**2;
+    const lip=(gt3?.032:wagon?.024:.017)*flare;
+    const crease=ys-(gt3?.105:.09);
+    return smoothLine([
+      [w*.825,yb],[w*.945,yb+.052],
+      [w*.961-.016*waist,lerp(yb,ys,.27)],
+      [w*.986-.018*waist,lerp(yb,ys,.57)],
+      [w*.995+lip*.48,crease],
+      [w*sh+lip,ys+.006+lip],
+      [w*.735,lerp(ys,yt,.62)+lip*.68+.006],
+      [w*.54,lerp(ys,yt,.79)-.006],
+      [w*.34,lerp(ys,yt,.96)],[0,yt+.009]
+    ],2);
+  };
   const bow = (s, x, f, r, l0 = 0, l1 = len, reach = 1.3) => { const q = (x / W) ** 2, a = Math.max(0, 1 - (s - l0) / reach), b = Math.max(0, 1 - (l1 - s) / reach); return q * (f * a * a - r * b * b); };
-  const st = [0, 0.012, 0.03, 0.06, 0.1, 0.16, 0.24, 0.34, 0.46]; for (let s = 0.6; s < len - 0.5; s += 0.145) st.push(s); for (const d of [0.44, 0.32, 0.23, 0.15, 0.1, 0.065, 0.035, 0.015, 0]) st.push(len - d);
+  const st = [0, 0.012, 0.03, 0.06, 0.1, 0.16, 0.24, 0.34, 0.46]; for (let s = 0.6; s < len - 0.5; s += 0.16) st.push(s); for (const d of [0.44, 0.32, 0.23, 0.15, 0.1, 0.065, 0.035, 0.015, 0]) st.push(len - d);
   const full = (h, f) => [...h.map(p => f(p[0], p[1])), ...h.slice(0, -1).reverse().map(p => f(-p[0], p[1]))];
   M.grid(st.map(s => full(half(s), (x, y) => [x, y, zf + s + bow(s, x, S.bowF, S.bowR)])), 0xffffff, 0);
   for (const [s, fl] of [[0, false], [len, true]]) { const h = half(s), K = 10; M.grid(h.map((p, j) => Array.from({ length: K + 1 }, (_, k) => { const x = p[0] * (1 - 2 * k / K); return [x, p[1], zf + s + bow(s, x, S.bowF, S.bowR) + (fl ? 1 : -1) * 0.014 * (1 - (2 * k / K - 1) ** 2) * Math.sin(PI * j / (h.length - 1))]; })), 0xffffff, 0, fl); }
+  lenses(M,id,W,zf,len);
   // cabin
   const C = S.cab, cs = []; for (let i = 0; i <= 30; i++) cs.push(C.s0 + (C.s1 - C.s0) * i / 30);
   M.side = j => { const q = j > 12 ? 24 - j : j; return q <= 6 ? 1 : q >= 7 ? 0 : 0.5; };
-  M.grid(cs.map(s => { const yr = curve(C.y, s), wc = curve(C.wc, s), wr = curve(C.wr, s), y0 = Math.min(curve(S.ys, s) - 0.03, yr - 0.03), d = Math.max(0.03, yr - y0), k = Math.min(1, d / 0.3); return full(smoothLine([[wc + 0.012, y0 - 0.03], [wc, y0 + d * 0.06], [lerp(wc, wr, 0.52) + 0.014, y0 + d * 0.52], [wr + 0.022 * k, yr - 0.085 * k], [wr - 0.05 * k, yr - 0.026 * k], [wr * 0.55, yr - 0.005], [0, yr]], 2), (x, y) => [x, y, zf + s + bow(s, x, C.bowF, C.bowR, C.s0, C.s1, 1.7)]); }), 0xffffff, 0);
+  M.grid(cs.map(s => { const yr = curve(C.y, s), wc = curve(C.wc, s)*.987, wr = curve(C.wr, s)*.964, y0 = Math.min(curve(S.ys, s) - 0.03, yr - 0.03), d = Math.max(0.03, yr - y0), k = Math.min(1, d / 0.3); return full(smoothLine([[wc + 0.012, y0 - 0.03], [wc, y0 + d * 0.06], [lerp(wc, wr, 0.52) + 0.014, y0 + d * 0.52], [wr + 0.033 * k, yr - 0.10 * k], [wr - 0.053 * k, yr - 0.037 * k], [wr * 0.55, yr - 0.009], [0, yr]], 2), (x, y) => [x, y, zf + s + bow(s, x, C.bowF, C.bowR, C.s0, C.s1, 1.7)]); }), 0xffffff, 0);
   M.side = null;
   // floor between the wheels
   M.box(0, 0.215, zf + len / 2, (W - S.tyre - 0.09) * 2, 0.07, len * 0.88, 0x0c0c0d, 1);
@@ -147,9 +283,19 @@ function buildBody(id, spec) {
   for (const s of [sF, sR]) for (const k of [-1, 1]) {
     const z = zf + s, n = 20, lo = Math.asin((wy - curve(S.yb, s) - 0.015) / Ra), a0 = -lo, a1 = PI + lo, inn = W - S.tyre - 0.09, R0 = [], R1 = [], F0 = [], F1 = [], F2 = [];
     for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, c = Math.cos(a), q = Math.sin(a), y = wy + q * Ra, sz = s + c * Ra, x = xAt(sz, Math.max(y, curve(S.yb, sz) + 0.03)) ; R0.push([k * inn, y, z + c * Ra]); R1.push([k * (x - 0.004), y, z + c * Ra]); const m = Math.min(1, Math.min(i, n - i) / 5), e = S.flare * (0.35 + 0.65 * Math.max(0, q)) * m - 0.02 * (1 - m); F0.push([k * (x - 0.012), y, z + c * Ra]); F1.push([k * (x + e), y + q * 0.006, z + c * (Ra + 0.008)]); F2.push([k * (x - 0.006 - 0.02 * (1 - m)), y + q * 0.05 * m, z + c * (Ra + 0.055 * m)]); }
-    M.grid([R0, R1], 0x0b0b0c, 1, k < 0); M.grid([R0, R0.map(() => [k * inn, wy, z])], 0x0b0b0c, 1, k > 0); M.grid([F0, F1, F2], 0xffffff, id === 'golf' ? 4 : 4, k < 0);
+    M.grid([R0, R1], 0x0b0b0c, 1, k < 0); M.grid([R0, R0.map(() => [k * inn, wy, z])], 0x0b0b0c, 1, k > 0); M.grid([F0, F1, F2], 0xffffff, 4, k < 0);
     // brake disc and caliper stay with the body
     { const D = r => Array.from({ length: 21 }, (_, j) => { const a = j / 20 * PI * 2; return [k * (W - S.tyre * 0.66), wy + Math.sin(a) * r, z + Math.cos(a) * r]; }); M.grid([D(spec.wheelR * 0.36), D(spec.wheelR * 0.60)], 0x9a9ca0, 2, k < 0); M.grid([D(0.01), D(spec.wheelR * 0.36)], 0x3c3e42, 2, k < 0); } { const n = 6, A = [], B = [], C0 = []; for (let i = 0; i <= n; i++) { const a = (s === sF ? 0 : PI) + (i / n - 0.5) * 0.95 + (s === sF ? 0.25 : -0.25), p = (r, x) => [k * x, wy + Math.sin(a) * r, z + Math.cos(a) * r], x = W - S.tyre * 0.55; A.push(p(spec.wheelR * 0.40, x)); B.push(p(spec.wheelR * 0.64, x)); C0.push(p(spec.wheelR * 0.64, x - 0.06)); } M.grid([A, B, C0], S.caliper, 2, k < 0); }
+  }
+  // The door pulls and their recessed shadows follow the sculpted side.
+  const handles=gt3 ? [[2.62,.775]] : wagon ? [[2.68,.865],[3.62,.885]] : [[2.44,.86],[3.32,.877]];
+  for(const [s,y] of handles) for(const side of [-1,1]) {
+    const row=(dy,depth)=>[-1,-.72,.62,1].map(t=>{
+      const h=y+dy*(1-.45*t*t), u=s+t*.093, x=xAt(u,h);
+      return [side*(x+.004+depth*(1-t*t)),h,zf+u+bow(u,x,S.bowF,S.bowR)];
+    });
+    M.grid([row(-.032,0),row(-.008,.014)],0x29272b,1,side>0);
+    M.grid([row(-.015,.009),row(.004,.033),row(.023,.002)],0xffffff,4,side>0);
   }
   // mirrors on short arms
   { const [ms, y, x] = S.mirror; for (const k of [-1, 1]) { const z = zf + ms, X = k * (x + 0.055), n = 12, circ = (r, o, w = 0.108, h = 0.07) => Array.from({ length: n + 1 }, (_, j) => { const a = j / n * PI * 2, c = Math.cos(a), q = Math.sin(a); return [X + Math.sign(c) * Math.pow(Math.abs(c), 0.8) * w * r, y + 0.03 + Math.sign(q) * Math.pow(Math.abs(q), 0.8) * h * r, z + o + Math.max(0, k * c) * 0.035 * r]; });
@@ -182,11 +328,11 @@ const extras = {
   golf(M, S, spec, zf, len) {
     // roof spoiler, front lip, side skirts, diffuser, exhausts
     M.grid([[0, 0.0, -0.035], [0.13, 0.004, -0.03], [0.27, -0.022, -0.04], [0.275, -0.045, -0.055], [0.12, -0.04, -0.05]].map(([d, dy, e]) => Array.from({ length: 13 }, (_, j) => { const t = j / 6 - 1, x = t * 0.585; return [x, 1.415 + dy + e * t * t * 1.1, zf + 3.78 + d - 0.05 * t * t]; })), 0x0e1216, 6, true);
-    lip(M, S, zf, len, 0, 0.72, 0.185, 0.022, 0.028, 0.2); lip(M, S, zf, len, 1, 0.66, 0.245, 0.03, 0.012, 0.2); for (const k of [-1, 1]) { M.box(k * 0.845, 0.185, zf + 2.18, 0.05, 0.07, 1.85, 0x101011, 1); pipe(M, k * 0.56, 0.285, zf + 4.27, 0.055); }
+    lip(M, S, zf, len, 0, 0.72, 0.185, 0.022, 0.028, 0.2); lip(M, S, zf, len, 1, 0.66, 0.245, 0.03, 0.012, 0.2); for (const k of [-1, 1]) { M.box(k * 0.845, 0.185, zf + 2.18, 0.05, 0.07, 1.85, 0x101011, 1); pipe(M, k * 0.56, 0.285, zf + 4.238, 0.055); }
   },
   rs6(M, S, spec, zf, len) {
     M.grid([[0, 0, 0], [0.12, 0.006, 0], [0.25, -0.012, 0], [0.255, -0.035, 0], [0.1, -0.035, 0]].map(([d, dy]) => Array.from({ length: 13 }, (_, j) => { const t = j / 6 - 1, x = t * 0.59; return [x, 1.385 + dy - 0.035 * t * t, zf + 4.38 + d - 0.05 * t * t]; })), 0xffffff, 4, true);
-    lip(M, S, zf, len, 0, 0.84, 0.165, 0.024, 0.035, 0.25); lip(M, S, zf, len, 1, 0.76, 0.235, 0.03, 0.02, 0.25); for (const k of [-1, 1]) { { const C = S.cab, R = [[], [], [], [], []]; for (let i = 0; i <= 18; i++) { const q = i / 18, z = 2.42 + 1.92 * q, e = Math.min(1, Math.min(q, 1 - q) * 14), x = curve(C.wr, z) - 0.055, y = curve(C.y, z) - 0.028, h = 0.012 + 0.036 * e; [[0.02, -0.01], [0.02, h - 0.006], [0, h], [-0.02, h - 0.006], [-0.02, -0.01]].forEach((o, j) => R[j].push([k * (x + o[0]), y + o[1], zf + z])); } M.grid(R, 0x17181a, 2, k > 0); } M.box(k * 0.915, 0.175, zf + 2.42, 0.06, 0.07, 2.1, 0x0f0f10, 1); pipe(M, k * 0.64, 0.30, zf + 4.975, 0.105, 0.68, 0x3a3c40); }
+    lip(M, S, zf, len, 0, 0.84, 0.165, 0.024, 0.035, 0.25); lip(M, S, zf, len, 1, 0.76, 0.235, 0.03, 0.02, 0.25); for (const k of [-1, 1]) { { const C = S.cab, R = [[], [], [], [], []]; for (let i = 0; i <= 18; i++) { const q = i / 18, z = 2.42 + 1.92 * q, e = Math.min(1, Math.min(q, 1 - q) * 14), x = curve(C.wr, z) - 0.055, y = curve(C.y, z) - 0.028, h = 0.012 + 0.036 * e; [[0.02, -0.01], [0.02, h - 0.006], [0, h], [-0.02, h - 0.006], [-0.02, -0.01]].forEach((o, j) => R[j].push([k * (x + o[0]), y + o[1], zf + z])); } M.grid(R, 0x17181a, 2, k > 0); } M.box(k * 0.915, 0.175, zf + 2.42, 0.06, 0.07, 2.1, 0x0f0f10, 1); pipe(M, k * 0.64, 0.30, zf + 4.944, 0.105, 0.68, 0x3a3c40); }
     for (let i = -3; i <= 3; i++) M.box(i * 0.13, 0.25, zf + 4.93, 0.016, 0.12, 0.14, 0x0c0c0d, 1);
   },
   gt3(M, S, spec, zf, len) {
@@ -215,12 +361,35 @@ function buildWheel(id, spec) { // axis along x, outside towards +x
 let blobTex = null;
 export function blobTexture() { if (blobTex) return blobTex; const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'), I = g.createImageData(64, 128); for (let j = 0; j < 128; j++) for (let i = 0; i < 64; i++) { const x = Math.abs(i / 31.5 - 1), y = Math.abs(j / 63.5 - 1), d = Math.hypot(Math.max(0, x - 0.45) / 0.55, Math.max(0, y - 0.6) / 0.4), a = Math.max(0, 1 - d); I.data[(j * 64 + i) * 4 + 3] = 255 * a * a * (3 - 2 * a); } g.putImageData(I, 0, 0); blobTex = new THREE.CanvasTexture(c); return blobTex; }
 
+// The sunlight sees only the silhouette. Use a lightweight envelope on
+// shadow layer 5 so a shadow does not redraw the rims, lamps or cabin trim.
+function shadowShell(spec,zf) {
+  const shape=SHAPES[spec.id], cab=shape.cab, m=new Mesh();
+  const stations=[0,.24,shape.fo,cab.s0, ...cab.y.slice(1,-1).map(p=>p[0]),cab.s1,spec.len];
+  m.grid(stations.map(s=>{
+    const z=zf+s, w=curve(shape.w,s)*shape.W, h=curve(shape.ys,s);
+    const roof=Math.max(curve(shape.yt,s), s>cab.s0 && s<cab.s1 ? curve(cab.y,s) : h);
+    const r=curve(cab.wr,s), low=curve(shape.yb,s);
+    return [[w*.93,low,z],[w,h-.06,z],[r,roof-.045,z],[0,roof,z],
+      [-r,roof-.045,z],[-w,h-.06,z],[-w*.93,low,z]];
+  }),0,1);
+  for(const z of [-spec.L/2,spec.L/2]) for(const side of [-1,1]) {
+    const x=side*(shape.W-shape.tyre*.5-.022);
+    m.turn(x,spec.wheelR,z,'x',[[.001,-.1],[spec.wheelR,-.1],[spec.wheelR,.1],[.001,.1]],10,0,1);
+  }
+  if(spec.id==='gt3') m.box(0,1.171,zf+4.4,1.52,.04,.3,0,1);
+  const shadow=new THREE.Mesh(m.geometry(),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+  shadow.layers.set(5);
+  shadow.castShadow=true;
+  return shadow;
+}
+
 export function buildCar(spec, paintIndex = 0) {
   const id = spec.id, B = buildBody(id, spec), paint = PAINTS[id][paintIndex] || PAINTS[id][0], tex = new THREE.CanvasTexture(paintCar(id)); tex.anisotropy = 4; tex.colorSpace = THREE.NoColorSpace; tex.premultiplyAlpha = true;
   const updateDamage=bodyDamage(B.geo);
   const u = { uReverse:{value:0}, tOv: { value: tex }, uPaint: { value: new THREE.Color(paint.color) }, uMetal: { value: paint.metal }, uBrake: { value: 0.35 }, uW: { value: new THREE.Vector4(B.sF, B.sR, B.wy, B.Ra) }, uDim: { value: new THREE.Vector4(B.zf, 0, SHAPES[id].W, spec.len) } };
-  const mat = carMaterial(u), group = new THREE.Group(), body = new THREE.Group(), mesh = new THREE.Mesh(B.geo, mat); mesh.castShadow = mesh.receiveShadow = true; body.add(mesh); group.add(body); const wg = buildWheel(id, spec), wheels = [], W = SHAPES[id].W, T = SHAPES[id].tyre;
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = new THREE.Group(), s = new THREE.Group(), w = new THREE.Mesh(wg, mat); w.castShadow = true; if (x < 0) w.rotation.y = PI; s.add(w); p.add(s); p.position.set(x * (W - T / 2 - 0.022), spec.wheelR, z * spec.L / 2); group.add(p); wheels.push({ pivot: p, spin: s, y: spec.wheelR }); }
+  const mat = carMaterial(u), group = new THREE.Group(), body = new THREE.Group(), mesh = new THREE.Mesh(B.geo, mat); mesh.receiveShadow = true; const shadow=shadowShell(spec,B.zf); body.add(mesh,shadow); group.add(body); const wg = buildWheel(id, spec), wheels = [], W = SHAPES[id].W, T = SHAPES[id].tyre;
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = new THREE.Group(), s = new THREE.Group(), w = new THREE.Mesh(wg, mat); if (x < 0) w.rotation.y = PI; s.add(w); p.add(s); p.position.set(x * (W - T / 2 - 0.022), spec.wheelR, z * spec.L / 2); group.add(p); wheels.push({ pivot: p, spin: s, y: spec.wheelR }); }
   const bg = new THREE.PlaneGeometry(spec.wid * 1.31, spec.len * 1.35), bm = new THREE.MeshBasicMaterial({ map: blobTexture(), color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), blob = new THREE.Mesh(bg, bm); blob.rotation.x = -PI / 2; blob.position.set(0, 0.03, B.zf + spec.len / 2); blob.renderOrder = 2; group.add(blob);
   // Follow the plane through the four tyre samples, independent of body
   // pitch and suspension travel. Fade the contact shadow when airborne.
@@ -238,5 +407,5 @@ export function buildCar(spec, paintIndex = 0) {
     blob.position.y=base-height+.038-rise*blob.position.z;
     bm.opacity=.73*Math.max(0,1-Math.max(0,height-base)*1.25);
   }
-  return { group, body, wheels, id, updateDamage, contactShadow, paint: paintIndex, setPaint(i) { const p = PAINTS[id][i] || PAINTS[id][0]; u.uPaint.value.set(p.color); u.uMetal.value = p.metal; this.paint = i; }, setBrake(b,reverse=false) { u.uReverse.value=reverse?1:0; u.uBrake.value += ((b ? 3.4 : 0.42) - u.uBrake.value) * 0.45; }, dispose() { B.geo.dispose(); wg.dispose(); bg.dispose(); bm.dispose(); tex.dispose(); mat.dispose(); } };
+  return { group, body, wheels, id, updateDamage, contactShadow, paint: paintIndex, setPaint(i) { const p = PAINTS[id][i] || PAINTS[id][0]; u.uPaint.value.set(p.color); u.uMetal.value = p.metal; this.paint = i; }, setBrake(b,reverse=false) { u.uReverse.value=reverse?1:0; u.uBrake.value += ((b ? 3.4 : 0.42) - u.uBrake.value) * 0.45; }, dispose() { shadow.geometry.dispose(); shadow.material.dispose(); B.geo.dispose(); wg.dispose(); bg.dispose(); bm.dispose(); tex.dispose(); mat.dispose(); } };
 }

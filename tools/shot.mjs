@@ -4,7 +4,7 @@ const require = createRequire('/'), { chromium } = require('playwright'), root =
 export function serve() { const mime = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.webmanifest': 'application/manifest+json' };
   return new Promise(r => { const s = http.createServer((q, a) => { const p = path.join(root, decodeURIComponent(q.url.split('?')[0].replace(/^\/game/, ''))); const f = p.endsWith('/') || p === root ? path.join(p, 'index.html') : p; fs.readFile(f, (e, d) => { if (e) { a.writeHead(404); a.end(); } else { a.writeHead(200, { 'content-type': mime[path.extname(f)] || 'text/plain' }); a.end(d); } }); }).listen(0, () => r(s)); }); }
 export async function open(opts = {}) {
-  const s = await serve(), b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const s = await serve(), b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = await b.newContext({ viewport: { width: +(process.env.W || opts.w || 852), height: +(process.env.H || opts.h || 393) }, deviceScaleFactor: +(process.env.S || opts.s || 1), hasTouch: !!opts.touch, isMobile: !!opts.touch });
   await ctx.route('https://cdn.jsdelivr.net/**', r => { const f = path.join(three, new URL(r.request().url()).pathname.replace(/^\/npm\/three@0\.187\.0/, '')); r.fulfill({ path: f, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } }); });
   return { s, b, ctx, url: `http://localhost:${s.address().port}/game/`, async close() { await b.close(); s.close(); } };

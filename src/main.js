@@ -10,7 +10,8 @@ import { Car, SPECS, STEP } from './physics.js';
 import { U } from './shaders.js';
 import { buildCar } from './cars.js';
 import { initControls, input, on, releaseAll, startTilt, stopTilt, centreTilt } from './controls.js';
-import { Traffic } from './traffic.js';
+import { AdaptiveQuality } from './quality.js';
+import { Traffic, MAX as MAX_TRAFFIC } from './traffic.js';
 import { TrafficView } from './trafficview.js';
 import { Hud } from './hud.js';
 import { VIEWS } from './views.js';
@@ -29,8 +30,9 @@ canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); running =
 
 const finish = new Finish(renderer);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 2, 0.35, 6000), world = new World(); let running = false, paused = false, mapOpen = false;
-const DPR = Math.min(2, window.devicePixelRatio || 1); let ratio = DPR, vw = 0, vh = 0;
-function resize() { const w = innerWidth, h = innerHeight; if (w === vw && h === vh) return; vw = w; vh = h; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+const quality = new AdaptiveQuality(window.devicePixelRatio || 1);
+let vw = 0, vh = 0;
+function resize() { const w = innerWidth, h = innerHeight; if (w === vw && h === vh) return; vw = w; vh = h; renderer.setDrawingBufferSize(w, h, quality.ratio); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); window.visualViewport?.addEventListener('resize', resize); resize();
 
 const {climate, sync:syncConditions}=conditions(P);
@@ -94,22 +96,36 @@ function setFov(f, k) { cam.fov += (f - cam.fov) * k; if (Math.abs(camera.fov - 
 
 // ---------------------------------------------------------------- main loop
 let last = 0, acc = 0, frame = 0, fps = 60, slept = false, lastHit = 0; const cv = P.get('cam'), view = cv ? cv.split(',').map(Number) : VIEWS[P.get('view')], lerp = (a, b, t) => a + (b - a) * t;
+let measure;
+const adaptive = !view && !P.has('still');
 function tick(now) {
-  requestAnimationFrame(tick); if (!running) return; const dt = Math.min(0.1, (now - last) / 1000 || 0); last = now; const off = paused || mapOpen || innerHeight > innerWidth; if (off !== slept) { slept = off; sound.sleep(off); if (off) releaseAll(); } if (off) return; fps += ((dt > 0 ? 1 / dt : 60) - fps) * 0.06; draw(dt); adapt(dt);
+  requestAnimationFrame(tick);
+  if (!running) return;
+  const elapsed = (now - last) / 1000;
+  last = now;
+  const off = paused || mapOpen || innerHeight > innerWidth;
+  if (off !== slept) {
+    slept = off;
+    sound.sleep(off);
+    if (off) releaseAll();
+    quality.resetWindow();
+    return;
+  }
+  if (off || elapsed <= 0) return;
+  fps += (1 / elapsed - fps) * 0.06;
+  draw(Math.min(0.1, elapsed));
+  if (measure && measure(elapsed, window.game)) measure = null;
+  if (adaptive) adapt(elapsed);
 }
-/** Keeps the game smooth: sharpness goes down when frames take too long and comes back when there is time to spare. */
-const ease = { t: 0, n: 0, good: 0, need: 3, last: 0, flat: 0, raised: false, step: 0 };
-function setRatio(r) { ratio = r; renderer.setPixelRatio(r); renderer.setSize(vw, vh, false); }
+
 function adapt(dt) {
-  if (view || P.has('still') || dt <= 0) return; ease.t += dt; ease.n++; if (ease.t < 1.4) return; const f = ease.n / ease.t; ease.t = ease.n = 0;
-  if (f < 43) { ease.good = 0; if (ease.raised) { ease.need = Math.min(40, ease.need * 2); ease.raised = false; }
-    if (ease.flat > 2 && f>=28) return; ease.flat = ease.last && Math.abs(f - ease.last) < 1.5 ? ease.flat + 1 : 0; ease.last = f; // a phone in low-power mode stays at 30 whatever we do: stop trying
-    if (ratio > 1.01) setRatio(Math.max(1, ratio - 0.25)); else if (ease.step < 3) ease.step++; }
-  else if (f > 50) { ease.last = 0; ease.flat = 0; if (++ease.good >= ease.need) { ease.good = 0; if (ease.step > 0) ease.step--; else if (ratio < DPR) setRatio(Math.min(DPR, ratio + 0.125)); ease.raised = true; } } else ease.last = 0;
-  traffic.cap = ease.step > 2 ? 9 : 16;
+  const ratio = quality.ratio;
+  quality.sample(dt);
+  if (quality.ratio !== ratio) renderer.setPixelRatio(quality.ratio);
+  traffic.cap = quality.step === 3 ? 9 : MAX_TRAFFIC;
 }
 /** Shortens the range of small details when a view would need too much drawing. */
-function budget() { const i = renderer.info.render, load = Math.max(i.triangles / 335000, i.calls / 138, mainCalls / 97), max = ease.step > 1 ? 0.58 : 0.68; if (load > 0.98 || world.farScale > max) world.farScale = Math.max(0.42, world.farScale - 0.015 - Math.max(0, load - 1) * 0.6); else if (load < 0.84) world.farScale = Math.min(max, world.farScale + 0.004); }
+function budget() { const i = renderer.info.render, load = Math.max(i.triangles / 335000, i.calls / 138, mainCalls / 97), max = quality.step > 1 ? 0.58 : 0.68; if (load > 0.98 || world.farScale > max) world.farScale = Math.max(0.42, world.farScale - 0.015 - Math.max(0, load - 1) * 0.6); else if (load < 0.84) world.farScale = Math.min(max, world.farScale + 0.004); }
 // The first main-camera draw occurs after shadow and mirror passes.
 let mainCalls = 0, firstCall = 0;
 const drawBuffer = renderer.renderBufferDirect;
@@ -119,7 +135,7 @@ renderer.renderBufferDirect = function (cam) {
 };
 function renderMain() {
   firstCall = 0;
-  finish.draw(renderer,scene,camera,ease.step>=2 || P.has('lite'));
+  finish.draw(renderer,scene,camera,quality.step>=2 || P.has('lite'));
   mainCalls = firstCall ? renderer.info.render.calls + 1 - firstCall : 0;
 }
 function draw(dt) {
@@ -140,14 +156,14 @@ function draw(dt) {
   if (view) { camera.position.set(view[0], view[1], view[2]); look.set(view[3], view[4], view[5]); camera.lookAt(look); if (camera.fov !== view[6]) { camera.fov = view[6]; camera.updateProjectionMatrix(); } } else updateCamera(dt, x, y, z, h, car.gPitch);
   const covered=R.isTunnel(camera.position.x,camera.position.z);
   if (seated) cabin.update(car,camera,lerp(car.pSteer,car.steer,t),dt,covered?0:climate.wet,covered?0:climate.snow);
-  precipitation.update(climate,covered,canvas.height,ease.step>=1 || P.has('lite'));
+  precipitation.update(climate,covered,canvas.height,quality.step>=1 || P.has('lite'));
   if (!view) dust.update(car, dt, canvas.height,covered ? 0 : climate.wet+climate.snow);
   U.uTime.value += dt; U.uTunnel.value += ((covered ? 1 : 0) - U.uTunnel.value) * Math.min(1, dt * 4 + (view ? 1 : 0));
   lightScene(climate,world.sun,x,y,z,h,car.gPitch,false,!!view);
   world.update(camera, view ? view[0] + (view[3] - view[0]) * 0.15 : x, y, view ? view[2] + (view[5] - view[2]) * 0.15 : z);
   cars.update(camera, world.frustum, you);
   renderer.info.reset();
-  if (R.riverSd(camera.position.x, camera.position.z) < 260 && (frame % (ease.step ? 4 : 2) === 0 || view)) world.renderReflection(renderer, scene, camera);
+  if (R.riverSd(camera.position.x, camera.position.z) < 260 && (frame % (quality.step ? 4 : 2) === 0 || view)) world.renderReflection(renderer, scene, camera);
   floorMirror.update(renderer,scene,camera,U.uCam.value);
   U.uCam.value.copy(camera.position); renderMain(); budget(); frame++; if (!view) dash.update(dt, car, h, traffic.cars); stats(); listen(dt);
 }
@@ -180,10 +196,10 @@ function drawGarage(dt) {
   for (let i = 0; i < 4; i++) { const w = model.wheels[i]; w.pivot.rotation.y = i < 2 ? .18*Math.cos(stage.a) : 0; w.pivot.position.y = w.y; w.spin.rotation.x = 0; }
   U.uTime.value += dt; U.uTunnel.value = 0;
   lightScene(climate,world.sun,STAGE.x,STAGE.y,STAGE.z,h,0,true,true);
-  precipitation.update(climate,false,canvas.height,ease.step>=1 || P.has('lite'));
+  precipitation.update(climate,false,canvas.height,quality.step>=1 || P.has('lite'));
   sound.environment(dt);
   world.update(camera, STAGE.x, STAGE.y, STAGE.z); renderer.info.reset();
-  if ((frame & 1) === 0 || P.has('view')) world.renderReflection(renderer, scene, camera);
+  if (frame % (quality.step ? 4 : 2) === 0 || P.has('view')) world.renderReflection(renderer, scene, camera);
   floorMirror.update(renderer,scene,camera,U.uCam.value,STAGE.y);
   U.uCam.value.copy(camera.position); renderMain(); frame++;
   // a short rev when another car is chosen
@@ -196,7 +212,7 @@ function listen(dt) {
   const hit = car.hit > lastHit + 0.4 ? car.hit : 0; lastHit = car.hit; sound.update(dt, car.rpm, car.throttle, sp, slide, car.surface, R.isTunnel(car.x, car.z) ? 1 : 0, hit, car.gear, s.redline, car.boost, car.shiftT/s.shift, camMode===2);
 }
 const dbg = $('dbg');
-function stats() { if (!dbg.hidden && frame % 20 === 0) { const i = renderer.info; dbg.textContent = `${fps.toFixed(0)} fps  ${mainCalls} main / ${i.render.calls} calls  ${(i.render.triangles / 1000).toFixed(0)}k tris  ${i.memory.textures} tex  x${ratio.toFixed(2)}  ${traffic.n} cars  ${car.x.toFixed(0)},${car.z.toFixed(0)}`; } }
+function stats() { if (!dbg.hidden && frame % 20 === 0) { const i = renderer.info; dbg.textContent = `${fps.toFixed(0)} fps  ${mainCalls} main / ${i.render.calls} calls  ${(i.render.triangles / 1000).toFixed(0)}k tris  ${i.memory.textures} tex  x${quality.ratio.toFixed(2)} Q${quality.step}  ${traffic.n} cars  ${car.x.toFixed(0)},${car.z.toFixed(0)}`; } }
 
 // ---------------------------------------------------------------- traffic
 const you = { x: 0, z: 0, h: 0, vx: 0, vz: 0, hx: 0.95, hz: 2.4, state: 0 }, dirv = new THREE.Vector3();
@@ -214,6 +230,10 @@ async function setTilt(v) {
 }
 
 async function boot() {
+  if (P.has('bench')) {
+    const {startBenchmark} = await import('./benchmark.js');
+    measure = startBenchmark(P.get('bench').slice(0, 16) || 'Drive');
+  }
   if (P.has('debug')) world.count = {};
   const fill = $('fill'), step = $('step'); let t = performance.now(); const next = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; requestAnimationFrame(() => c.port2.postMessage(0)); setTimeout(r, 120); });
   for (const [p, label] of world.build(renderer)) if (performance.now() - t > 28) { fill.style.transform = `scaleX(${p})`; step.textContent = label; await next(); t = performance.now(); }
@@ -258,8 +278,8 @@ async function boot() {
     };
   }
   garageUI = initGarage({ pick(id, paint) { const other = model.id !== id; setCar(id, paint); if (other) blip = 1.1; }, drive: closeGarage });
-  if (P.has('debug')) dbg.hidden = false; if (P.get('view') === 'garage') { stage.auto = false; openGarage(); } else if (!view && !P.has('at')) openGarage(); else if (!view) { $('hud').hidden = false; camera.position.set(car.x, car.y + 3, car.z); runTraffic(0); traffic.fill(you, eye); } camera.position.set(car.x, car.y + 3, car.z); renderer.compile(scene, camera); running = true; last = performance.now(); draw(0.016); draw(0.016); $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 650); requestAnimationFrame(tick);
-  window.game = { climate, precipitation, finish, get mainCalls() { return mainCalls; }, car, world, traffic, advance, dash, sound, stage, street:cars.street, setCar, openGarage, closeGarage, get model() { return model; }, get garage() { return garage; }, renderer, scene, camera, input, draw, putOnRoad, R, cam, ready: true, pause: v => { paused = v; } };
+  if (P.has('debug')) dbg.hidden = false; if (P.get('view') === 'garage') { stage.auto = false; openGarage(); } else if (!view && !P.has('at')) openGarage(); else if (!view) { $('hud').hidden = false; camera.position.set(car.x, car.y + 3, car.z); runTraffic(0); traffic.fill(you, eye); } camera.position.set(car.x, car.y + 3, car.z); renderer.compile(scene, camera); running = true; draw(0.016); draw(0.016); last = performance.now(); $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 650); requestAnimationFrame(tick);
+  window.game = { quality, lite: P.has('lite'), climate, precipitation, finish, get mainCalls() { return mainCalls; }, car, world, traffic, advance, dash, sound, stage, street:cars.street, setCar, openGarage, closeGarage, get model() { return model; }, get garage() { return garage; }, renderer, scene, camera, input, draw, putOnRoad, R, cam, ready: true, pause: v => { paused = v; } };
 }
 document.addEventListener('visibilitychange', () => { paused = document.hidden; sound.sleep(paused || mapOpen || innerHeight > innerWidth); last = performance.now(); });
 boot().catch(e => { console.error(e); fatal('Something went wrong while building the city.'); });

@@ -275,9 +275,19 @@ export class Traffic {
     let n=0;
     for (const c of this.cars) { if (!c.active) continue; c.life += dt; if (c.state === 0) this.drive(c, dt, player); else this.slide(c, dt);
       const d = Math.hypot(c.x - player.x, c.z - player.z); if (((c.doomed && d > 25) || d > (c.seg[0].e && c.seg[0].e.ring ? 420 : 330)) && !this.seen(c.x, c.y + 1, c.z, view)) { c.active = false; continue; } if (c.x !== c.x || Math.abs(c.x) > 1400 || Math.abs(c.z) > 1400) { c.active = false; continue; } n++; }
+    // When quality drops, retire distant cars outside the view. Waiting
+    // for the usual 330 m despawn can leave the old load indefinitely.
+    if (n > this.cap) {
+      for (const c of this.cars) {
+        if (!c.active || Math.hypot(c.x-player.x, c.z-player.z) < 60) continue;
+        if (this.seen(c.x, c.y+1, c.z, view)) continue;
+        c.active = false;
+        if (--n <= this.cap) break;
+      }
+    }
     this.n = n; this.clock -= dt; if (this.clock <= 0 && n < Math.min(this.cap, this.target(player))) { this.clock = 0.12; this.spawn(player, view, false); }
   }
   /** fill the streets at once (behind the loading or garage screen) */
-  fill(player, view) { this.clear(); if (!this.on) return; const t = this.target(player); for (let i = 0; i < t * 6 && this.cars.filter(c => c.active).length < t; i++) this.spawn(player, view, true); }
+  fill(player, view) { this.clear(); if (!this.on) return; const t = Math.min(this.cap, this.target(player)); for (let i = 0; i < t * 6 && this.cars.filter(c => c.active).length < t; i++) this.spawn(player, view, true); }
 }
 const TMP = new Seg();

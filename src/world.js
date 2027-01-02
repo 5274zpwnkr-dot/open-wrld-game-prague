@@ -29,6 +29,8 @@ export class World {
     this.tiles = { shell: new Map(), mid: new Map(), detail: new Map(), props: new Map(), leaf: new Map() };
     this.frustum = new THREE.Frustum();
     this.projection = new THREE.Matrix4();
+    this.shadowRight = new THREE.Vector3();
+    this.shadowUp = new THREE.Vector3();
     this.courts = []; this.freeRoam = true; this.obs = new ObstacleGrid(); this.group = new THREE.Group(); this.near = []; this.mirror = []; this.shells = []; this.farScale = 0.68; this.q = {}; this.count = null;
   }
   tile(kind, x, z, size) { const a = Math.floor((x + 1320) / size), b = Math.floor((z + 1320) / size), k = a * 100 + b, m = this.tiles[kind]; let t = m.get(k); if (!t) m.set(k, t = new Builder(1024)); if (kind === 'props' || kind === 'detail' || kind === 'mid') {
@@ -181,7 +183,7 @@ export class World {
     this.join(); add(this.outer, 'shell');
     for (const kind of ['shell', 'mid', 'detail', 'props', 'leaf']) for (const b of this.tiles[kind].values()) { add(b, kind); if (++i % 10 === 0) yield i / total; }
     this.tiles = null; this.group.add(this.sky);
-    const sun = new THREE.DirectionalLight(0xfff0d7, 4.65); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const c = sun.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 10; c.far = 220; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.2; c.layers.enable(5); sun.layers.enable(1); sun.layers.enable(3); this.sun = sun; this.group.add(sun, sun.target);
+    const sun = new THREE.DirectionalLight(0xfff0d7, 4.65); sun.castShadow = true; sun.shadow.mapSize.set(1280, 1280); const c = sun.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 10; c.far = 220; sun.shadow.bias = -0.00038; sun.shadow.normalBias = 0.038; sun.shadow.radius = 1.85; c.layers.enable(5); sun.layers.enable(1); sun.layers.enable(3); this.sun = sun; this.group.add(sun, sun.target);
   }
   /** Per frame: hide fine detail far away, move the shadow box with the car. */
   update(cam, fx, fy, fz) {
@@ -233,8 +235,18 @@ export class World {
       drop.visible=false;
       tiles--;
     }
-    // snap to whole shadow texels so that edges do not shimmer
-    const s = this.sun, k = 68 / s.shadow.mapSize.x; fx = Math.round(fx / k) * k; fz = Math.round(fz / k) * k; s.target.position.set(fx, fy, fz); s.position.copy(s.target.position).addScaledVector(U.uSun.value,110); this.sky.position.copy(cam.position);
+    // Snap in the sun camera's image plane. World x/z snapping still
+    // moves diagonal shadows by fractions of a texel as the car drives.
+    const s = this.sun, light = U.uSun.value, c = s.shadow.camera;
+    const k = (c.right - c.left) / s.shadow.mapSize.x;
+    const right = this.shadowRight.crossVectors(c.up, light).normalize();
+    const up = this.shadowUp.crossVectors(light, right);
+    const target = s.target.position.set(fx, fy, fz);
+    const u = target.dot(right), v = target.dot(up);
+    target.addScaledVector(right, Math.round(u/k)*k-u);
+    target.addScaledVector(up, Math.round(v/k)*k-v);
+    s.position.copy(target).addScaledVector(light, 110);
+    this.sky.position.copy(cam.position);
   }
   riverNear(x, z) { return R.riverSd(x, z); }
   renderReflection(renderer, scene, cam) {

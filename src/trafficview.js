@@ -21,8 +21,8 @@ export class TrafficView {
     this.journeys=new Journeys(this.group);
     this.street=new StreetView(this.group,traffic);
   }
-  update(camera, frustum, player) {
-    const K = this.kinds; for (const m of K) m.count = 0; let n = 0; const cx = camera.position.x, cz = camera.position.z;
+  update(camera, frustum, player, shadows) {
+    const K = this.kinds; for (const m of K) { m.count = 0; m.castShadow = false; } let n = 0; const cx = camera.position.x, cz = camera.position.z;
     for (const c of this.t.cars) { if (!c.active || Math.abs(c.x - cx) > 520 || Math.abs(c.z - cz) > 520) continue;
       // The instance buffers are shared by all vehicles of the same type.
       // Skip cars and their contact shadows behind the camera before batching.
@@ -36,6 +36,8 @@ export class TrafficView {
       if (c.bus) this.journeys.setBus(M);
       else {
         const m=K[c.type], i=m.count++, a=m.geometry.attributes.aCar;
+        // Only submit a batch to the sun pass when it has a nearby car.
+        if (shadows && (c.x-cx)**2 + (c.z-cz)**2 < 36*36) m.castShadow = true;
         m.setMatrixAt(i,M);
         const p = c.type === 3 ? (c.color % 5 < 3 ? YELLOW : c.color % 5 === 3 ? BLACK : WHITE) : c.type === 2 && c.color % 5 < 3 ? WHITE : this.cols[c.color % this.cols.length];
         a.setXYZW(i,p[0],p[1],p[2],c.braking ? .75 : .06);

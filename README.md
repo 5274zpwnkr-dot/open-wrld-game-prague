@@ -2,13 +2,40 @@
 
 A free-driving 3D game set in Prague by day and night, made for iPhone Safari in landscape.
 
-[Play Prague Drive](https://5274zpwnkr-dot.github.io/open-wrld-game-prague/?v=7.0)
+[Play Prague Drive](https://5274zpwnkr-dot.github.io/open-wrld-game-prague/?v=7.6)
 
 The game uses plain ES modules and Three.js 0.187.0 from a CDN. There is no build step. Art and sound are generated in code. The street data ships with the game.
 
 - `?view=NAME` fixed viewpoints: bridge, castle, courtyard, karlova, orloj, square, dancing, theatre, wenceslas, malastrana, embankment, river, ring, tunnel, garage, cech, letna, bore, parking, palacky
 - `?debug=1` frame rate, draw calls, triangles, textures
 - `tools/` holds the automated checks (Node); the game itself does not need them
+
+## Update 7.6 · Braking, steering and graphics
+
+Steering responds faster at town speeds. At higher speeds, small steering
+inputs make gentler corrections. Full lock is still available. Under heavy
+braking, more force goes to the loaded axle. ABS leaves grip for steering
+and helps steady the car in a turn. Keep holding the brake after a stop
+to reverse, or release and press again to back up straight away.
+
+Dry stopping distances in the game from 100 km/h on level asphalt with ABS
+enabled, measured by `node tools/test-traction.mjs`
+
+| Car | Update 7.5 | Update 7.6 |
+| --- | ---: | ---: |
+| Golf GTI | 45.4 m | 33.4 m |
+| RS 6 Avant | 41.8 m | 31.0 m |
+| 911 GT3 | 35.9 m | 27.7 m |
+
+The three cars have rounder bumper corners, more pronounced wheel arches
+and curved roof profiles. Parked cars and traffic use rounder shapes too.
+Shadows follow the direction of the sun with a 1280 × 1280 shadow map.
+Each player car has four tyre contact shadows. Nearby traffic casts
+sun shadows at Q0 in daylight outside lite mode.
+
+At full quality on an 852 × 393 display, the HDR scene now renders at
+1704 × 786. The adaptive system can still lower resolution and effects
+under load. Use the phone checks below to compare performance.
 
 ## Update 7.5 · iPhone performance
 

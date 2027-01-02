@@ -18,21 +18,21 @@ export const SPECS = {
     torque: [[800, 180], [1600, 370], [5000, 370], [5250, 354], [6500, 286], [6800, 250]], idle: 850, redline: 6700, launch: 2600,
     gears: [3.72, 1.98, 1.50, 1.17, 0.96, 0.80, 0.66], final: 4.0, shift: 0.14, eff: 0.90, rot: 1.07,
     front: 1, CdA: 0.68, Cl: 0.80, vmax: 250 / 3.6, muF: 1.02, muR: 1.09, muLong: 1.32, launchMu: 0.96,
-    peakF: 0.125, peakR: 0.115, steerMax: 0.60, fast: 0.05, turnIn: 6.4, inertia: 1.0, yawDamp: 1.0, counter: 0.62, tc: 0.90, rollK: 0.034, pitchK: 0.018, brake: 1.08,
+    peakF: 0.125, peakR: 0.115, steerMax: 0.60, fast: 0.05, turnIn: 6.4, inertia: 1.0, yawDamp: 1.0, counter: 0.62, tc: 0.90, rollK: 0.034, pitchK: 0.018, brake: 1.24,
   },
   rs6: {
     id: 'rs6', mass: 2090 + 75, L: 2.93, cg: 0.455, h: 0.55, track: 1.66, len: 5.00, wid: 1.95, wheelR: 0.363,
     torque: [[800, 330], [1500, 640], [2300, 850], [4500, 850], [5200, 846], [6000, 737], [7000, 570]], idle: 750, redline: 7000, launch: 3000,
     gears: [4.71, 3.14, 2.11, 1.67, 1.29, 1.0, 0.84, 0.67], final: 3.2, shift: 0.13, eff: 0.86, rot: 1.07,
     front: 0.42, CdA: 0.80, Cl: 1.45, vmax: 305 / 3.6, muF: 1.10, muR: 1.17, muLong: 1.16, launchMu: 1.0,
-    peakF: 0.120, peakR: 0.115, steerMax: 0.56, fast: 0.25, turnIn: 4.6, inertia: 1.12, yawDamp: 1.5, counter: 0.66, tc: 0.92, rollK: 0.026, pitchK: 0.016, brake: 1.12,
+    peakF: 0.120, peakR: 0.115, steerMax: 0.56, fast: 0.25, turnIn: 4.6, inertia: 1.12, yawDamp: 1.5, counter: 0.66, tc: 0.92, rollK: 0.026, pitchK: 0.016, brake: 1.34,
   },
   gt3: {
     id: 'gt3', mass: 1430 + 75, L: 2.46, cg: 0.60, h: 0.46, track: 1.55, len: 4.56, wid: 1.85, wheelR: 0.348,
     torque: [[900, 230], [2500, 350], [4000, 400], [5000, 425], [6250, 460], [7500, 446], [8250, 426], [9000, 385]], idle: 900, redline: 9000, launch: 6200,
     gears: [3.75, 2.38, 1.72, 1.34, 1.11, 0.96, 0.84], final: 3.76, shift: 0.09, eff: 0.92, rot: 1.06,
     front: 0, CdA: 0.70, Cl: 0.36, vmax: 318 / 3.6, muF: 1.24, muR: 1.25, muLong: 1.25, launchMu: 1.0,
-    peakF: 0.112, peakR: 0.125, steerMax: 0.62, fast: 0.10, turnIn: 8.2, inertia: 0.94, yawDamp: 0.55, counter: 0.74, tc: 1.05, rollK: 0.016, pitchK: 0.011, brake: 1.25,
+    peakF: 0.112, peakR: 0.125, steerMax: 0.62, fast: 0.10, turnIn: 8.2, inertia: 0.94, yawDamp: 0.55, counter: 0.74, tc: 1.05, rollK: 0.016, pitchK: 0.011, brake: 1.51,
   },
 };
 
@@ -61,7 +61,7 @@ export class Car {
     this.x = 0; this.y = 0; this.z = 0; this.h = 0; this.u = 0; this.v = 0; this.r = 0;
     this.px = 0; this.py = 0; this.pz = 0; this.ph = 0; // previous step, for interpolation
     this.vy = 0; this.steer = 0; this.steerIn = 0; this.throttle = 0; this.brake = 0; this.hand = 0;
-    this.gear = 1; this.rpm = 800; this.shiftT = 0; this.shiftLock = 0; this.reverse = false;
+    this.gear = 1; this.rpm = 800; this.shiftT = 0; this.shiftLock = 0; this.reverse = false; this.reverseDelay = 0;
     this.gPitch = 0; this.gRoll = 0; this.pitch = 0; this.roll = 0; this.dPitch = 0; this.dRoll = 0; this.pPitch = 0; this.pRoll = 0;
     this.ax = 0; this.ay = 0; this.slipF = 0; this.slipR = 0; this.spin = 0; this.wheelA = 0; this.wheelRA = 0; this.pWheelA = 0; this.pWheelRA = 0;
     this.load = 0; this.hit = 0; this.hitX = 0; this.hitZ = 0; this.odo = 0; this.onPave = 0; this.wh = new Float64Array(4); this.pSteer = 0; this.lim = 0;
@@ -85,13 +85,13 @@ export class Car {
     this.boost = this.spin = this.shiftLock = 0;
     this.s = s; // cg = share of weight on the rear axle
     this.a = s.L * s.cg; this.b = s.L * (1 - s.cg);
-    this.I = s.mass * this.a * this.b * 1.15 * s.inertia; this.gear = 1; this.rpm = s.idle; this.shiftT = 0; this.reverse = false;
+    this.I = s.mass * this.a * this.b * 1.15 * s.inertia; this.gear = 1; this.rpm = s.idle; this.shiftT = 0; this.reverse = false; this.reverseDelay = 0;
     this.rad = s.wid / 2; this.cOff = s.len / 2 - this.rad;
     // pick a gear that suits the current speed
     while (this.gear < s.gears.length && this.rpmFor(this.gear, Math.abs(this.u)) > s.redline * 0.75) this.gear++;
   }
   place(x, z, h, world) {
-    this.x = x; this.z = z; this.h = h; this.u = this.v = this.r = 0; this.vy = 0; this.steer = this.steerIn = this.pSteer = 0; this.gear = 1; this.reverse = false; this.shiftT = 0; this.rpm = this.s.idle;
+    this.x = x; this.z = z; this.h = h; this.u = this.v = this.r = 0; this.vy = 0; this.steer = this.steerIn = this.pSteer = 0; this.gear = 1; this.reverse = false; this.reverseDelay = 0; this.shiftT = 0; this.rpm = this.s.idle;
     this.dPitch = this.dRoll = this.pitch = this.roll = 0; this.ax = this.ay = 0; this.hit = 0; this.spin = 0; this.throttle = this.brake = 0;
     this.lock = this.boost = this.hand = this.shiftLock = 0;
     this.ground(world, true); this.sync();
@@ -157,18 +157,29 @@ export class Car {
 
     // ---- pedals and steering, smoothed
     let gas = input.gas, brk = input.brake;
+    // A hard stop should settle before a held brake begins backing up.
+    // Releasing and pressing again at rest still reverses immediately.
+    if (input.brake <= .05) this.reverseDelay = 0;
+    else if (!this.reverse && u >= .6) this.reverseDelay = .28;
+    else this.reverseDelay = Math.max(0, this.reverseDelay - dt);
     if (this.reverse) { if (input.gas > 0.05 && u > -0.8) this.reverse = false; else { gas = input.brake; brk = input.gas; } }
-    else if (input.brake > 0.05 && input.gas < 0.05 && u < 0.6 && spd < 1.5) { this.reverse = true; gas = input.brake; brk = 0; }
-    this.throttle += clamp(gas - this.throttle, -dt * 9, dt * 7); this.brake += clamp(brk - this.brake, -dt * 12, dt * 8); this.hand += clamp(input.hand - this.hand, -dt * 10, dt * 14);
+    else if (input.brake > 0.05 && input.gas < 0.05 && !this.reverseDelay && u < 0.6 && spd < 1.5) { this.reverse = true; gas = input.brake; brk = 0; }
+    this.throttle += clamp(gas - this.throttle, -dt * 9, dt * 7); this.brake += clamp(brk - this.brake, -dt * 16, dt * 18); this.hand += clamp(input.hand - this.hand, -dt * 10, dt * 14);
     // quicker return to centre than turn-in; calmer at speed
-    const rate = s.turnIn / (1 + spd / 38) * (Math.sign(input.steer) !== Math.sign(this.steerIn) || Math.abs(input.steer) < Math.abs(this.steerIn) ? 1.7 : 1);
-    this.steerIn += clamp(input.steer - this.steerIn, -rate * dt, rate * dt);
+    const fast = sstep(14, 42, spd);
+    const returning = this.steerIn * input.steer < 0 || Math.abs(input.steer) < Math.abs(this.steerIn);
+    const rate = s.turnIn * lerp(1.23, 1, fast) / (1 + spd / 38);
+    // When reversing direction, return quickly to centre without carrying
+    // the faster rate into the opposite turn.
+    const limit = returning ? Math.min(Math.abs(this.steerIn), 2 * rate * dt) : rate * dt;
+    this.steerIn += clamp(input.steer - this.steerIn, -limit, limit);
     const beta = spd > 2 && u > 0 ? Math.atan2(v, u) : 0;
     const down = 0.5 * RHO * s.Cl * spd * spd;
     const mu = (this.surface === 1 ? 0.94 : 1) * (1 - 0.44 * this.dirt) * this.weatherMu;
     const ayMax = s.muF * mu * (G + down / s.mass);
     const dMax = Math.min(s.steerMax, s.L * ayMax / Math.max(9, u * u) + s.peakF * lerp(1.25, 0.62 + s.fast * sstep(58, 84, spd), sstep(16, 62, spd)));
-    let delta = this.steerIn * dMax;
+    // Finer high-speed corrections while keeping full steering lock.
+    let delta = this.steerIn * (1 - 0.16 * fast * (1 - Math.abs(this.steerIn))) * dMax;
     // assisted counter-steer: the front wheels lean into the direction of travel in a slide
     delta += s.counter * beta * sstep(3, 9, spd) * (Math.abs(beta) > 0.03 ? 1 : Math.abs(beta) / 0.03);
     delta = clamp(delta, -0.72, 0.72);
@@ -226,8 +237,15 @@ export class Car {
       const slip = Math.min(0.25, this.spin * 0.025);
       fxf *= 1 - slip * s.front; fxr *= 1 - slip * (1 - s.front);
     }
-    const dir = u > 0.05 ? 1 : u < -0.05 ? -1 : 0, bf = this.brake * s.brake * W;
-    fxf -= dir * this.frontGrip * Math.min(bf * 0.64, 0.97 * s.brake * Fzf); fxr -= dir * this.rearGrip * Math.min(bf * 0.36, 0.86 * s.brake * Fzr);
+    // Distribute brake effort by current axle load. Under hard braking
+    // the front tyres can use more force as the rear unloads.
+    const dir = u > 0.05 ? 1 : u < -0.05 ? -1 : 0;
+    const brakeForce = dir * this.brake * s.brake;
+    // As the wheel turns, ABS eases brake pressure to leave grip for
+    // steering. Reserve extra rear grip while the rear axle unloads.
+    const corner = this.abs ? sstep(0, .18, Math.abs(delta)) : 0;
+    fxf -= brakeForce * this.frontGrip * Fzf * (1 - .22 * corner);
+    fxr -= brakeForce * this.rearGrip * Fzr * (.94 - .30 * corner);
     // With ABS disabled a locked tyre loses both braking and steering authority.
     this.lock = this.abs ? 0 : sstep(2, 6, au) * sstep(0.69 * mu, 0.96 * mu, this.brake);
     fxf *= 1 - this.lock * 0.24; fxr *= 1 - this.lock * 0.17;
@@ -253,6 +271,10 @@ export class Car {
     u += (ax + gx * this.grip + v * r) * dt; v += (ay + gy * this.grip - u * r) * dt;
     r += (this.a*frontY-this.b*rearY) / this.I * dt;
     r -= this.grip * r * s.yawDamp * dt * sstep(4, 20, spd) * (1 + spd * 0.045);
+    if (this.abs && this.brake > 0) {
+      const stability = this.grip * this.brake * (1-this.hand) * sstep(2,7,spd);
+      r -= stability * (r*5 - beta*18) * dt;
+    }
     // a big slide winds up more slowly, which gives the driver time to catch it
     const ab = Math.abs(beta); if (ab > 0.42 && r * beta < 0) r -= this.grip * r * clamp((ab - 0.42) * 14, 0, 9) * dt;
     this.ax += (ax - this.ax) * 0.12; this.ay += ((frontY + rearY) / s.mass - this.ay) * 0.12;

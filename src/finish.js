@@ -99,12 +99,12 @@ export class Finish {
       return;
     }
     const {width,height}=renderer.domElement;
-    // Bound the resolved HDR image to one megapixel on large displays.
-    const scale=Math.min(1,2048/Math.max(width,height),Math.sqrt(1048576/(width*height)));
+    // Fit the full 2× 852×393 phone image. Adaptive sizing still lowers both targets.
+    const scale=Math.min(1,2048/Math.max(width,height),Math.sqrt(1350000/(width*height)));
     const w=Math.max(1,Math.floor(width*scale)), h=Math.max(1,Math.floor(height*scale));
     if (w!==this.scene.width || h!==this.scene.height) {
       this.scene.samples = w*h<400000 ? this.samples : 0;
-      this.compose.uniforms.filterAmount.value = this.scene.samples ? 0 : .29;
+      this.compose.uniforms.filterAmount.value = this.scene.samples ? 0 : .22;
       this.scene.setSize(w,h);
       this.a.setSize(Math.ceil(w/4),Math.ceil(h/4));
       this.b.setSize(this.a.width,this.a.height);

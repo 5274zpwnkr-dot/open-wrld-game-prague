@@ -9,7 +9,7 @@ const PI = Math.PI, lerp = (a, b, t) => a + (b - a) * t;
 // curves: [distance from the front bumper, value]
 export const SHAPES = {
   golf: {
-    fo: 0.86, W: 0.895, bowF: 0.245, bowR: 0.165, arch: 0.055, tyre: 0.225, flare: 0.012,
+    fo: 0.86, W: 0.895, bowF: 0.319, bowR: 0.238, arch: 0.055, tyre: 0.225, flare: 0.012,
     w: [[0, 0.80], [0.03, 0.86], [0.1, 0.905], [0.25, 0.945], [0.5, 0.98], [0.9, 1], [1.5, 0.985], [2.3, 0.978], [3.1, 0.99], [3.5, 1], [3.85, 0.985], [4.08, 0.95], [4.22, 0.905], [4.29, 0.85]],
     yb: [[0, 0.27], [0.05, 0.21], [0.2, 0.17], [1, 0.16], [3.6, 0.17], [4.1, 0.21], [4.24, 0.225], [4.29, 0.26]],
     ys: [[0, 0.60], [0.03, 0.665], [0.1, 0.715], [0.3, 0.775], [0.8, 0.855], [1.3, 0.90], [2.5, 0.935], [3.5, 0.955], [4.05, 0.95], [4.2, 0.92], [4.26, 0.85], [4.29, 0.74]],
@@ -18,7 +18,7 @@ export const SHAPES = {
     rim: 'golf', caliper: 0xb51a1a, mirror: [1.62, 1.0, 0.86],
   },
   rs6: {
-    fo: 0.94, W: 0.975, bowF: 0.23, bowR: 0.16, arch: 0.05, tyre: 0.285, flare: 0.026,
+    fo: 0.94, W: 0.975, bowF: 0.30, bowR: 0.225, arch: 0.05, tyre: 0.285, flare: 0.026,
     w: [[0, 0.84], [0.03, 0.89], [0.1, 0.925], [0.25, 0.955], [0.55, 0.985], [0.95, 1], [1.4, 0.972], [2.4, 0.945], [3.3, 0.965], [3.87, 1], [4.3, 0.985], [4.7, 0.945], [4.9, 0.90], [5, 0.85]],
     yb: [[0, 0.25], [0.05, 0.19], [0.2, 0.155], [1, 0.15], [4.2, 0.16], [4.75, 0.2], [4.92, 0.215], [5, 0.25]],
     ys: [[0, 0.61], [0.03, 0.69], [0.1, 0.745], [0.3, 0.80], [0.95, 0.875], [1.5, 0.905], [2.8, 0.935], [3.9, 0.965], [4.6, 0.955], [4.85, 0.935], [4.95, 0.87], [5, 0.76]],
@@ -27,7 +27,7 @@ export const SHAPES = {
     rim: 'rs6', caliper: 0x26282b, mirror: [1.92, 1.0, 0.90],
   },
   gt3: {
-    fo: 1.0, W: 0.925, bowF: 0.333, bowR: 0.225, arch: 0.045, tyre: 0.29, flare: 0.014, sh: 0.86,
+    fo: 1.0, W: 0.925, bowF: 0.385, bowR: 0.284, arch: 0.045, tyre: 0.29, flare: 0.014, sh: 0.86,
     w: [[0, 0.74], [0.03, 0.80], [0.1, 0.855], [0.25, 0.90], [0.5, 0.938], [1.0, 0.962], [1.5, 0.94], [2.2, 0.932], [2.8, 0.96], [3.3, 0.995], [3.6, 1], [4.0, 0.975], [4.3, 0.93], [4.48, 0.87], [4.56, 0.80]],
     yb: [[0, 0.20], [0.05, 0.155], [0.2, 0.13], [1, 0.125], [3.7, 0.135], [4.25, 0.18], [4.48, 0.185], [4.56, 0.225]],
     ys: [[0, 0.46], [0.03, 0.525], [0.1, 0.59], [0.25, 0.675], [0.5, 0.765], [0.95, 0.845], [1.4, 0.86], [2.1, 0.855], [2.8, 0.885], [3.4, 0.925], [3.8, 0.905], [4.2, 0.835], [4.42, 0.755], [4.52, 0.66], [4.56, 0.56]],
@@ -251,15 +251,16 @@ function buildBody(id, spec) {
     const w=curve(S.w,s)*W, yb=curve(S.yb,s), ys=curve(S.ys,s), yt=curve(S.yt,s);
     const axle=s-S.fo, arch=Math.min(Math.abs(axle),Math.abs(axle-spec.L));
     const flare=Math.exp(-((arch/.53)**2)), waist=Math.sin(PI*Math.max(0,Math.min(1,axle/spec.L)))**2;
-    const lip=(gt3?.032:wagon?.024:.017)*flare;
-    const crease=ys-(gt3?.105:.09);
+    const lip=(gt3?.061:wagon?.045:.034)*flare;
+    const crease=ys-(gt3?.148:.126);
     return smoothLine([
-      [w*.825,yb],[w*.945,yb+.052],
-      [w*.961-.016*waist,lerp(yb,ys,.27)],
-      [w*.986-.018*waist,lerp(yb,ys,.57)],
-      [w*.995+lip*.48,crease],
-      [w*sh+lip,ys+.006+lip],
-      [w*.735,lerp(ys,yt,.62)+lip*.68+.006],
+      [w*.796,yb],[w*.922,yb+.062],
+      [w*.968-.031*waist,lerp(yb,ys,.27)],
+      [w*.992-.026*waist,lerp(yb,ys,.57)],
+      [w*.99+lip*.58,crease],
+      [w*(sh+.053)+lip*.81,ys-.056+lip*.58],
+      [w*(sh-.019)+lip,ys+.006+lip],
+      [w*.726,lerp(ys,yt,.62)+lip*.77+.015],
       [w*.54,lerp(ys,yt,.79)-.006],
       [w*.34,lerp(ys,yt,.96)],[0,yt+.009]
     ],2);
@@ -273,7 +274,19 @@ function buildBody(id, spec) {
   // cabin
   const C = S.cab, cs = []; for (let i = 0; i <= 30; i++) cs.push(C.s0 + (C.s1 - C.s0) * i / 30);
   M.side = j => { const q = j > 12 ? 24 - j : j; return q <= 6 ? 1 : q >= 7 ? 0 : 0.5; };
-  M.grid(cs.map(s => { const yr = curve(C.y, s), wc = curve(C.wc, s)*.987, wr = curve(C.wr, s)*.964, y0 = Math.min(curve(S.ys, s) - 0.03, yr - 0.03), d = Math.max(0.03, yr - y0), k = Math.min(1, d / 0.3); return full(smoothLine([[wc + 0.012, y0 - 0.03], [wc, y0 + d * 0.06], [lerp(wc, wr, 0.52) + 0.014, y0 + d * 0.52], [wr + 0.033 * k, yr - 0.10 * k], [wr - 0.053 * k, yr - 0.037 * k], [wr * 0.55, yr - 0.009], [0, yr]], 2), (x, y) => [x, y, zf + s + bow(s, x, C.bowF, C.bowR, C.s0, C.s1, 1.7)]); }), 0xffffff, 0);
+  M.grid(cs.map(s => {
+    const yr = curve(C.y,s), wc = curve(C.wc,s)*.978, wr = curve(C.wr,s)*(gt3 ? .90 : .943);
+    const y0 = Math.min(curve(S.ys,s)-.03, yr-.03), d = yr-y0, k = Math.min(1,d/.3);
+    // Bow the glass out at the belt and roll it into a crowned roof.
+    // Keep the side/roof transition at column 6 for the painted pillars.
+    const profile = smoothLine([
+      [wc+.012,y0-.03], [wc,y0+d*.06],
+      [lerp(wc,wr,.46)+.026*k,y0+d*.49],
+      [wr+.048*k,yr-.129*k], [wr-.057*k,yr-.054*k],
+      [wr*.52,yr-.014*k], [0,yr]
+    ],2);
+    return full(profile,(x,y)=>[x,y,zf+s+bow(s,x,C.bowF,C.bowR,C.s0,C.s1,1.7)]);
+  }),0xffffff,0);
   M.side = null;
   // floor between the wheels
   M.box(0, 0.215, zf + len / 2, (W - S.tyre - 0.09) * 2, 0.07, len * 0.88, 0x0c0c0d, 1);
@@ -327,12 +340,12 @@ const pipe = (M, x, y, z, r, ry = 1, col = 0xb8bcc0) => { M.turn(x, y, z, 'z', [
 const extras = {
   golf(M, S, spec, zf, len) {
     // roof spoiler, front lip, side skirts, diffuser, exhausts
-    M.grid([[0, 0.0, -0.035], [0.13, 0.004, -0.03], [0.27, -0.022, -0.04], [0.275, -0.045, -0.055], [0.12, -0.04, -0.05]].map(([d, dy, e]) => Array.from({ length: 13 }, (_, j) => { const t = j / 6 - 1, x = t * 0.585; return [x, 1.415 + dy + e * t * t * 1.1, zf + 3.78 + d - 0.05 * t * t]; })), 0x0e1216, 6, true);
+    M.grid([[0, 0.0, -0.035], [0.13, 0.004, -0.03], [0.27, -0.022, -0.04], [0.275, -0.045, -0.055], [0.12, -0.04, -0.05]].map(([d, dy, e]) => Array.from({ length: 13 }, (_, j) => { const t = j / 6 - 1, x = t * 0.545; return [x, 1.415 + dy + e * t * t * 1.95, zf + 3.78 + d - 0.05 * t * t]; })), 0x0e1216, 6, true);
     lip(M, S, zf, len, 0, 0.72, 0.185, 0.022, 0.028, 0.2); lip(M, S, zf, len, 1, 0.66, 0.245, 0.03, 0.012, 0.2); for (const k of [-1, 1]) { M.box(k * 0.845, 0.185, zf + 2.18, 0.05, 0.07, 1.85, 0x101011, 1); pipe(M, k * 0.56, 0.285, zf + 4.238, 0.055); }
   },
   rs6(M, S, spec, zf, len) {
-    M.grid([[0, 0, 0], [0.12, 0.006, 0], [0.25, -0.012, 0], [0.255, -0.035, 0], [0.1, -0.035, 0]].map(([d, dy]) => Array.from({ length: 13 }, (_, j) => { const t = j / 6 - 1, x = t * 0.59; return [x, 1.385 + dy - 0.035 * t * t, zf + 4.38 + d - 0.05 * t * t]; })), 0xffffff, 4, true);
-    lip(M, S, zf, len, 0, 0.84, 0.165, 0.024, 0.035, 0.25); lip(M, S, zf, len, 1, 0.76, 0.235, 0.03, 0.02, 0.25); for (const k of [-1, 1]) { { const C = S.cab, R = [[], [], [], [], []]; for (let i = 0; i <= 18; i++) { const q = i / 18, z = 2.42 + 1.92 * q, e = Math.min(1, Math.min(q, 1 - q) * 14), x = curve(C.wr, z) - 0.055, y = curve(C.y, z) - 0.028, h = 0.012 + 0.036 * e; [[0.02, -0.01], [0.02, h - 0.006], [0, h], [-0.02, h - 0.006], [-0.02, -0.01]].forEach((o, j) => R[j].push([k * (x + o[0]), y + o[1], zf + z])); } M.grid(R, 0x17181a, 2, k > 0); } M.box(k * 0.915, 0.175, zf + 2.42, 0.06, 0.07, 2.1, 0x0f0f10, 1); pipe(M, k * 0.64, 0.30, zf + 4.944, 0.105, 0.68, 0x3a3c40); }
+    M.grid([[0, 0, 0], [0.12, 0.006, 0], [0.25, -0.012, 0], [0.255, -0.035, 0], [0.1, -0.035, 0]].map(([d, dy]) => Array.from({ length: 13 }, (_, j) => { const t = j / 6 - 1, x = t * 0.55; return [x, 1.385 + dy - 0.070 * t * t, zf + 4.38 + d - 0.05 * t * t]; })), 0xffffff, 4, true);
+    lip(M, S, zf, len, 0, 0.84, 0.165, 0.024, 0.035, 0.25); lip(M, S, zf, len, 1, 0.76, 0.235, 0.03, 0.02, 0.25); for (const k of [-1, 1]) { { const C = S.cab, R = [[], [], [], [], []]; for (let i = 0; i <= 18; i++) { const q = i / 18, z = 2.42 + 1.92 * q, e = Math.min(1, Math.min(q, 1 - q) * 14), x = curve(C.wr, z)*.943 - 0.08, y = curve(C.y, z) - 0.048, h = 0.012 + 0.036 * e; [[0.02, -0.01], [0.02, h - 0.006], [0, h], [-0.02, h - 0.006], [-0.02, -0.01]].forEach((o, j) => R[j].push([k * (x + o[0]), y + o[1], zf + z])); } M.grid(R, 0x17181a, 2, k > 0); } M.box(k * 0.915, 0.175, zf + 2.42, 0.06, 0.07, 2.1, 0x0f0f10, 1); pipe(M, k * 0.64, 0.30, zf + 4.944, 0.105, 0.68, 0x3a3c40); }
     for (let i = -3; i <= 3; i++) M.box(i * 0.13, 0.25, zf + 4.93, 0.016, 0.12, 0.14, 0x0c0c0d, 1);
   },
   gt3(M, S, spec, zf, len) {
@@ -359,7 +372,30 @@ function buildWheel(id, spec) { // axis along x, outside towards +x
   return M.geometry();
 }
 let blobTex = null;
-export function blobTexture() { if (blobTex) return blobTex; const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'), I = g.createImageData(64, 128); for (let j = 0; j < 128; j++) for (let i = 0; i < 64; i++) { const x = Math.abs(i / 31.5 - 1), y = Math.abs(j / 63.5 - 1), d = Math.hypot(Math.max(0, x - 0.45) / 0.55, Math.max(0, y - 0.6) / 0.4), a = Math.max(0, 1 - d); I.data[(j * 64 + i) * 4 + 3] = 255 * a * a * (3 - 2 * a); } g.putImageData(I, 0, 0); blobTex = new THREE.CanvasTexture(c); return blobTex; }
+// One soft underbody shadow with four tighter tyre contacts baked into
+// the same texture. Traffic shares the generic version.
+export function blobTexture(spec) {
+  if (!spec && blobTex) return blobTex;
+  const c = document.createElement('canvas');
+  c.width = 96; c.height = 192;
+  const g = c.getContext('2d'), pixels = g.createImageData(c.width,c.height);
+  const shape = spec && SHAPES[spec.id];
+  const wheelX = spec ? (2*shape.W-shape.tyre-.044)/(spec.wid*1.31) : .65;
+  const axle = spec ? spec.L/(spec.len*1.35) : .43;
+  const offset = spec ? (spec.len-spec.L-2*shape.fo)/(spec.len*1.35) : 0;
+  for (let j=0; j<c.height; j++) for (let i=0; i<c.width; i++) {
+    const x = Math.abs((i+.5)*2/c.width-1), z = (j+.5)*2/c.height-1;
+    const edge = Math.hypot(Math.max(0,x-.49)/.51, Math.max(0,Math.abs(z)-.50)/.50);
+    const a = Math.max(0,1-edge);
+    const contact = Math.exp(-(((x-wheelX)/.139)**2 + ((Math.abs(z+offset)-axle)/.071)**2));
+    const shade = .84*a*a*(3-2*a);
+    pixels.data[(j*c.width+i)*4+3] = 255*(shade+(1-shade)*contact);
+  }
+  g.putImageData(pixels,0,0);
+  const texture = new THREE.CanvasTexture(c);
+  if (!spec) blobTex = texture;
+  return texture;
+}
 
 // The sunlight sees only the silhouette. Use a lightweight envelope on
 // shadow layer 5 so a shadow does not redraw the rims, lamps or cabin trim.
@@ -390,14 +426,14 @@ export function buildCar(spec, paintIndex = 0) {
   const u = { uReverse:{value:0}, tOv: { value: tex }, uPaint: { value: new THREE.Color(paint.color) }, uMetal: { value: paint.metal }, uBrake: { value: 0.35 }, uW: { value: new THREE.Vector4(B.sF, B.sR, B.wy, B.Ra) }, uDim: { value: new THREE.Vector4(B.zf, 0, SHAPES[id].W, spec.len) } };
   const mat = carMaterial(u), group = new THREE.Group(), body = new THREE.Group(), mesh = new THREE.Mesh(B.geo, mat); mesh.receiveShadow = true; const shadow=shadowShell(spec,B.zf); body.add(mesh,shadow); group.add(body); const wg = buildWheel(id, spec), wheels = [], W = SHAPES[id].W, T = SHAPES[id].tyre;
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = new THREE.Group(), s = new THREE.Group(), w = new THREE.Mesh(wg, mat); if (x < 0) w.rotation.y = PI; s.add(w); p.add(s); p.position.set(x * (W - T / 2 - 0.022), spec.wheelR, z * spec.L / 2); group.add(p); wheels.push({ pivot: p, spin: s, y: spec.wheelR }); }
-  const bg = new THREE.PlaneGeometry(spec.wid * 1.31, spec.len * 1.35), bm = new THREE.MeshBasicMaterial({ map: blobTexture(), color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), blob = new THREE.Mesh(bg, bm); blob.rotation.x = -PI / 2; blob.position.set(0, 0.03, B.zf + spec.len / 2); blob.renderOrder = 2; group.add(blob);
+  const bg = new THREE.PlaneGeometry(spec.wid * 1.31, spec.len * 1.35), bm = new THREE.MeshBasicMaterial({ map: blobTexture(spec), color: 0x000000, transparent: true, opacity: 0.76, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), blob = new THREE.Mesh(bg, bm); blob.rotation.x = -PI / 2; blob.position.set(0, 0.03, B.zf + spec.len / 2); blob.renderOrder = 2; group.add(blob);
   // Follow the plane through the four tyre samples, independent of body
   // pitch and suspension travel. Fade the contact shadow when airborne.
   function contactShadow(road, height) {
     if (!road) {
       blob.rotation.set(-PI/2,0,0);
       blob.position.y=.03;
-      bm.opacity=.62;
+      bm.opacity=.76;
       return;
     }
     const base=(road[0]+road[1]+road[2]+road[3])*.25;
@@ -405,7 +441,7 @@ export function buildCar(spec, paintIndex = 0) {
     const bank=(road[1]+road[3]-road[0]-road[2])/(2*spec.track);
     blob.rotation.set(-PI/2+Math.atan(rise),0,Math.atan(bank),'ZXY');
     blob.position.y=base-height+.038-rise*blob.position.z;
-    bm.opacity=.73*Math.max(0,1-Math.max(0,height-base)*1.25);
+    bm.opacity=.91*Math.max(0,1-Math.max(0,height-base)*1.25);
   }
-  return { group, body, wheels, id, updateDamage, contactShadow, paint: paintIndex, setPaint(i) { const p = PAINTS[id][i] || PAINTS[id][0]; u.uPaint.value.set(p.color); u.uMetal.value = p.metal; this.paint = i; }, setBrake(b,reverse=false) { u.uReverse.value=reverse?1:0; u.uBrake.value += ((b ? 3.4 : 0.42) - u.uBrake.value) * 0.45; }, dispose() { shadow.geometry.dispose(); shadow.material.dispose(); B.geo.dispose(); wg.dispose(); bg.dispose(); bm.dispose(); tex.dispose(); mat.dispose(); } };
+  return { group, body, wheels, id, updateDamage, contactShadow, paint: paintIndex, setPaint(i) { const p = PAINTS[id][i] || PAINTS[id][0]; u.uPaint.value.set(p.color); u.uMetal.value = p.metal; this.paint = i; }, setBrake(b,reverse=false) { u.uReverse.value=reverse?1:0; u.uBrake.value += ((b ? 3.4 : 0.42) - u.uBrake.value) * 0.45; }, dispose() { shadow.geometry.dispose(); shadow.material.dispose(); B.geo.dispose(); wg.dispose(); bg.dispose(); bm.map.dispose(); bm.dispose(); tex.dispose(); mat.dispose(); } };
 }

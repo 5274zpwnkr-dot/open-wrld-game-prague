@@ -41,6 +41,35 @@ for (const spec of Object.values(SPECS)) {
     a.stop.toFixed(1),b.stop.toFixed(1),c.stop.toFixed(1));
 }
 
+// Update 7.5 distances in metres on level dry asphalt, same start speed.
+const previous = {golf:45.4, rs6:41.8, gt3:35.9};
+for (const spec of Object.values(SPECS)) {
+  const car = new Car(spec);
+  car.place(0,0,0,FLAT);
+  car.u = 100/3.6;
+  for (let i=0; i<5/STEP && car.speed>.1; i++) car.step(brake,FLAT);
+  assert(car.speed<=.1 && -car.z < previous[spec.id]*.8, spec.id+' emergency stop');
+  for (let i=0; i<.15/STEP; i++) car.step(brake,FLAT);
+  assert(!car.reverse && car.speed<.1, 'settle before reversing');
+  for (let i=0; i<.5/STEP; i++) car.step(brake,FLAT);
+  assert(car.reverse && car.u<0, 'keep holding to reverse');
+
+  for (const weather of [dry,rain,snow]) for (const amount of [-1,-.5,-.25,.25,.5,1]) {
+    car.place(0,0,0,FLAT);
+    car.setWeather(...weather);
+    car.u = 100/3.6;
+    const turn = {...brake, steer:amount};
+    let slip = 0;
+    for (let i=0; i<10/STEP && car.speed>.6; i++) {
+      car.step(turn,FLAT);
+      if (car.speed>5) slip = Math.max(slip, Math.abs(Math.atan2(car.v,car.u)));
+    }
+    assert(car.speed<=.6 && !car.reverse, 'stop under steering');
+    assert(slip < .2 && car.x*amount > 0 && car.h*amount > 0, spec.id+' brake and turn');
+  }
+}
+console.log('Emergency distances, reverse delay and 54 ABS turning stops passed');
+
 // Each axle enters shelter independently. Wet stone has less grip than
 // asphalt, and suddenly leaving the ground must never restore any grip.
 const car=new Car(SPECS.golf);

@@ -161,7 +161,7 @@ function draw(dt) {
   U.uTime.value += dt; U.uTunnel.value += ((covered ? 1 : 0) - U.uTunnel.value) * Math.min(1, dt * 4 + (view ? 1 : 0));
   lightScene(climate,world.sun,x,y,z,h,car.gPitch,false,!!view);
   world.update(camera, view ? view[0] + (view[3] - view[0]) * 0.15 : x, y, view ? view[2] + (view[5] - view[2]) * 0.15 : z);
-  cars.update(camera, world.frustum, you);
+  cars.update(camera, world.frustum, you, quality.step === 0 && climate.direct > .15 && !P.has('lite'));
   renderer.info.reset();
   if (R.riverSd(camera.position.x, camera.position.z) < 260 && (frame % (quality.step ? 4 : 2) === 0 || view)) world.renderReflection(renderer, scene, camera);
   floorMirror.update(renderer,scene,camera,U.uCam.value);

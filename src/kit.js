@@ -150,13 +150,13 @@ export function softCar(b, type, col, { taxi = false, tail = 0xd8281c, lite = fa
   // cross-sections drive both moving traffic and the parked-car LOD.
   const sedan=type==='sedan';
   const both=h=>[...h,...h.slice(0,-1).reverse().map(p=>[-p[0],p[1],p[2]])];
-  const nose=van?.145:.235, tailBow=van?.095:.184, taper=van?.865:sedan?.745:.782;
+  const nose=van?.18:.31, tailBow=van?.128:.248, taper=van?.865:sedan?.745:.782;
   const st=[0,.092,.32,S.wh[0],S.L*.49,S.wh[1],S.L-.30,S.L-.085,S.L];
   if(!lite) st.push(.035,1.29,S.L-1.3,S.L-.034);
   st.sort((a,b)=>a-b);
   const body=st.map(s=>{
     const e=Math.min(s,S.L-s), t=Math.min(1,e/.74);
-    const waist=van?.009:sedan?.046:.029;
+    const waist=van?.012:sedan?.058:.045;
     const axle=Math.min(Math.abs(s-S.wh[0]),Math.abs(s-S.wh[1]));
     const w=W*(taper+(1-taper)*Math.sqrt(t*(2-t))-waist*Math.min(1,axle*axle)*t);
     const y=line(S.top,s), base=.169+.124*Math.max(0,1-e/.43);
@@ -176,9 +176,9 @@ export function softCar(b, type, col, { taxi = false, tail = 0xd8281c, lite = fa
     const h=Math.max(.02,y-y0), k=Math.min(1,h/.35);
     const sweep=Math.max(0,1-(s-S.cab[0])/1.3), back=Math.max(0,1-(S.cab[1]-s)/.88);
     const wb=W*((van?.932:.896)-(van?.03:.117)*(sweep*sweep+back*back));
-    const wr=W*(van?.816:sedan?.615:.673), wt=wb+(wr-wb)*k;
-    const bow=.27*sweep-.176*back;
-    const section=[[wb,y0],[wb-.12*(wb-wt),y0+h*.14],[wt+.044,y-.115*k],[wt*.81,y-.017],[0,y+.014]];
+    const wr=W*(van?.794:sedan?.574:.622), wt=wb+(wr-wb)*k;
+    const bow=.33*sweep-.234*back;
+    const section=[[wb,y0],[wb-.12*(wb-wt),y0+h*.14],[wt+.068,y-.138*k],[wt*.78,y-.039*k],[0,y+.014]];
     return both(section.map(([x,u])=>[x,u,z0+s+bow*(x/W)**2]));
   });
   loft(cab, (i, j) => { const m = (cs[i] + cs[i + 1]) / 2, g = j < 4 ? j : 7 - j; if (g >= 2) return m < S.ws || (m > S.rs && !(van && g < 2)) ? 1 : 0; if (g === 1) return inWin(cs[i], cs[i + 1]) ? 1 : m > S.win[0][0] && m < S.win[S.win.length - 1][1] ? 2 : 0; return 0; });

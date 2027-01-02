@@ -10,6 +10,55 @@ The game uses plain ES modules and Three.js 0.187.0 from a CDN. There is no buil
 - `?debug=1` frame rate, draw calls, triangles, textures
 - `tools/` holds the automated checks (Node); the game itself does not need them
 
+## Update 7.5 · iPhone performance
+
+A steady 39 FPS now lets the game keep reducing graphics work. It first
+lowers resolution, then updates reflections less often and draws fewer
+weather particles (Q1), skips HDR bloom and limits distant detail (Q2),
+and finally targets at most nine traffic cars (Q3). Nearby and visible
+cars stay until they can leave unseen. Q0 is the normal effects setting.
+Four consecutive samples near 30 FPS pause further cuts for phones that
+may be in Low Power Mode. Sampling continues so the game can respond
+when the rate changes. Quality returns gradually above 50 FPS.
+
+### Repeatable phone checks
+
+[Riverside](./?bench=river&at=-86,190,0&hour=12&weather=clear) ·
+[Old Town](./?bench=oldtown&at=-51,-25,90&hour=12&weather=clear) ·
+[Rain at night](./?bench=rain&at=-86,190,0&hour=23&weather=rain)
+
+1. Open a scene on the served game in landscape. Keep the same car,
+   camera, traffic setting and Low Power Mode across runs.
+2. Leave the car still. After a three-second warmup, the game records
+   15 seconds of active play. Screenshot the result. Reload to repeat.
+3. Compare the median of three runs on the same device. At 60 FPS the
+   frame budget is 16.7 ms. The p95 time is the cutoff for the slowest
+   5% of frames. Lower is better. Check the ending resolution and quality
+   alongside FPS. Peak counts include the busiest sampled frame for each
+   metric, which can differ between metrics. Runs with fewer than 20
+   frames omit FPS and p95 and show “Too few frames”.
+
+Add `&still` to hold resolution and effects at startup quality. The scene
+detail budget remains active. Add `&bench=NAME` to other game URLs to
+measure a custom view or drive. The report stays on screen and is available
+as `window.game.benchmark`. No results are sent anywhere.
+
+### Automated performance checks
+
+```sh
+node tools/test-quality.mjs
+node tools/test-benchmark.mjs
+THREE_DIR=/path/to/node_modules/three node tools/benchmark.mjs
+```
+
+The first two commands use Node only. The last uses the same Playwright
+setup as `tools/shot.mjs`, with Three.js 0.187.0 and Chromium. It prints
+one JSON record per scene. Pass scene names to run a subset, for example
+`node tools/benchmark.mjs river rain`. Defaults are 852×393 and device
+scale 3. Set `W`, `H`, `S`, `STILL=1`, `SHOTS=/tmp/shots` or
+`CHROMIUM_PATH` as needed. Chromium uses software rendering here. Use it
+to check rendering counts and the report, and measure FPS on the phone.
+
 ## Update 7 · Old Town
 
 [Drive Karlova](./?v=7.0&at=-51,-25,90&hour=12&weather=clear) · [Rain at night](./?v=7.0&hour=23&weather=rain) · [Snow at noon](./?v=7.0&hour=12&weather=snow) · [Charles Bridge at sunset](./?view=bridge&hour=18.75&weather=clear)
